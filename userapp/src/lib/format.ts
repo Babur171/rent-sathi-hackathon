@@ -1,0 +1,46 @@
+import { API_URL } from "./api";
+
+/** Paisa → "Rs 3,000". */
+export function money(paisa: number) {
+  const v = new Intl.NumberFormat("en-PK", { maximumFractionDigits: paisa % 100 ? 2 : 0 }).format(paisa / 100);
+  return `Rs ${v}`;
+}
+
+/** API media paths ("/media/…") → absolute URL on the API host. */
+export const mediaUrl = (path: string | null) => (path ? `${API_URL}${path}` : null);
+
+export function duration(minutes: number, t: (k: "common.hours" | "common.minutes") => string) {
+  if (minutes % 60 === 0) return `${minutes / 60} ${t("common.hours")}`;
+  return `${minutes} ${t("common.minutes")}`;
+}
+
+/** Display title. */
+export const titleOf = (l: { titleEn: string }) => l.titleEn;
+
+/** Fills "{name}" placeholders in a translated string. */
+export const fmt = (s: string, vars: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (_, k) => String(vars[k] ?? `{${k}}`));
+
+/** Branches are all in Pakistan (UTC+5, no daylight saving): times are shown and picked in PKT. */
+export const PK_TZ = "Asia/Karachi";
+export function pkDateTime(iso: string | Date) {
+  return new Intl.DateTimeFormat("en-PK", {
+    timeZone: PK_TZ, weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit",
+  }).format(new Date(iso));
+}
+
+/** "YYYY-MM-DD" + hour in Pakistan time → UTC instant. */
+export function pkToUtc(date: string, hour: number, minute = 0) {
+  const [y, m, d] = date.split("-").map(Number);
+  return new Date(Date.UTC(y!, m! - 1, d!, hour - 5, minute));
+}
+
+/** Today's date in Pakistan as "YYYY-MM-DD", plus `days`. */
+export function pkToday(days = 0) {
+  const local = new Date(Date.now() + 5 * 3_600_000 + days * 86_400_000);
+  return local.toISOString().slice(0, 10);
+}
+
+/** Minutes → "4 hours" / "2 days". */
+export function span(minutes: number, t: (k: "common.hours" | "common.days") => string) {
+  return minutes % 1440 === 0 ? `${minutes / 1440} ${t("common.days")}` : `${Math.round(minutes / 6) / 10} ${t("common.hours")}`;
+}
