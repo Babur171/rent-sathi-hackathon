@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { CITIES } from "@rentsathi/shared";
 import { useI18n } from "./i18n-provider";
-import { Button } from "./ui";
+import { Button, inputStyles } from "./ui";
 
 export type Place = { city?: string; lat?: number; lng?: number };
 
@@ -26,12 +26,12 @@ export function LocationPicker({ value, onChange }: { value: Place; onChange: (p
 
   const usingGps = value.lat !== undefined;
   return (
-    <div className="space-y-1">
+    <div className="space-y-2">
       <div className="flex flex-wrap items-end gap-2">
         <label className="min-w-0 flex-1 space-y-1 text-sm">
-          <span className="block font-medium">{t("search.city")}</span>
+          <span className="block font-semibold">{t("search.city")}</span>
           <select
-            className="min-h-11 w-full rounded-md border border-line bg-surface px-2"
+            className={inputStyles}
             value={usingGps ? "__gps" : (value.city ?? "")}
             onChange={(e) => (e.target.value === "__gps" ? locate() : onChange({ city: e.target.value || undefined }))}
           >
@@ -42,7 +42,7 @@ export function LocationPicker({ value, onChange }: { value: Place; onChange: (p
             ))}
           </select>
         </label>
-        <Button type="button" variant="ghost" onClick={locate} disabled={state === "locating"}>
+        <Button type="button" variant="ghost" className="min-h-12" onClick={locate} disabled={state === "locating"}>
           {state === "locating" ? t("search.locating") : t("search.useLocation")}
         </Button>
       </div>

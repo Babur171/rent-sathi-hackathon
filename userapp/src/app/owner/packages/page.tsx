@@ -1,5 +1,5 @@
 "use client";
-import { Layers as HeadingIcon } from "lucide-react";
+import { Layers as HeadingIcon, Plus } from "lucide-react";
 import { WorkspaceHeading } from "@/components/workspace/workspace-heading";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -7,7 +7,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useI18n } from "@/components/i18n-provider";
 import { StatusBadge } from "@/components/workspace/status-badge";
-import { Alert, Button, Card } from "@/components/ui";
+import { Alert, Button, Card, Field, inputStyles, PageLoading, Pill } from "@/components/ui";
 import { api } from "@/lib/api";
 import { fmt, useOrg } from "@/lib/owner";
 
@@ -31,8 +31,8 @@ function Packages() {
     queryFn: () => api<{ items: Pkg[] }>(`/owner/packages?organizationId=${org!.id}`),
   });
 
-  if (isPending) return <p className="text-muted">{t("common.loading")}</p>;
-  if (!org) return <Card><Link href="/owner/start" className="text-primary underline">{t("nav.becomeSupplier")}</Link></Card>;
+  if (isPending) return <PageLoading label={t("common.loading")} />;
+  if (!org) return <Card className="rs-empty"><HeadingIcon size={24} aria-hidden /><Button asChild><Link href="/owner/start">{t("nav.becomeSupplier")}</Link></Button></Card>;
 
   const create = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -50,49 +50,48 @@ function Packages() {
   const branchName = (id: string) => org.branches.find((b) => b.id === id)?.name ?? "";
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <div className="rs-page space-y-5">
+      <div className="rs-page-head">
         <WorkspaceHeading icon={HeadingIcon}>{t("pk.title")}</WorkspaceHeading>
-        <Button onClick={() => setCreating((v) => !v)} aria-expanded={creating}>{t("pk.new")}</Button>
+        <Button onClick={() => setCreating((v) => !v)} aria-expanded={creating}><Plus size={17} aria-hidden />{t("pk.new")}</Button>
       </div>
 
       {creating && (
         <Card>
-          <form onSubmit={create} className="flex flex-wrap items-end gap-3">
-            <label className="flex-1 text-sm">
-              {t("pk.titleEn")}
-              <input required minLength={5} maxLength={100} value={title} onChange={(e) => setTitle(e.target.value)} className="min-h-11 w-full rounded-md border border-line bg-surface px-3" />
-            </label>
+          <form onSubmit={create} className="grid items-end gap-4 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
+            <Field name="title" label={t("pk.titleEn")} required minLength={5} maxLength={100} value={title} onChange={(e) => setTitle(e.target.value)} />
             {org.branches.length > 1 && (
-              <label className="text-sm">
-                {t("inv.branch")}
-                <select value={branchId} onChange={(e) => setBranchId(e.target.value)} className="min-h-11 w-full rounded-md border border-line bg-surface px-2">
+              <label className="block space-y-1.5">
+                <span className="block text-sm font-semibold">{t("inv.branch")}</span>
+                <select value={branchId} onChange={(e) => setBranchId(e.target.value)} className={inputStyles}>
                   {org.branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
                 </select>
               </label>
             )}
-            <Button type="submit">{t("pk.create")}</Button>
+            <Button type="submit" size="large">{t("pk.create")}</Button>
           </form>
           {error && <div className="mt-3"><Alert tone="error">{error}</Alert></div>}
         </Card>
       )}
 
       {list.isError && <Alert tone="error">{list.error.message} <Button variant="ghost" onClick={() => list.refetch()}>{t("common.retry")}</Button></Alert>}
-      {list.isPending && <p className="text-muted">{t("common.loading")}</p>}
-      {list.data?.items.length === 0 && <Card className="rs-queue-empty"><HeadingIcon size={26} strokeWidth={1.5} aria-hidden /><p>{t("pk.empty")}</p></Card>}
+      {list.isPending && <PageLoading label={t("common.loading")} />}
+      {list.data?.items.length === 0 && <Card className="rs-empty"><HeadingIcon size={24} aria-hidden /><p>{t("pk.empty")}</p></Card>}
       {list.data && list.data.items.length > 0 && (
-        <ul className="rs-inventory-grid">
+        <ul className="rs-cards">
           {list.data.items.map((p) => (
             <li key={p.id}>
-              <Link href={`/owner/packages/${p.id}`} className="rs-inventory-tile h-full">
+              <Link href={`/owner/packages/${p.id}`} className="rs-inventory-tile h-full gap-5 p-5">
                 <span className="flex items-start justify-between gap-3">
-                  <span className="rs-inventory-icon"><HeadingIcon size={22} aria-hidden /></span>
+                  <span className="grid size-11 place-items-center rounded-xl bg-accent text-primary"><HeadingIcon size={21} aria-hidden /></span>
                   <StatusBadge status={p.status} />
                 </span>
-                <span className="min-w-0 text-lg font-semibold tracking-tight">{p.titleEn}</span>
-                <span className="rs-inventory-meta">
-                  <span>{branchName(p.branchId)} · {fmt(t("pk.itemsCount"), { n: p.items.filter((i) => !i.optional).reduce((s, i) => s + i.quantity, 0) })}</span>
-                  {p.discountBps > 0 && <strong dir="ltr">−{p.discountBps / 100}%</strong>}
+                <span className="mt-auto">
+                  <span className="block font-heading text-lg font-bold">{p.titleEn}</span>
+                  <span className="mt-1 flex flex-wrap items-center justify-between gap-2 text-sm text-muted">
+                    {branchName(p.branchId)} · {fmt(t("pk.itemsCount"), { n: p.items.filter((i) => !i.optional).reduce((s, i) => s + i.quantity, 0) })}
+                    {p.discountBps > 0 && <Pill className="bg-highlight text-highlight-fg"><bdi>−{p.discountBps / 100}%</bdi></Pill>}
+                  </span>
                 </span>
               </Link>
             </li>

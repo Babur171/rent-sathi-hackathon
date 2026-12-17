@@ -6,6 +6,8 @@ import { deriveKey } from "./secure";
 import { safeEqual } from "./crypto";
 
 export const PROVIDER = "simulator";
+/** Cash the supplier takes at pickup. No provider is involved: the supplier records it. */
+export const CASH = "cash";
 export const MERCHANT_ID = "rentsathi-sim";
 const WEBHOOK_SECRET = deriveKey("payment-webhook:v1");
 const MAX_EVENT_AGE_SEC = 300;

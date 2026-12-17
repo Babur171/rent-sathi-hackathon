@@ -8,7 +8,7 @@ import { useId, useState, type ComponentProps, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { Button } from "./button";
 
-export const inputStyles = "min-h-11 w-full min-w-0 rounded-2xl border border-transparent bg-accent px-4 shadow-[inset_0_-1px_0_var(--rs-line)] transition-[background-color,box-shadow] hover:bg-surface focus-visible:bg-surface focus-visible:ring-2 focus-visible:ring-primary text-ink placeholder:text-muted aria-invalid:border-danger";
+export const inputStyles = "min-h-12 w-full min-w-0 rounded-xl border border-line bg-surface px-3.5 text-ink placeholder:text-muted aria-invalid:border-danger";
 export const popoverStyles = "z-50 max-h-[min(20rem,var(--radix-popper-available-height,20rem))] max-w-[calc(100vw-2rem)] overflow-auto rounded-xl border border-line bg-surface p-1 text-ink shadow-lg motion-safe:data-[state=open]:animate-[overlay-in_160ms_ease-out]";
 
 export function FormField({ label, error, children }: { label: string; error?: string; children: (props: { id: string; "aria-invalid": boolean; "aria-describedby"?: string }) => ReactNode }) {

@@ -1,8 +1,8 @@
 # Deploying RentSathi
 
 This guide covers a single-region deployment on Linux hosts or containers you manage. Read
-[production-integrations.md](production-integrations.md) first: **real payments and outgoing email are not built
-yet, so the API refuses to start in production mode until they are.** Everything below has been rehearsed by
+[production-integrations.md](production-integrations.md) first: **online payments are not connected to a
+real provider yet, so the API refuses to start in production mode until they are.** Email needs `SMTP_URL`. Everything below has been rehearsed by
 `pnpm install-check` (fresh install, production build, start, restart).
 
 ## What runs
@@ -45,7 +45,8 @@ Set these as real environment variables. In production, do not ship a `.env` fil
 | `API_PORT` | no | Default 4000. |
 | `UPLOAD_DIR` | yes | An absolute path on persistent (and, with several API hosts, shared) storage. |
 | `PAYMENT_PROVIDER` | yes | `simulator` is refused in production, and `live` is refused until an adapter exists. |
-| `MAIL_FROM` | no | Sender for outgoing email (once a transport exists). |
+| `SMTP_URL` | for email | Mail server, e.g. `smtps://user:password@smtp.example.com:465`. Invoices and notices are not delivered without it. |
+| `MAIL_FROM` | no | Sender for outgoing email. Use an address your mail server may send from. |
 | `RELEASE` | recommended | Git SHA or tag. Appears in logs, error reports and `/health/ops`. |
 | `LOG_LEVEL` | no | Default `info`. |
 | `OPS_TOKEN` | recommended | At least 24 characters. Enables `GET /api/v1/health/ops` for monitors. |

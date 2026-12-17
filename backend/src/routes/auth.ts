@@ -44,7 +44,7 @@ auth.post("/auth/register", throttle("register", 10, 3600), async (req, res) => 
   try {
     const user = await prisma.$transaction(async (tx) => {
       const user = await tx.user.create({
-        data: { name: input.name, email: input.email, phone: input.phone ?? null, passwordHash, locale: input.locale },
+        data: { name: input.name, email: input.email, phone: input.phone ?? null, passwordHash, locale: input.locale, accountType: input.accountType },
       });
       await createSession(req, res, user.id, tx);
       await audit({ actorId: user.id, action: "user.register", targetType: "user", targetId: user.id, correlationId: String(req.id) }, tx);

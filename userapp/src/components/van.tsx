@@ -7,7 +7,7 @@ import { newKey, postIdem, type BookingView, type Slot } from "@/lib/booking";
 import { pkDateTime } from "@/lib/format";
 import type { MessageKey } from "@/i18n/messages";
 import { useI18n } from "./i18n-provider";
-import { Alert, Button, Card } from "./ui";
+import { Alert, Button, Card, inputStyles, Pill } from "./ui";
 
 type VanTask = { id: string; direction: "OUTBOUND" | "RETURN"; status: string; failureReason: string | null; window: { startsAt: string; endsAt: string } | null };
 const errText = (e: unknown) => (e instanceof ApiRequestError ? Object.values(e.body?.fieldErrors ?? {}).flat()[0] ?? e.body?.message ?? e.message : String(e));
@@ -20,7 +20,7 @@ export function Van({ b }: { b: BookingView }) {
   if (!usesVan || !q.data?.items.length) return null;
   return (
     <Card className="space-y-3">
-      <h2 className="font-semibold">{t("van.title")}</h2>
+      <h2 className="font-bold">{t("van.title")}</h2>
       {q.data.items.map((task) => <VanRow key={`${task.id}-${task.status}`} b={b} task={task} onDone={() => q.refetch()} />)}
     </Card>
   );
@@ -57,17 +57,17 @@ function VanRow({ b, task, onDone }: { b: BookingView; task: VanTask; onDone: ()
 
   return (
     <div className="space-y-2 text-sm">
-      <p>
-        <span className="font-medium">{t(`van.${task.direction}` as MessageKey)}</span>
-        {task.window && ` · ${pkDateTime(task.window.startsAt)}`} · {t(`van.st.${task.status}` as MessageKey)}
-      </p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p><span className="font-semibold">{t(`van.${task.direction}` as MessageKey)}</span>{task.window && ` · ${pkDateTime(task.window.startsAt)}`}</p>
+        <Pill className={task.status === "FAILED" ? "bg-danger-bg text-danger" : "bg-accent text-primary"}>{t(`van.st.${task.status}` as MessageKey)}</Pill>
+      </div>
       {task.status === "FAILED" && <Alert tone="error">{t("van.failed")}{task.failureReason && ` ${task.failureReason}`}</Alert>}
       {canMove && !open && <Button variant="ghost" onClick={() => setOpen(true)}>{t("van.change")}</Button>}
       {open && (
         <div className="space-y-2">
           <label className="block space-y-1">
-            <span className="font-medium">{t("van.date")}</span>
-            <input type="date" min={pkToday()} className="min-h-11 rounded-md border border-line bg-surface px-3" value={date} onChange={(e) => setDate(e.target.value)} />
+            <span className="font-semibold">{t("van.date")}</span>
+            <input type="date" min={pkToday()} className={inputStyles} value={date} onChange={(e) => setDate(e.target.value)} />
           </label>
           {slots.data?.slots.length === 0 && <p className="text-muted">{t("van.noSlots")}</p>}
           <div className="flex flex-wrap gap-2">

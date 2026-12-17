@@ -55,7 +55,7 @@ owner.get("/owner/organizations", async (req, res) => {
 owner.post("/owner/organizations", async (req, res) => {
   const input = onboardingSchema.parse(req.body);
   const existing = await prisma.membership.findFirst({ where: { userId: req.user!.id, role: "OWNER" } });
-  if (existing) throw new AppError("CONFLICT", "You already have a supplier profile");
+  if (existing) throw new AppError("CONFLICT", "You already have an owner profile");
   const { branch, ...org } = input;
   const created = await prisma.$transaction(async (tx) => {
     const o = await tx.organization.create({ data: { ...org, approvalStatus: "DRAFT" } });
@@ -66,6 +66,7 @@ owner.post("/owner/organizations", async (req, res) => {
       },
     });
     await tx.membership.create({ data: { userId: req.user!.id, organizationId: o.id, role: "OWNER" } });
+    await tx.user.update({ where: { id: req.user!.id }, data: { accountType: "OWNER" } });
     await audit({ actorId: req.user!.id, action: "organization.create", targetType: "organization", targetId: o.id, correlationId: rid(req) }, tx);
     return o;
   });
@@ -160,10 +161,11 @@ owner.get("/owner/listings", async (req, res) => {
     include: {
       category: { select: { nameEn: true, nameUr: true } },
       branch: { select: { name: true, city: true } },
+      media: { select: { objectKey: true }, orderBy: { sortOrder: "asc" }, take: 1 },
       _count: { select: { units: { where: { status: "READY" } }, media: true } },
     },
   });
-  res.json({ items });
+  res.json({ items: items.map(({ media, ...l }) => ({ ...l, cover: media[0] ? `/media/${media[0].objectKey}` : null })) });
 });
 
 owner.get("/owner/listings/:id", async (req, res) => {
@@ -227,7 +229,7 @@ for (const action of STATUS_ACTIONS) owner.post(`/owner/listings/:id/${action}`,
 
   if (action === "submit") {
     if (!["DRAFT", "REJECTED", "PAUSED"].includes(l.status)) throw new AppError("CONFLICT", `Can't submit a ${l.status.toLowerCase()} listing`);
-    if (org.approvalStatus !== "APPROVED") throw new AppError("CONFLICT", "Your supplier profile must be approved before listings can be published");
+    if (org.approvalStatus !== "APPROVED") throw new AppError("CONFLICT", "Your owner profile must be approved before listings can be published");
     if (org.suspendedAt) throw new AppError("CONFLICT", "Your account is suspended");
     const view = await listingView(l);
     if (view.publicationIssues.length) {

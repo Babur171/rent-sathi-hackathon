@@ -19,6 +19,8 @@ export const registerSchema = z
     phone: z.union([z.literal("").transform(() => undefined), pkPhoneSchema]).optional(),
     password: z.string().min(10, "Use at least 10 characters").max(128),
     locale: z.enum(["en", "ur"]).default("en"),
+    /** USER rents equipment; OWNER also lists it. */
+    accountType: z.enum(["USER", "OWNER"]).default("USER"),
   })
   .strict();
 export type RegisterInput = z.infer<typeof registerSchema>;
@@ -44,6 +46,7 @@ export interface MeResponse {
   name: string;
   locale: "en" | "ur";
   status: "ACTIVE" | "SUSPENDED" | "DELETED";
+  accountType: "USER" | "OWNER";
   platformRoles: ("SUPPORT" | "FINANCE" | "ADMIN")[];
   memberships: { organizationId: string; organizationName: string; role: "OWNER" | "BRANCH_STAFF"; branchIds: string[]; approvalStatus: string }[];
 }

@@ -8,7 +8,7 @@ import { AppError } from "./errors";
 export const SESSION_COOKIE = "rs_session";
 const SESSION_TTL_MS = 30 * 24 * 3600 * 1000;
 
-export type SessionUser = Pick<User, "id" | "email" | "name" | "locale" | "status" | "platformRoles">;
+export type SessionUser = Pick<User, "id" | "email" | "name" | "locale" | "status" | "accountType" | "platformRoles">;
 
 declare global {
   namespace Express {
@@ -50,7 +50,7 @@ export const loadSession: RequestHandler = async (req, res, next) => {
   if (typeof token !== "string" || !token) return next();
   const session = await prisma.session.findUnique({
     where: { tokenDigest: sha256(token) },
-    include: { user: { select: { id: true, email: true, name: true, locale: true, status: true, platformRoles: true } } },
+    include: { user: { select: { id: true, email: true, name: true, locale: true, status: true, accountType: true, platformRoles: true } } },
   });
   if (!session || session.revokedAt || session.expiresAt < new Date() || session.user.status === "DELETED") {
     clearSessionCookie(res);

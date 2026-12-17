@@ -20,7 +20,7 @@ const pkMidnight = (day: string) => new Date(Date.parse(`${day}T00:00:00Z`) - PK
 
 export type StatementLine = {
   at: Date; reference: string | null; bookingId: string | null;
-  type: "RENTAL" | "FEES" | "EXTENSION" | "DAMAGE_AWARD" | "REFUND" | "PAYOUT" | "ADJUSTMENT";
+  type: "RENTAL" | "FEES" | "EXTENSION" | "DAMAGE_AWARD" | "REFUND" | "PAYOUT" | "CASH" | "ADJUSTMENT";
   description: string; amount: number;
 };
 export type DepositLine = { at: Date; reference: string; type: "RECEIVED" | "RETURNED" | "AWARDED"; amount: number };
@@ -66,6 +66,8 @@ export async function statement(organizationId: string, branchIds: string[] | nu
       continue;
     }
     if (r.event_key.startsWith("payout:")) lines.push({ ...base, type: "PAYOUT", description: r.description, amount: signed });
+    // Rent or an award the supplier already has in cash: money received, like a payout, not a cost.
+    else if (r.event_key.startsWith("cash-settled:")) lines.push({ ...base, type: "CASH", description: r.description, amount: signed });
     else if (r.event_key.startsWith("dispute-award:")) lines.push({ ...base, type: "DAMAGE_AWARD", description: r.description, amount: signed });
     else if (r.event_key.startsWith("refund:")) {
       const ref = refunds.get(r.event_key.slice(7));
@@ -89,7 +91,8 @@ export async function statement(organizationId: string, branchIds: string[] | nu
     refunds: sum(["REFUND"]),
     adjustments: sum(["ADJUSTMENT"]),
     payouts: sum(["PAYOUT"]),
-    /** Net earnings in the period: everything except payouts and deposits. */
+    cash: sum(["CASH"]),
+    /** Net earnings in the period: everything except payouts, cash already received and deposits. */
     earnings: sum(["RENTAL", "FEES", "EXTENSION", "DAMAGE_AWARD", "REFUND", "ADJUSTMENT"]),
     depositsReceived: deposits.filter((d) => d.type === "RECEIVED").reduce((s, d) => s + d.amount, 0),
     depositsReturned: deposits.filter((d) => d.type === "RETURNED").reduce((s, d) => s + d.amount, 0),
@@ -120,6 +123,7 @@ export function statementCsv(s: Awaited<ReturnType<typeof statement>>, meta: { o
     ["Adjustments", "", "", "", rs(s.totals.adjustments)],
     ["Net earnings", "", "", "", rs(s.totals.earnings)],
     ["Payouts", "", "", "", rs(s.totals.payouts)],
+    ["Received in cash", "", "", "", rs(s.totals.cash)],
     [],
     ["Deposits (held for renters, not earnings)"],
     ["Date (UTC)", "Reference", "Movement", "", "Amount (PKR)"],
@@ -159,7 +163,7 @@ export async function createPayout(organizationId: string, actorId: string) {
   const member = await prisma.membership.findUnique({ where: { userId_organizationId: { userId: actorId, organizationId } } });
   if (member) throw new AppError("FORBIDDEN", "You can't release a payout to an organization you belong to");
   const account = await prisma.payoutAccount.findUnique({ where: { organizationId } });
-  if (!account) throw new AppError("CONFLICT", "This supplier hasn't added payout details yet");
+  if (!account) throw new AppError("CONFLICT", "This owner hasn't added payout details yet");
   const org = await prisma.organization.findUnique({ where: { id: organizationId } });
   if (!org) throw new AppError("NOT_FOUND", "Not found");
 
@@ -275,8 +279,10 @@ export async function reconcile(now = new Date()) {
   await missing(Prisma.sql`SELECT p.id::text AS ref FROM payouts p WHERE p.status = 'PAID' AND NOT EXISTS (SELECT 1 FROM ledger_transactions t WHERE t.event_key = 'payout:' || p.id::text)`, "payout_not_posted");
   const [bal] = await prisma.$queryRaw<{ diff: bigint | null }[]>`SELECT SUM(CASE WHEN direction = 'DEBIT' THEN amount ELSE -amount END) AS diff FROM ledger_entries`;
   if (Number(bal?.diff ?? 0) !== 0) issues.push({ kind: "ledger_unbalanced", detail: `Ledger off by ${bal?.diff} paisa` });
-  const delayed = await prisma.refund.count({ where: { status: { in: ["PENDING", "FAILED"] }, createdAt: { lt: new Date(now.getTime() - DAY) } } });
+  const delayed = await prisma.refund.count({ where: { status: { in: ["PENDING", "FAILED"] }, createdAt: { lt: new Date(now.getTime() - DAY) }, payment: { provider: { not: provider.CASH } } } });
   if (delayed) issues.push({ kind: "refunds_delayed", detail: `${delayed} refund(s) older than a day are not done` });
+  const cash = await prisma.refund.count({ where: { status: "PENDING", createdAt: { lt: new Date(now.getTime() - 3 * DAY) }, payment: { provider: provider.CASH } } });
+  if (cash) issues.push({ kind: "cash_deposits_not_returned", detail: `${cash} cash deposit(s) not returned by the owner after 3 days` });
   const stuck = await prisma.booking.count({ where: { status: "HELD", holdExpiresAt: { lt: new Date(now.getTime() - 15 * 60_000) } } });
   if (stuck) issues.push({ kind: "stuck_holds", detail: `${stuck} hold(s) past expiry are not released` });
   const failedJobs = await prisma.outbox.count({ where: { state: "FAILED" } });

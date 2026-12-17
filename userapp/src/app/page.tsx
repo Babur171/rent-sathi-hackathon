@@ -18,7 +18,7 @@ async function catalog<T>(path: string): Promise<T | undefined> {
 export default async function Home() {
   const [categories, listings, kits] = await Promise.all([
     catalog<{ items: Category[] }>("/categories"),
-    catalog<SearchPage>("/listings?limit=6"),
+    catalog<SearchPage>("/listings?limit=8"),
     catalog<{ items: Kit[] }>("/packages?limit=6"),
   ]);
   return <Storefront categoriesSeed={categories} listingsSeed={listings} kitsSeed={kits} />;

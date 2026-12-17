@@ -1,11 +1,11 @@
 "use client";
-import { ShieldCheck as HeadingIcon } from "lucide-react";
+import { FileText, ShieldCheck as HeadingIcon } from "lucide-react";
 import { WorkspaceHeading } from "@/components/workspace/workspace-heading";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { OpsStatus } from "@/components/workspace/ops-status";
 import { useI18n } from "@/components/i18n-provider";
-import { Alert, Button, Card } from "@/components/ui";
+import { Alert, Button, Card, inputStyles, PageLoading } from "@/components/ui";
 import { api, API_URL } from "@/lib/api";
 import { useMe } from "@/lib/auth";
 import { mediaUrl, money } from "@/lib/owner";
@@ -34,12 +34,11 @@ function AdminInner() {
   // UI gate only; every admin API route checks the ADMIN role on the server.
   if (!u.platformRoles.includes("ADMIN")) return <Alert tone="error">{t("admin.denied")}</Alert>;
   return (
-    <div className="rs-admin-review space-y-5">
-      <header className="rs-admin-review-head"><WorkspaceHeading icon={HeadingIcon}>{t("admin.title")}</WorkspaceHeading><OpsStatus /></header>
-      <div role="tablist" className="rs-admin-review-tabs">
+    <div className="rs-page space-y-5">
+      <header className="rs-page-head"><WorkspaceHeading icon={HeadingIcon}>{t("admin.title")}</WorkspaceHeading><OpsStatus /></header>
+      <div role="tablist" className="rs-tabs">
         {(["suppliers", "listings"] as const).map((k) => (
-          <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
-            className={`min-h-11 px-5 text-sm ${tab === k ? "rs-admin-review-tab-active" : "text-muted"}`}>
+          <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>
             {t(k === "suppliers" ? "adm.suppliers" : "adm.listings")}
           </button>
         ))}
@@ -59,7 +58,7 @@ function Decision({ path, onDone }: { path: string; onDone: () => void }) {
     onSuccess: onDone,
   });
   return (
-    <div className="space-y-2">
+    <div className="mt-auto space-y-2">
       {m.isError && <Alert tone="error">{m.error.message}</Alert>}
       {!rejecting ? (
         <div className="flex gap-2">
@@ -67,14 +66,14 @@ function Decision({ path, onDone }: { path: string; onDone: () => void }) {
           <Button variant="ghost" onClick={() => setRejecting(true)}>{t("adm.reject")}</Button>
         </div>
       ) : (
-        <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); m.mutate({ decision: "REJECT", reason: reason.trim() }); }}>
-          <label className="block space-y-1 text-sm">
-            <span className="font-medium">{t("adm.reason")}</span>
+        <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); m.mutate({ decision: "REJECT", reason: reason.trim() }); }}>
+          <label className="block space-y-1.5">
+            <span className="block text-sm font-semibold">{t("adm.reason")}</span>
             <textarea required minLength={5} maxLength={1000} rows={2} value={reason} onChange={(e) => setReason(e.target.value)}
-              className="w-full rounded-md border border-line bg-surface px-3 py-2" />
+              className={`${inputStyles} py-2.5`} />
           </label>
           <div className="flex gap-2">
-            <Button type="submit" className="bg-danger hover:bg-danger" disabled={m.isPending || reason.trim().length < 5}>{t("adm.confirmReject")}</Button>
+            <Button type="submit" variant="danger" disabled={m.isPending || reason.trim().length < 5}>{t("adm.confirmReject")}</Button>
             <Button type="button" variant="ghost" onClick={() => setRejecting(false)}>{t("common.cancel")}</Button>
           </div>
         </form>
@@ -87,28 +86,28 @@ function Suppliers() {
   const { t } = useI18n();
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ["adm-suppliers"], queryFn: () => api<{ items: Supplier[] }>("/admin/verifications?status=SUBMITTED") });
-  if (q.isPending) return <p className="text-muted">{t("common.loading")}</p>;
+  if (q.isPending) return <PageLoading label={t("common.loading")} />;
   if (q.isError) return <Alert tone="error">{q.error.message} <Button variant="ghost" onClick={() => q.refetch()}>{t("common.retry")}</Button></Alert>;
-  if (!q.data.items.length) return <Card><p className="text-muted">{t("adm.none")}</p></Card>;
+  if (!q.data.items.length) return <Card className="rs-empty"><HeadingIcon size={24} aria-hidden /><p>{t("adm.none")}</p></Card>;
   return (
-    <ul className="rs-admin-review-grid">
+    <ul className="rs-cards-wide">
       {q.data.items.map((s) => (
         <li key={s.id}>
-          <Card className="rs-admin-review-card space-y-3">
+          <Card className="flex h-full flex-col gap-4">
             <div>
-              <h2 className="font-semibold">{s.name}</h2>
+              <h2 className="text-lg font-bold">{s.name}</h2>
               <p className="text-sm text-muted">
                 {t(s.ownerType === "BUSINESS" ? "onb.business" : "onb.individual")} · {t("adm.owner")}: {s.memberships[0]?.user.name} (<span dir="ltr">{s.memberships[0]?.user.email}</span>) · <span dir="ltr">{s.contactPhone}</span>
               </p>
               <p className="text-sm">{s.branches.map((b) => `${b.name}: ${b.area}, ${b.city}`).join(" · ")}</p>
             </div>
             <div>
-              <h3 className="text-sm font-medium">{t("adm.documents")}</h3>
-              <ul className="text-sm">
+              <h3 className="text-sm font-semibold">{t("adm.documents")}</h3>
+              <ul className="mt-2 space-y-2 text-sm">
                 {s.verificationFiles.map((f) => (
                   <li key={f.id}>
-                    <a href={`${API_URL}/admin/verification-files/${f.id}`} target="_blank" rel="noreferrer" className="text-primary underline">
-                      {t(`onb.kind.${f.kind}` as MessageKey)} ({f.mimeType === "application/pdf" ? "PDF" : "image"}, {(f.sizeBytes / 1024).toFixed(0)} KB) ↗
+                    <a href={`${API_URL}/admin/verification-files/${f.id}`} target="_blank" rel="noreferrer" className="flex min-h-11 items-center gap-2 rounded-xl bg-canvas px-3.5 font-semibold text-primary hover:bg-accent">
+                      <FileText size={17} aria-hidden />{t(`onb.kind.${f.kind}` as MessageKey)} ({f.mimeType === "application/pdf" ? "PDF" : "image"}, {(f.sizeBytes / 1024).toFixed(0)} KB)
                     </a>
                   </li>
                 ))}
@@ -126,23 +125,23 @@ function Listings() {
   const { t } = useI18n();
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ["adm-listings"], queryFn: () => api<{ items: Review[] }>("/admin/listings?status=IN_REVIEW") });
-  if (q.isPending) return <p className="text-muted">{t("common.loading")}</p>;
+  if (q.isPending) return <PageLoading label={t("common.loading")} />;
   if (q.isError) return <Alert tone="error">{q.error.message} <Button variant="ghost" onClick={() => q.refetch()}>{t("common.retry")}</Button></Alert>;
-  if (!q.data.items.length) return <Card><p className="text-muted">{t("adm.none")}</p></Card>;
+  if (!q.data.items.length) return <Card className="rs-empty"><HeadingIcon size={24} aria-hidden /><p>{t("adm.none")}</p></Card>;
   return (
-    <ul className="rs-admin-review-grid">
+    <ul className="rs-cards-wide">
       {q.data.items.map((l) => (
         <li key={l.id}>
-          <Card className="rs-admin-review-card space-y-3">
-            <div className="flex gap-3">
+          <Card className="flex h-full flex-col gap-4">
+            <div className="flex gap-4">
               {l.photos[0] && (
-                <div className="aspect-[4/3] w-32 shrink-0 overflow-hidden rounded border border-line">
+                <div className="aspect-[4/3] w-28 shrink-0 self-start overflow-hidden rounded-xl bg-accent sm:w-36">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={mediaUrl(l.photos[0])} alt="" className="h-full w-full object-cover" />
                 </div>
               )}
               <div className="min-w-0 text-sm">
-                <h2 className="text-base font-semibold">{l.titleEn}</h2>
+                <h2 className="text-lg font-bold">{l.titleEn}</h2>
                 <p className="text-muted">{l.organization.name} · {l.branch.area}, {l.branch.city} · {l.category?.nameEn}</p>
                 <p dir="ltr">{money(l.hourlyRate)} / h · {money(l.dailyRate)} / day · deposit {money(l.deposit)} · {l._count.units} units · {l.photos.length} photos</p>
               </div>

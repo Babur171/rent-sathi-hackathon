@@ -36,7 +36,7 @@ export type StatementLine = { at: string; reference: string | null; bookingId: s
 export type Statement = {
   lines: StatementLine[];
   deposits: { at: string; reference: string; type: string; amount: number }[];
-  totals: Record<"rental" | "fees" | "extensions" | "damageAwards" | "refunds" | "adjustments" | "payouts" | "earnings" | "depositsReceived" | "depositsReturned", number>;
+  totals: Record<"rental" | "fees" | "extensions" | "damageAwards" | "refunds" | "adjustments" | "cash" | "payouts" | "earnings" | "depositsReceived" | "depositsReturned", number>;
 };
 
 export type Payouts = { pending: number; items: { id: string; amount: number; status: string; accountLast4: string; bookings: number; createdAt: string }[] };

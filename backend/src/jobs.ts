@@ -6,11 +6,27 @@ import { expireStaleHolds, processDueRefunds } from "./lib/booking";
 import { custodyTick } from "./lib/custody";
 import { reconcileDaily } from "./lib/operations";
 import { opsAlerts } from "./lib/monitoring";
+import { invoicePdf } from "./lib/invoice";
+
+const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+
+/** A simple branded email around the plain text; links become clickable. */
+const mailHtml = (subject: string, text: string) => `<!doctype html><html><body style="margin:0;background:#f5f7f5;font-family:Arial,Helvetica,sans-serif;color:#101828">
+<div style="max-width:560px;margin:0 auto;padding:32px 16px"><p style="margin:0 0 16px;font-size:20px;font-weight:bold;color:#0d6b54">RentSathi</p>
+<div style="background:#fff;border-radius:16px;padding:28px"><h1 style="margin:0 0 16px;font-size:20px">${esc(subject)}</h1>
+${esc(text).split("\n\n").map((p) => `<p style="margin:0 0 14px;font-size:15px;line-height:1.6">${p.replace(/\n/g, "<br>").replace(/https?:\/\/[^\s<]+/g, (u) => `<a href="${u}" style="color:#0d6b54">${u}</a>`)}</p>`).join("\n")}
+</div></div></body></html>`;
 
 type Handler = (payload: Record<string, unknown>) => Promise<void>;
 
 const handlers: Record<string, Handler> = {
-  email: async (p) => sendMail({ to: String(p.to), subject: String(p.subject), text: String(p.text) }),
+  email: async (p) => {
+    const pdf = p.invoiceId ? await invoicePdf(String(p.invoiceId)) : null;
+    await sendMail({
+      to: String(p.to), subject: String(p.subject), text: String(p.text), html: mailHtml(String(p.subject), String(p.text)),
+      ...(pdf ? { attachments: [{ filename: pdf.filename, content: pdf.content, contentType: "application/pdf" }] } : {}),
+    });
+  },
   // No finance inbox yet: alerts are logged loudly; failed refunds, payouts and reconciliation issues are listed
   // in the finance views (/finance/refunds, /finance/payouts, /finance/reconciliation).
   "finance.alert": async (p) => { logger.error({ alert: p }, "finance attention needed"); },

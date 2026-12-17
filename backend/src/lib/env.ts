@@ -26,6 +26,8 @@ const envSchema = z.object({
   UPLOAD_DIR: z.string().default("./backend/uploads"),
   MAIL_DIR: z.string().default("./backend/.data/mail"),
   MAIL_FROM: z.string().default("RentSathi <no-reply@rentsathi.local>"),
+  // e.g. smtps://user:password@smtp.example.com:465. Unset in development = messages are written to MAIL_DIR.
+  SMTP_URL: z.string().url().optional(),
   PAYMENT_PROVIDER: z.enum(["simulator", "live"]).default("simulator"),
   // Monitoring (optional). Errors are POSTed as JSON to this URL (e.g. a Sentry/Slack/incident webhook relay).
   ERROR_WEBHOOK_URL: z.string().url().optional(),

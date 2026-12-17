@@ -27,7 +27,7 @@ calendar.get("/owner/calendar", async (req, res) => {
       status: { not: "RETIRED" },
       listing: { branchId: { in: branchIds }, status: { not: "ARCHIVED" }, ...(q.listingId ? { id: q.listingId } : {}) },
     },
-    select: { id: true, assetTag: true, status: true, condition: true, listing: { select: { id: true, titleEn: true, titleUr: true, branchId: true } } },
+    select: { id: true, assetTag: true, status: true, condition: true, listing: { select: { id: true, slug: true, titleEn: true, titleUr: true, branchId: true, media: { select: { objectKey: true }, orderBy: { sortOrder: "asc" }, take: 1 } } } },
     orderBy: [{ listing: { titleEn: "asc" } }, { assetTag: "asc" }],
     take: 300,
   });
@@ -38,10 +38,17 @@ calendar.get("/owner/calendar", async (req, res) => {
       occupiedFrom: { lt: q.to },
       occupiedUntil: { gt: q.from },
     },
-    select: { id: true, unitId: true, state: true, occupiedFrom: true, occupiedUntil: true, reason: true, version: true },
+    select: {
+      id: true, unitId: true, state: true, occupiedFrom: true, occupiedUntil: true, reason: true, version: true,
+      booking: { select: { id: true, reference: true, status: true, startAt: true, endAt: true, renter: { select: { name: true } } } },
+    },
     orderBy: { occupiedFrom: "asc" },
   });
-  res.json({ units, allocations, from: q.from, to: q.to });
+  res.json({
+    units: units.map(({ listing: { media, ...listing }, ...u }) => ({ ...u, listing: { ...listing, cover: media[0] ? `/media/${media[0].objectKey}` : null } })),
+    allocations: allocations.map(({ booking, ...a }) => ({ ...a, booking: booking && { ...booking, renter: booking.renter.name } })),
+    from: q.from, to: q.to,
+  });
 });
 
 /** Units the caller may block, or 404 for any unit outside their scope. */

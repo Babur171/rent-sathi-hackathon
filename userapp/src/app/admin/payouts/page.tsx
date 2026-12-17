@@ -54,13 +54,13 @@ function Payouts() {
       {eligible.isError && <Alert tone="error">{eligible.error.message}</Alert>}
 
       <section className="space-y-3" aria-labelledby="payouts-eligible">
-        <h2 id="payouts-eligible" className="rs-overview-section-title">{t("po.eligible")}</h2>
-        {eligible.data?.items.length === 0 && <Card className="rs-queue-empty"><HeadingIcon size={26} strokeWidth={1.5} aria-hidden /><p>{t("po.none")}</p></Card>}
-        <ul className="rs-queue-grid">
+        <h2 id="payouts-eligible" className="rs-section-title">{t("po.eligible")}</h2>
+        {eligible.data?.items.length === 0 && <Card className="rs-empty"><HeadingIcon size={24} aria-hidden /><p>{t("po.none")}</p></Card>}
+        <ul className="rs-cards-wide">
           {eligible.data?.items.map((o) => (
             <li key={o.organizationId}><Card className="rs-queue-card">
               <div className="min-w-0 space-y-1">
-                <p className="text-base font-semibold">{o.name}</p>
+                <p className="text-base font-bold">{o.name}</p>
                 <p className="text-muted">
                   {fmt(t("po.bookings"), { n: o.items.length })} · {o.account ? `${o.account.bankName} ••${o.account.last4}` : t("po.noAcct")}
                 </p>
@@ -75,13 +75,13 @@ function Payouts() {
         </ul>
       </section>
 
-      <div className="rs-payout-records">
-      <Card className="space-y-2">
-        <h2 className="font-semibold">{t("po.history")}</h2>
+      <div className="grid items-start gap-5 lg:grid-cols-2">
+      <Card className="space-y-3">
+        <h2 className="font-bold">{t("po.history")}</h2>
         {history.data?.items.length === 0 && <p className="text-sm text-muted">{t("fin.noPayouts")}</p>}
         <ul className="divide-y divide-line text-sm">
           {history.data?.items.map((p) => (
-            <li key={p.id} className="flex flex-wrap justify-between gap-2 py-2">
+            <li key={p.id} className="flex flex-wrap justify-between gap-2 py-3">
               <span>{pkTime(p.createdAt)} · {p.organization} · {fmt(t("fin.payoutLine"), { amount: money(p.amount), last4: p.accountLast4, n: p.bookings })}</span>
               <span className="flex items-center gap-2 text-muted">
                 {t(`pst.${p.status}` as MessageKey)}
@@ -92,17 +92,17 @@ function Payouts() {
         </ul>
       </Card>
 
-      <Card className="space-y-2">
+      <Card className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="font-semibold">{t("po.recon")}</h2>
+            <h2 className="font-bold">{t("po.recon")}</h2>
             <p className="text-sm text-muted">{t("po.reconHint")}</p>
           </div>
           <Button variant="ghost" disabled={busy === "recon"} onClick={() => run("recon", () => send("/finance/reconciliation/run", "POST"))}>{t("po.runNow")}</Button>
         </div>
         <ul className="divide-y divide-line text-sm">
           {recon.data?.items.map((r) => (
-            <li key={r.id} className="space-y-1 py-2">
+            <li key={r.id} className="space-y-1 py-3">
               <p><span dir="ltr">{r.day}</span> · <span className={r.ok ? "text-success" : "text-danger"}>{r.ok ? t("po.ok") : fmt(t("po.issues"), { n: r.issues.length })}</span></p>
               {!r.ok && <ul className="list-disc ps-5 text-muted">{r.issues.map((i, n) => <li key={n}>{i.detail}</li>)}</ul>}
             </li>

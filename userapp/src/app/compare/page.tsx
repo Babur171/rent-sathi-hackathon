@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { Scale } from "lucide-react";
+import { Scale, X } from "lucide-react";
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
@@ -11,7 +11,8 @@ import { useCompare } from "@/lib/compare";
 import { useI18n } from "@/components/i18n-provider";
 import { methodKey } from "@/components/availability";
 import { EmptyState, PageHead } from "@/components/page-head";
-import { Alert, Button } from "@/components/ui";
+import { EquipmentImage } from "@/components/equipment-image";
+import { Alert, Button, PageLoading, Pill } from "@/components/ui";
 
 const HOURS = [4, 8, 24, 48, 72, 168];
 
@@ -45,49 +46,52 @@ function Compare() {
   };
 
   return (
-    <div className="space-y-5">
-      <PageHead icon={Scale} title={t("compare.title")}>
-      {ids.length > 0 && (
-        <label className="flex items-center gap-2 text-sm">
-          {t("compare.for")}
-          <select className="min-h-11 rounded-md border border-line bg-surface px-2" value={hours} onChange={(e) => setHours(Number(e.target.value))}>
-            {HOURS.map((h) => <option key={h} value={h}>{span(h * 60, t)}</option>)}
-          </select>
-        </label>
-      )}
+    <div className="space-y-6">
+      <PageHead title={t("compare.title")}>
+        {ids.length > 0 && (
+          <label className="flex items-center gap-2.5 text-sm text-muted">
+            {t("compare.for")}
+            <select className="min-h-11 rounded-full border border-line bg-surface px-4 font-semibold text-ink" value={hours} onChange={(e) => setHours(Number(e.target.value))}>
+              {HOURS.map((h) => <option key={h} value={h}>{span(h * 60, t)}</option>)}
+            </select>
+          </label>
+        )}
       </PageHead>
       {!ids.length && <EmptyState icon={Scale} text={t("compare.empty")} href="/search" action={t("saved.browse")} />}
       {q.isError && <Alert tone="error">{t("search.error")} <Button variant="ghost" onClick={() => q.refetch()}>{t("common.retry")}</Button></Alert>}
-      {q.isPending && ids.length > 0 && <p className="text-muted">{t("common.loading")}</p>}
+      {q.isPending && ids.length > 0 && <PageLoading label={t("common.loading")} />}
       {q.data && <>
-        <div className="rs-compare-grid">
+        <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
           {q.data.items.map((it) => (
-            <article key={it.id} className="rs-compare-card">
-              <div className="rs-compare-photo">
-                {/* eslint-disable-next-line @next/next/no-img-element -- served by the API host */}
-                {it.photo && <img src={mediaUrl(it.photo, it.slug)!} alt="" className="h-full w-full object-cover" />}
-              </div>
-              <div className="rs-compare-content">
-                <div className="rs-compare-title"><div>
-                  {it.available ? <Link href={`/equipment/${it.slug}`} className="hover:text-primary">{titleOf(it, locale)}</Link> : <span className="text-muted line-through">{titleOf(it, locale)}</span>}
-                  <p className="text-sm text-muted">{it.area}, {it.city}</p>
-                </div><button onClick={() => remove(it.id)} className="min-h-11 text-xs text-danger underline">{t("compare.remove")}</button></div>
-                {!it.available && <p className="rounded bg-pending-bg px-2 py-1 text-xs text-pending">{t("compare.gone")}</p>}
-                <div className="rs-compare-price"><span>{t("compare.total")}</span><strong dir="ltr">{it.total === null ? "—" : money(it.total)}</strong></div>
-                <dl className="rs-compare-facts">
-                  <Fact label={t("price.rent")} value={it.rent === null ? "—" : <><span dir="ltr">{money(it.rent)}</span> · {t(methodKey(it.method!))}</>} />
-                  <Fact label={t("price.deposit")} value={<span dir="ltr">{money(it.deposit)}</span>} />
-                  <Fact label={t("card.delivery")} value={it.deliveryFee === null ? t("detail.pickupOnly") : <span dir="ltr">+ {money(it.deliveryFee)}</span>} />
-                  <Fact label={t("compare.distance")} value={it.distanceKm === null ? "—" : <span dir="ltr">{it.distanceKm} km</span>} />
-                  <Fact label={t("compare.units")} value={<span dir="ltr">{it.readyUnits}</span>} />
+            <article key={it.id} className="rs-compare-card flex min-w-0 flex-col overflow-hidden rounded-3xl border border-line bg-surface shadow-card">
+              <div className="relative aspect-[16/10] bg-accent"><EquipmentImage src={mediaUrl(it.photo, it.slug)} sizes="(min-width: 1024px) 26rem, 92vw" /></div>
+              <div className="flex flex-1 flex-col gap-4 p-5">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <h2 className="text-lg leading-snug font-bold">{it.available ? <Link href={`/equipment/${it.slug}`} className="hover:text-primary">{titleOf(it, locale)}</Link> : <span className="text-muted line-through">{titleOf(it, locale)}</span>}</h2>
+                    <p className="text-sm text-muted">{it.area}, {it.city}</p>
+                  </div>
+                  <Button variant="ghost" size="icon" onClick={() => remove(it.id)} aria-label={`${t("compare.remove")}: ${titleOf(it, locale)}`}><X size={17} aria-hidden /></Button>
+                </div>
+                {!it.available && <Pill className="bg-pending-bg text-pending">{t("compare.gone")}</Pill>}
+                <div className="rounded-2xl bg-accent p-4">
+                  <p className="text-sm text-muted">{t("compare.total")}</p>
+                  <p className="font-heading text-2xl font-extrabold tracking-tight"><bdi>{it.total === null ? "—" : money(it.total)}</bdi></p>
+                </div>
+                <dl className="rs-facts">
+                  <Fact label={t("price.rent")} value={it.rent === null ? "—" : <><bdi>{money(it.rent)}</bdi> · {t(methodKey(it.method!))}</>} />
+                  <Fact label={t("price.deposit")} value={<bdi>{money(it.deposit)}</bdi>} />
+                  <Fact label={t("card.delivery")} value={it.deliveryFee === null ? t("detail.pickupOnly") : <bdi>+ {money(it.deliveryFee)}</bdi>} />
+                  <Fact label={t("compare.distance")} value={it.distanceKm === null ? "—" : <bdi>{it.distanceKm} km</bdi>} />
+                  <Fact label={t("compare.units")} value={<bdi>{it.readyUnits}</bdi>} />
                   <Fact label={t("compare.inclusions")} value={it.inclusions.length ? it.inclusions.join(", ") : "—"} />
                 </dl>
-                {it.available && <Link href={`/equipment/${it.slug}`} className="rs-compare-action">{t("compare.view")} →</Link>}
+                {it.available && <Button asChild className="mt-auto"><Link href={`/equipment/${it.slug}`}>{t("compare.view")}</Link></Button>}
               </div>
             </article>
           ))}
         </div>
-        <p className="text-xs text-muted">{t("price.note")}</p>
+        <p className="text-sm text-muted">{t("price.note")}</p>
       </>}
     </div>
   );

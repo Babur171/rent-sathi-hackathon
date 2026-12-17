@@ -62,10 +62,22 @@ packages.get("/owner/packages", async (req, res) => {
   const branchIds = await scopedBranchIds(req.user!.id, organizationId, rid(req));
   const items = await prisma.package.findMany({
     where: { organizationId, branchId: { in: branchIds }, status: { not: "ARCHIVED" } },
-    include: { items: { include: { listing: ITEM_LISTING } } },
+    include: { items: { include: { listing: { select: { ...ITEM_LISTING.select, slug: true, media: { select: { objectKey: true }, orderBy: { sortOrder: "asc" }, take: 1 } } } } } },
     orderBy: { updatedAt: "desc" },
   });
-  res.json({ items });
+  res.json({
+    items: items.map((p) => {
+      const required = p.items.filter((i) => !i.optional);
+      // Rent for one day before the package discount; null when an item has no daily rate.
+      const daily = required.length && required.every((i) => i.listing.dailyRate) ? required.reduce((s, i) => s + i.quantity * i.listing.dailyRate!, 0) : null;
+      return {
+        ...p,
+        items: p.items.map(({ listing: { media: _media, ...listing }, ...i }) => ({ ...i, listing })),
+        photos: p.items.flatMap((i) => (i.listing.media[0] ? [{ path: `/media/${i.listing.media[0].objectKey}`, slug: i.listing.slug }] : [])).slice(0, 3),
+        dailyRent: daily, dailyPrice: daily === null ? null : daily - Math.floor((daily * p.discountBps) / 10_000),
+      };
+    }),
+  });
 });
 
 packages.get("/owner/packages/:id", async (req, res) => {
@@ -186,7 +198,7 @@ packages.get("/packages", async (req, res) => {
       city: p.branch.city, area: p.branch.area, ownerName: p.organization.name,
       itemCount: p.items.filter((i) => !i.optional).reduce((s, i) => s + i.quantity, 0),
       fromPrice: quote.rentAfterDiscount, deposit: quote.deposit,
-      photos: p.items.map((i) => toCard(i.listing).photo).filter(Boolean).slice(0, 3),
+      photos: p.items.map((i) => toCard(i.listing)).filter((c) => c.photo).slice(0, 3).map((c) => ({ path: c.photo!, slug: c.slug })),
     };
   });
   res.json({ items });

@@ -51,8 +51,8 @@ export const STATUS_STYLE: Record<string, string> = {
   IN_REVIEW: "bg-pending-bg text-pending",
   PUBLISHED: "bg-success-bg text-success",
   REJECTED: "bg-danger-bg text-danger",
-  PAUSED: "bg-line/60 text-muted",
-  ARCHIVED: "bg-line/60 text-muted",
+  PAUSED: "bg-line/60 text-ink",
+  ARCHIVED: "bg-line/60 text-ink",
   SUBMITTED: "bg-pending-bg text-pending",
   APPROVED: "bg-success-bg text-success",
 };
@@ -70,6 +70,9 @@ export type ListingRow = {
 export const postIdem = <T,>(path: string, key: string, body: object = {}) =>
   api<T>(path, { method: "POST", headers: { "Idempotency-Key": key }, body: JSON.stringify(body) });
 
+/** The PDF invoice for an order, issued when the booking is confirmed. */
+export const orderInvoiceUrl = (id: string) => `${API_URL}/owner/orders/${id}/invoice`;
+
 export const pkTime = (iso: string) =>
   new Intl.DateTimeFormat("en-PK", { timeZone: "Asia/Karachi", weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(iso));
 
@@ -77,11 +80,11 @@ export const BOOKING_STYLE: Record<string, string> = {
   HELD: "bg-pending-bg text-pending",
   CONFIRMED: "bg-success-bg text-success",
   READY: "bg-success-bg text-success",
-  ACTIVE: "bg-primary/10 text-primary",
+  ACTIVE: "bg-info-bg text-info",
   INSPECTION: "bg-pending-bg text-pending",
   DISPUTED: "bg-danger-bg text-danger",
   SETTLING: "bg-pending-bg text-pending",
-  COMPLETED: "bg-line/60 text-muted",
-  CANCELLED: "bg-line/60 text-muted",
-  EXPIRED: "bg-line/60 text-muted",
+  COMPLETED: "bg-line/60 text-ink",
+  CANCELLED: "bg-line/60 text-ink",
+  EXPIRED: "bg-line/60 text-ink",
 };

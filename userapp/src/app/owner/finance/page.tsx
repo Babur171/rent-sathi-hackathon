@@ -1,11 +1,11 @@
 "use client";
-import { ChartNoAxesCombined as HeadingIcon } from "lucide-react";
+import { ChartNoAxesCombined as HeadingIcon, Download } from "lucide-react";
 import { WorkspaceHeading } from "@/components/workspace/workspace-heading";
 import { useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { useI18n } from "@/components/i18n-provider";
-import { Alert, Button, Card } from "@/components/ui";
+import { Alert, Button, Card, Field, inputStyles, PageLoading } from "@/components/ui";
 import { api } from "@/lib/api";
 import { fmt, money, pkTime, useOrg } from "@/lib/owner";
 import { addDays, downloadCsv, pkEndExclusive, pkStart, pkToday, scopeQuery, type Payouts, type Statement } from "@/lib/ops";
@@ -15,7 +15,7 @@ export default function FinancePage() {
   return <Finance />;
 }
 
-const TOTALS = ["rental", "fees", "extensions", "damageAwards", "refunds", "adjustments", "earnings", "payouts"] as const;
+const TOTALS = ["rental", "fees", "extensions", "damageAwards", "refunds", "adjustments", "cash", "payouts"] as const;
 
 /** U18: itemized statement, the same figures as the CSV, plus payouts. */
 function Finance() {
@@ -33,7 +33,7 @@ function Finance() {
   const payouts = useQuery({ queryKey: ["payouts", org?.id], enabled: !!org && isOwner, queryFn: () => api<Payouts>(`/owner/organizations/${org!.id}/payouts`) });
   const acct = useQuery({ queryKey: ["payout-account", org?.id], enabled: !!org && isOwner, queryFn: () => api<{ last4: string } | null>(`/owner/organizations/${org!.id}/payout-account`) });
 
-  if (isPending) return <p className="text-muted">{t("common.loading")}</p>;
+  if (isPending) return <PageLoading label={t("common.loading")} />;
   if (!org) return <Alert>{t("home.noOrgs")}</Alert>;
 
   const csv = async () => {
@@ -46,62 +46,71 @@ function Finance() {
   };
 
   return (
-    <div className="rs-finance-page space-y-6">
-      <div className="rs-finance-head">
-        <WorkspaceHeading icon={HeadingIcon}>{t("fin.title")}</WorkspaceHeading>
-        <p className="text-sm text-muted">{t("fin.subtitle")}</p>
+    <div className="rs-page space-y-6">
+      <div className="rs-page-head">
+        <div>
+          <WorkspaceHeading icon={HeadingIcon}>{t("fin.title")}</WorkspaceHeading>
+          <p>{t("fin.subtitle")}</p>
+        </div>
+        <Button disabled={!query} onClick={csv}><Download size={16} aria-hidden />{t("fin.csv")}</Button>
       </div>
 
-      <Card className="rs-finance-filters text-sm">
-        <label className="space-y-1">
-          <span className="block font-medium">{t("fin.from")}</span>
-          <input type="date" className="min-h-11 rounded-md border border-line bg-surface px-3" value={from} max={today} onChange={(e) => setFrom(e.target.value)} />
-        </label>
-        <label className="space-y-1">
-          <span className="block font-medium">{t("fin.to")}</span>
-          <input type="date" className="min-h-11 rounded-md border border-line bg-surface px-3" value={to} max={today} onChange={(e) => setTo(e.target.value)} />
-        </label>
+      <Card className="grid gap-4 sm:grid-cols-3">
+        <Field type="date" name="from" label={t("fin.from")} value={from} max={today} onChange={(e) => setFrom(e.target.value)} />
+        <Field type="date" name="to" label={t("fin.to")} value={to} max={today} onChange={(e) => setTo(e.target.value)} />
         {org.branches.length > 1 && (
-          <label className="space-y-1">
-            <span className="block font-medium">{t("ov.branch")}</span>
-            <select className="min-h-11 rounded-md border border-line bg-surface px-3" value={branchId} onChange={(e) => setBranchId(e.target.value)}>
+          <label className="block space-y-1.5">
+            <span className="block text-sm font-semibold">{t("ov.branch")}</span>
+            <select className={inputStyles} value={branchId} onChange={(e) => setBranchId(e.target.value)}>
               <option value="">{t("ov.allBranches")}</option>
               {org.branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
             </select>
           </label>
         )}
-        <Button variant="ghost" disabled={!query} onClick={csv}>{t("fin.csv")}</Button>
       </Card>
       {!valid && <Alert tone="error">{from > to ? t("fin.badRange") : t("fin.tooLong")}</Alert>}
       {err && <Alert tone="error">{err}</Alert>}
       {s.isError && <Alert tone="error">{s.error.message}</Alert>}
+      {s.isPending && !!query && <PageLoading label={t("common.loading")} />}
 
       {s.data && (
         <>
-          <div className="rs-finance-totals">
-            {TOTALS.map((k) => (
-              <div key={k} className={`rs-finance-metric ${k === "earnings" ? "rs-finance-metric-featured" : ""}`}>
-                <p className="text-muted">{t(`fin.t.${k}` as MessageKey)}</p>
-                <p dir="ltr">{money(s.data.totals[k])}</p>
-              </div>
-            ))}
-          </div>
+          <section aria-label={t("fin.totals")} className="grid gap-4 lg:grid-cols-[18rem_minmax(0,1fr)]">
+            <div className="flex flex-col justify-center rounded-2xl bg-primary p-6 text-primary-fg">
+              <p className="font-semibold">{t("fin.t.earnings")}</p>
+              <p className="mt-1 font-heading text-4xl font-extrabold tracking-tight tabular-nums"><bdi>{money(s.data.totals.earnings)}</bdi></p>
+            </div>
+            <dl className="rs-panel grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-4">
+              {TOTALS.map((k) => (
+                <div key={k} className="min-w-0">
+                  <dt className="text-sm text-muted">{t(`fin.t.${k}` as MessageKey)}</dt>
+                  <dd className="mt-0.5 text-lg font-bold tabular-nums"><bdi>{money(s.data.totals[k])}</bdi></dd>
+                </div>
+              ))}
+            </dl>
+          </section>
 
-          <section className="rs-finance-ledger" aria-label={t("fin.desc")}>
-            <div className="rs-finance-section-head"><h2>{t("fin.desc")}</h2><span>{s.data.lines.length}</span></div>
-            {s.data.lines.length === 0 ? <p className="text-sm text-muted">{t("fin.none")}</p> : (
-              <div className="rs-finance-lines">{s.data.lines.map((l, i) => (
-                <article key={i} className="rs-finance-line">
-                  <div className="rs-finance-line-main"><span className="rs-finance-line-type">{t(`fin.line.${l.type}` as MessageKey)}</span><strong>{l.description}</strong><span className="text-muted">{pkTime(l.at)} · {l.bookingId ? <Link href={`/owner/orders/${l.bookingId}`} className="text-primary underline" dir="ltr">{l.reference}</Link> : "—"}</span></div>
-                  <strong className={l.amount < 0 ? "text-danger" : ""} dir="ltr">{money(l.amount)}</strong>
-                </article>
-              ))}</div>
+          <section className="rs-finance-ledger rs-panel" aria-label={t("fin.desc")}>
+            <h2 className="font-bold">{t("fin.desc")} <span className="font-medium text-muted">({s.data.lines.length})</span></h2>
+            {s.data.lines.length === 0 ? <p className="mt-3 text-sm text-muted">{t("fin.none")}</p> : (
+              <ul className="mt-2 divide-y divide-line">{s.data.lines.map((l, i) => (
+                <li key={i} className="flex items-start justify-between gap-4 py-3.5">
+                  <div className="min-w-0">
+                    <p className="font-semibold wrap-anywhere">{l.description}</p>
+                    <p className="flex flex-wrap items-center gap-x-2 text-sm text-muted">
+                      <span>{t(`fin.line.${l.type}` as MessageKey)}</span><span aria-hidden>·</span><span>{pkTime(l.at)}</span>
+                      {l.bookingId && <Link href={`/owner/orders/${l.bookingId}`} className="inline-flex min-h-6 items-center font-semibold text-primary underline"><bdi>{l.reference}</bdi></Link>}
+                    </p>
+                  </div>
+                  <bdi className={`shrink-0 font-bold tabular-nums ${l.amount < 0 ? "text-danger" : ""}`}>{money(l.amount)}</bdi>
+                </li>
+              ))}</ul>
             )}
           </section>
 
           {s.data.deposits.length > 0 && (
             <Card>
-              <h2 className="mb-2 font-semibold">{t("fin.deposits")}</h2>
+              <h2 className="mb-2 font-bold">{t("fin.deposits")}</h2>
               <ul className="divide-y divide-line text-sm">
                 {s.data.deposits.map((d, i) => (
                   <li key={i} className="flex justify-between gap-3 py-2">
@@ -116,8 +125,8 @@ function Finance() {
       )}
 
       {isOwner && (
-        <Card className="space-y-2">
-          <h2 className="font-semibold">{t("fin.payouts")}</h2>
+        <Card className="space-y-3">
+          <h2 className="font-bold">{t("fin.payouts")}</h2>
           {acct.data === null && <Alert tone="pending">{t("fin.noAccount")} <Link href="/owner/settings" className="underline">{t("nav.settings")}</Link></Alert>}
           {payouts.data && <p className="text-sm">{fmt(t("fin.pending"), { amount: money(payouts.data.pending) })}</p>}
           {payouts.data?.items.length === 0 && <p className="text-sm text-muted">{t("fin.noPayouts")}</p>}

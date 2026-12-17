@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { ArrowRight, Send, Sparkles } from "lucide-react";
+import { ArrowRight, Check, Send, Sparkles } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { cityBySlug, type AskKey, type Recommendation, type RecommendResponse } from "@rentsathi/shared";
@@ -66,19 +66,19 @@ export default function AssistantPage() {
   };
 
   return (
-    <div className="rs-assistant rs-assistant-v2">
-      <header className="rs-assistant-intro">
-        <div className="rs-assistant-title">
+    <div className="mx-auto max-w-3xl space-y-6">
+      <header className="flex flex-wrap items-start justify-between gap-4">
+        <div className="flex min-w-0 flex-1 basis-72 items-start gap-4">
           <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-primary text-primary-fg"><Sparkles size={23} aria-hidden /></span>
-          <div><h1 className="rs-title">{t("asst.title")}</h1><p>{t("asst.intro")}</p></div>
+          <div className="min-w-0"><h1 className="rs-title">{t("asst.title")}</h1><p className="mt-1.5 text-muted">{t("asst.intro")}</p></div>
         </div>
         {messages.length > 0 && <Button variant="ghost" disabled={ask.isPending} onClick={reset}>{t("asst.startOver")}</Button>}
       </header>
 
-      <div className="rs-conversation rs-conversation-v2 space-y-4">
+      <div className="space-y-4">
       {messages.length === 0 && (
-        <button onClick={() => send(t("asst.example"))} className="rs-assistant-example min-h-11 rounded-2xl border border-line bg-accent px-5 py-4 text-start text-sm hover:border-primary">
-          <span className="block text-xs text-muted">{t("asst.tryExample")}</span>
+        <button type="button" onClick={() => send(t("asst.example"))} className="w-full rounded-2xl bg-accent p-5 text-start font-medium hover:ring-1 hover:ring-primary">
+          <span className="mb-1 block text-sm font-semibold text-primary">{t("asst.tryExample")}</span>
           {t("asst.example")}
         </button>
       )}
@@ -86,7 +86,7 @@ export default function AssistantPage() {
       <ol className="space-y-2" aria-live="polite">
         {bubbles.map((b, i) => (
           <li key={i} className={`flex ${b.from === "me" ? "justify-end" : "justify-start"}`}>
-            <p className={`max-w-[85%] rounded-2xl px-4 py-2 ${b.from === "me" ? "bg-primary text-primary-fg" : "border border-line bg-surface"}`}>{b.text}</p>
+            <p className={`max-w-[85%] rounded-3xl px-4 py-2.5 ${b.from === "me" ? "rounded-ee-md bg-primary text-primary-fg" : "rounded-es-md border border-line bg-surface"}`}>{b.text}</p>
           </li>
         ))}
       </ol>
@@ -105,9 +105,9 @@ export default function AssistantPage() {
             <Button key={q.send} variant="ghost" onClick={() => send(q.send, t(q.label))}>{t(q.label)}</Button>
           ))}
           {pending !== "item" && (
-            <button className="min-h-11 px-2 text-sm text-primary underline" onClick={() => send("", t("asst.skip"), { ...answers, skip: [...answers.skip, pending] })}>
+            <Button variant="link" className="px-2" onClick={() => send("", t("asst.skip"), { ...answers, skip: [...answers.skip, pending] })}>
               {t("asst.skip")}
-            </button>
+            </Button>
           )}
         </div>
       )}
@@ -129,7 +129,7 @@ export default function AssistantPage() {
       {r && !r.ask && <p className="text-xs text-muted">{t("asst.matcher")}</p>}
 
       <form
-        className="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] flex gap-2 rounded-lg border border-line bg-surface p-2 md:bottom-2"
+        className="sticky bottom-[calc(4.6rem+env(safe-area-inset-bottom))] flex gap-2 rounded-full border border-line bg-surface p-2 shadow-lift has-[input:focus-visible]:border-primary md:bottom-4"
         onSubmit={(e) => {
           e.preventDefault();
           const v = text.trim();
@@ -140,7 +140,7 @@ export default function AssistantPage() {
       >
         <label htmlFor="asst-input" className="sr-only">{t("asst.placeholder")}</label>
         <input id="asst-input" value={text} onChange={(e) => setText(e.target.value)} maxLength={500} placeholder={t("asst.placeholder")}
-          className="min-h-11 min-w-0 flex-1 rounded-md border border-line bg-surface px-3" dir="auto" />
+          className="min-h-11 min-w-0 flex-1 rounded-full bg-transparent px-4" dir="auto" />
         <Button type="submit" disabled={!text.trim() || ask.isPending}><Send size={16} className="rtl:-scale-x-100" aria-hidden />{t("asst.send")}</Button>
       </form>
       <div ref={endRef} />
@@ -158,8 +158,8 @@ function Results({ r, onClick }: { r: RecommendResponse; onClick: (id: string) =
   const city = f.city ? cityBySlug(f.city) : undefined;
   return (
     <div className="space-y-4">
-      <Card className="space-y-1 text-sm">
-        <h2 className="font-semibold">{t("asst.understood")}</h2>
+      <Card className="space-y-3 text-sm">
+        <h2 className="font-bold">{t("asst.understood")}</h2>
         <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
           <dt className="text-muted">{t("asst.f.what")}</dt><dd>{f.terms.join(", ")}</dd>
           {city && <><dt className="text-muted">{t("asst.f.city")}</dt><dd>{locale === "ur" ? city.nameUr : city.nameEn}</dd></>}
@@ -181,14 +181,14 @@ function Results({ r, onClick }: { r: RecommendResponse; onClick: (id: string) =
         </Alert>
       )}
       {r.results.length > 0 && (
-        <section className="space-y-2">
-          <h2 className="font-semibold">{t("asst.results")}</h2>
+        <section className="space-y-3">
+          <h2 className="text-xl font-bold">{t("asst.results")}</h2>
           {r.results.map((x, index) => <ResultReveal key={x.id} index={index} requested><Match x={x} onClick={onClick} /></ResultReveal>)}
         </section>
       )}
       {r.packages.length > 0 && (
-        <section className="space-y-2">
-          <h2 className="font-semibold">{t("asst.packages")}</h2>
+        <section className="space-y-3">
+          <h2 className="text-xl font-bold">{t("asst.packages")}</h2>
           {r.packages.map((x, index) => <ResultReveal key={x.id} index={index} requested><Match x={x} onClick={onClick} /></ResultReveal>)}
         </section>
       )}
@@ -214,13 +214,13 @@ function Match({ x, onClick }: { x: Recommendation; onClick: (id: string) => voi
   const href = x.kind === "package" ? `/packages/${x.slug}` : `/equipment/${x.slug}`;
   const photo = mediaUrl(x.photo, x.slug);
   return (
-    <Link href={href} onClick={() => onClick(x.id)} className="flex gap-3 rounded-2xl border border-line bg-surface p-3 hover:border-primary">
-      <div className="relative size-20 shrink-0 overflow-hidden rounded-xl bg-canvas">
-        <EquipmentImage src={photo} sizes="80px" />
+    <Link href={href} onClick={() => onClick(x.id)} className="flex gap-4 rounded-2xl border border-line bg-surface p-3 shadow-card transition-shadow hover:shadow-lift">
+      <div className="relative size-24 shrink-0 self-start overflow-hidden rounded-xl bg-canvas sm:size-32">
+        <EquipmentImage src={photo} sizes="128px" />
       </div>
       <div className="min-w-0 flex-1 text-sm">
-        <h3 className="font-semibold">{titleOf(x, locale)}</h3>
-        <ul className="mt-1 space-y-0.5 text-muted">{reasons.map((s) => <li key={s}>• {s}</li>)}</ul>
+        <h3 className="text-base font-bold">{titleOf(x, locale)}</h3>
+        <ul className="mt-1.5 space-y-1 text-muted">{reasons.map((s) => <li key={s} className="flex gap-2"><Check size={15} className="mt-0.5 shrink-0 text-primary" aria-hidden />{s}</li>)}</ul>
       </div>
     </Link>
   );

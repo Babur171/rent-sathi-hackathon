@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Heart, MapPin, Star } from "lucide-react";
+import { Heart, Star } from "lucide-react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import type { ListingCard as Listing } from "@rentsathi/shared";
@@ -18,27 +18,24 @@ export function ListingCard({ item, window, eager }: { item: Listing; window?: s
   const href = `/equipment/${item.slug}${window ? `?${window}` : ""}`;
   const rate = item.dailyRate ?? item.hourlyRate;
   return (
-    <article className="group relative h-full min-w-0 rounded-3xl border border-line bg-surface p-1.5 shadow-sm motion-safe:transition-[transform,box-shadow] motion-safe:duration-150 [@media(hover:hover)]:hover:shadow-md motion-safe:[@media(hover:hover)]:hover:-translate-y-0.5">
-      <Link href={href} className="block h-full overflow-hidden rounded-2xl">
-        <div className="relative aspect-[4/3] overflow-hidden rounded-[1.15rem] bg-accent">
+    <article className="group relative h-full min-w-0">
+      <Link href={href} className="block h-full rounded-2xl">
+        <div className="relative aspect-[4/3] overflow-hidden rounded-2xl bg-accent">
           <EquipmentImage src={mediaUrl(item.photo, item.slug)} sizes="(min-width: 1024px) 24vw, (min-width: 640px) 45vw, 92vw" eager={eager}
-            className="motion-safe:transition-transform motion-safe:duration-150 motion-safe:[@media(hover:hover)]:group-hover:scale-[1.025]" />
-          {window && <span className="absolute bottom-3 start-3 rounded-full bg-surface px-3 py-1 text-xs font-semibold text-primary">{t("card.available")}</span>}
+            className="motion-safe:transition-transform motion-safe:duration-300 motion-safe:[@media(hover:hover)]:group-hover:scale-[1.04]" />
+          {window && <span className="absolute bottom-3 start-3 rounded-full bg-surface px-3 py-1.5 text-xs font-semibold text-primary">{t("card.available")}</span>}
         </div>
-        <div className="space-y-2 p-3.5 sm:p-4">
+        <div className="space-y-1 px-0.5 pt-3.5">
           <div className="flex items-start gap-2">
-            <h3 dir="auto" className="line-clamp-2 min-w-0 flex-1 text-start text-lg font-semibold tracking-tight leading-snug group-hover:text-primary">{name}</h3>
-            {item.rating && <span className="flex shrink-0 items-center gap-1 text-xs text-muted"><Star size={13} aria-hidden /><bdi>{item.rating.average} ({item.rating.count})</bdi></span>}
+            <h3 dir="auto" className="line-clamp-2 min-w-0 flex-1 text-start text-base leading-snug font-bold group-hover:text-primary">{name}</h3>
+            {item.rating && <span className="flex shrink-0 items-center gap-1 text-sm"><Star size={14} className="fill-highlight text-highlight" aria-hidden /><bdi>{item.rating.average} ({item.rating.count})</bdi></span>}
           </div>
-          <p className="flex items-center gap-1.5 text-xs text-muted">
-            <MapPin size={14} className="shrink-0" aria-hidden />
-            <bdi>{item.area}</bdi><span aria-hidden>·</span><span>{cityLabel(item.city, locale)}</span>
-            {item.distanceKm !== null && <span>· <bdi>{item.distanceKm}</bdi> {t("card.away")}</span>}
+          <p className="text-sm text-muted">
+            <bdi>{item.area}</bdi>, {cityLabel(item.city, locale)}
+            {item.distanceKm !== null && <span> · <bdi>{item.distanceKm}</bdi> {t("card.away")}</span>}
           </p>
-          <div className="border-t border-line pt-2 text-sm">
-            {rate !== null && <p><strong className="text-base"><bdi>{money(rate)}</bdi></strong> <span className="text-muted">{t(item.dailyRate !== null ? "card.perDay" : "card.perHour")}</span></p>}
-            <p className="mt-0.5 text-xs text-muted">{t("card.deposit")} <span aria-hidden>·</span> <bdi>{money(item.deposit)}</bdi></p>
-          </div>
+          {rate !== null && <p className="pt-1"><strong className="font-bold"><bdi>{money(rate)}</bdi></strong> <span className="text-sm text-muted">{t(item.dailyRate !== null ? "card.perDay" : "card.perHour")}</span></p>}
+          <p className="text-xs text-muted">{t("card.deposit")}: <bdi>{money(item.deposit)}</bdi></p>
         </div>
       </Link>
       <FavoriteAction item={item} name={name} href={href} />
@@ -81,7 +78,7 @@ function FavoriteAction({ item, name, href }: { item: Listing; name: string; hre
   }, [animate]);
 
   const label = fmt(t(saved ? "card.removeNamed" : "card.saveNamed"), { item: name });
-  const style = "absolute end-3 top-3 grid size-11 place-items-center rounded-full border border-line bg-surface/95 text-ink shadow-sm hover:text-primary focus-visible:outline-primary";
+  const style = "absolute end-3 top-3 grid size-11 place-items-center rounded-full bg-surface/95 text-ink shadow-card hover:text-primary";
   if (!me.data) {
     return <Link href={`/auth?next=${encodeURIComponent(href)}`} aria-label={label} className={style}><Heart size={18} aria-hidden /></Link>;
   }
@@ -99,13 +96,11 @@ function FavoriteAction({ item, name, href }: { item: Listing; name: string; hre
 
 export function CardSkeleton() {
   return (
-    <div aria-hidden className="overflow-hidden rounded-2xl border border-line bg-surface">
-      <div className="aspect-[4/3] motion-safe:animate-pulse bg-line/70" />
-      <div className="space-y-3 p-4">
-        <div className="h-4 w-3/4 rounded bg-line/70" />
-        <div className="h-3 w-1/2 rounded bg-line/70" />
-        <div className="h-8 w-2/3 rounded bg-line/70" />
-      </div>
+    <div aria-hidden className="space-y-3 motion-safe:animate-pulse">
+      <div className="aspect-[4/3] rounded-2xl bg-line/70" />
+      <div className="h-4 w-3/4 rounded-full bg-line/70" />
+      <div className="h-3 w-1/2 rounded-full bg-line/60" />
+      <div className="h-4 w-1/3 rounded-full bg-line/60" />
     </div>
   );
 }

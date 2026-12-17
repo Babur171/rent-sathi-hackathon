@@ -1,13 +1,13 @@
 "use client";
-import { Boxes as HeadingIcon } from "lucide-react";
+import { ArrowUpRight, Boxes as HeadingIcon, CircleCheck, ImagePlus, Trash2 } from "lucide-react";
 import { WorkspaceHeading } from "@/components/workspace/workspace-heading";
-import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useI18n } from "@/components/i18n-provider";
 import { StatusBadge } from "@/components/workspace/status-badge";
-import { Alert, Button, Card } from "@/components/ui";
+import { BackLink } from "@/components/page-head";
+import { Alert, Button, Card, FileButton, inputStyles, PageLoading, Pill } from "@/components/ui";
 import { api, ApiRequestError } from "@/lib/api";
 import { mediaUrl, paisa, rupees, uploadFile, useCategories, useOrg } from "@/lib/owner";
 import type { MessageKey } from "@/i18n/messages";
@@ -28,8 +28,6 @@ type Listing = {
 export default function EditListingPage() {
   return <Editor />;
 }
-
-const input = "min-h-11 w-full rounded-md border border-line bg-surface px-3";
 
 function Editor() {
   const { id } = useParams<{ id: string }>();
@@ -135,7 +133,7 @@ function Editor() {
     onError,
   });
 
-  if (q.isPending) return <p className="text-muted">{t("common.loading")}</p>;
+  if (q.isPending) return <PageLoading label={t("common.loading")} />;
   if (q.isError) return <Alert tone="error">{q.error.message} <Button variant="ghost" onClick={() => q.refetch()}>{t("common.retry")}</Button></Alert>;
 
   const l = q.data;
@@ -144,19 +142,22 @@ function Editor() {
     setForm((f) => ({ ...f, [k]: e.target.type === "checkbox" ? (e.target as HTMLInputElement).checked : e.target.value }));
   const fe = (k: string) => fieldErrors[k]?.[0];
   const text = (k: string, label: MessageKey, props: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
-    <label className="block space-y-1 text-sm">
-      <span className="font-medium">{t(label)}</span>
-      <input className={`${input} ${fe(k) ? "border-danger" : ""}`} value={String(form[k] ?? "")} onChange={set(k)} disabled={archived} aria-invalid={!!fe(k)} {...props} />
+    <label className="block space-y-1.5 text-sm">
+      <span className="block font-semibold">{t(label)}</span>
+      <input className={`${inputStyles} ${fe(k) ? "border-danger" : ""}`} value={String(form[k] ?? "")} onChange={set(k)} disabled={archived} aria-invalid={!!fe(k)} {...props} />
       {fe(k) && <span className="text-danger">{fe(k)}</span>}
     </label>
   );
 
   return (
     <div className="rs-page space-y-5">
-      <Link href="/owner/inventory" className="inline-block min-h-11 py-2.5 text-sm text-primary underline">← {t("inv.title")}</Link>
+      <BackLink href="/owner/inventory">{t("inv.title")}</BackLink>
       <header className="rs-page-head">
         <WorkspaceHeading icon={HeadingIcon}>{l.titleEn}</WorkspaceHeading>
-        <StatusBadge status={l.status} />
+        <div className="flex flex-wrap items-center gap-3">
+          <StatusBadge status={l.status} />
+          {l.status === "PUBLISHED" && <Button asChild variant="ghost"><a href={`/equipment/${l.slug}`} target="_blank" rel="noreferrer">{t("ed.view")}<ArrowUpRight size={16} className="rtl:-scale-x-100" aria-hidden /></a></Button>}
+        </div>
       </header>
 
       {message && (
@@ -167,10 +168,10 @@ function Editor() {
       )}
       {l.status === "REJECTED" && l.rejectionReason && <Alert tone="error"><strong>{t("ed.rejected")}</strong> {l.rejectionReason}</Alert>}
 
-      <div className="rs-editor-layout">
-      <div className="rs-editor-aside">
+      <div className="rs-split rs-split-start">
+      <aside>
       {/* Lifecycle actions */}
-      <Card className="rs-editor-summary flex flex-wrap items-center gap-2">
+      <Card className="flex flex-wrap items-center gap-2">
         {["DRAFT", "REJECTED"].includes(l.status) && (
           <Button onClick={() => action.mutate("submit")} disabled={action.isPending || org?.approvalStatus !== "APPROVED"}>{t("ed.submit")}</Button>
         )}
@@ -180,15 +181,14 @@ function Editor() {
         {!archived && (
           <Button variant="ghost" className="text-danger" onClick={() => confirm(t("ed.archiveConfirm")) && action.mutate("archive")} disabled={action.isPending}>{t("ed.archive")}</Button>
         )}
-        {l.status === "PUBLISHED" && <a href={`/equipment/${l.slug}`} target="_blank" rel="noreferrer" className="ms-auto text-sm text-primary underline">{t("ed.view")} ↗</a>}
         {org?.approvalStatus !== "APPROVED" && <p className="w-full text-sm text-pending">{t("inv.notApproved")}</p>}
       </Card>
 
       {/* Publication checklist */}
       <Card>
-        <h2 id="inventory-checklist" className="mb-2 font-semibold">{t("ed.checklist")}</h2>
+        <h2 id="inventory-checklist" className="mb-2 font-bold">{t("ed.checklist")}</h2>
         {l.publicationIssues.length === 0 ? (
-          <p className="text-success">✓ {t("ed.ready")}</p>
+          <p className="flex items-center gap-2 font-semibold text-success"><CircleCheck size={18} aria-hidden />{t("ed.ready")}</p>
         ) : (
           <ul className="list-inside list-disc text-sm text-pending">{l.publicationIssues.map((i) => <li key={i.field}>{i.message}</li>)}</ul>
         )}
@@ -199,98 +199,97 @@ function Editor() {
         {(["checklist", "details", "pricing", "rules", "fulfillment", "photos", "units"] as const).map((section) =>
           <a key={section} href={`#inventory-${section}`}>{t(`ed.${section}`)}</a>)}
       </nav>
-      </div>
+      </aside>
 
-      <div className="rs-editor-main">
-      <form onSubmit={(e) => { e.preventDefault(); setMessage(null); save.mutate(); }} className="space-y-4">
+      <div>
+      <form onSubmit={(e) => { e.preventDefault(); setMessage(null); save.mutate(); }} className="space-y-5">
         <Card className="space-y-4">
-          <h2 id="inventory-details" className="font-semibold">{t("ed.details")}</h2>
+          <h2 id="inventory-details" className="font-bold">{t("ed.details")}</h2>
           {text("titleEn", "ed.titleEn", { maxLength: 100 })}
           <div className="grid gap-4 sm:grid-cols-2">
-            <label className="block space-y-1 text-sm">
-              <span className="font-medium">{t("ed.category")}</span>
-              <select className={input} value={String(form.categoryId ?? "")} onChange={set("categoryId")} disabled={archived}>
+            <label className="block space-y-1.5 text-sm">
+              <span className="block font-semibold">{t("ed.category")}</span>
+              <select className={inputStyles} value={String(form.categoryId ?? "")} onChange={set("categoryId")} disabled={archived}>
                 <option value="">{t("ed.chooseCategory")}</option>
                 {cats.data?.items.map((c) => <option key={c.id} value={c.id}>{c.nameEn}</option>)}
               </select>
               {fe("categoryId") && <span className="text-danger">{fe("categoryId")}</span>}
             </label>
-            <label className="block space-y-1 text-sm">
-              <span className="font-medium">{t("inv.branch")}</span>
-              <select className={input} value={String(form.branchId ?? "")} onChange={set("branchId")} disabled={archived}>
+            <label className="block space-y-1.5 text-sm">
+              <span className="block font-semibold">{t("inv.branch")}</span>
+              <select className={inputStyles} value={String(form.branchId ?? "")} onChange={set("branchId")} disabled={archived}>
                 {org?.branches.map((b) => <option key={b.id} value={b.id}>{b.name} ({b.city})</option>)}
               </select>
             </label>
           </div>
-          <label className="block space-y-1 text-sm">
-            <span className="font-medium">{t("ed.description")}</span>
-            <textarea rows={5} maxLength={4000} className={`${input} py-2`} value={String(form.description ?? "")} onChange={set("description")} disabled={archived} />
+          <label className="block space-y-1.5 text-sm">
+            <span className="block font-semibold">{t("ed.description")}</span>
+            <textarea rows={5} maxLength={4000} className={`${inputStyles} py-2.5`} value={String(form.description ?? "")} onChange={set("description")} disabled={archived} />
             <span className="text-xs text-muted" dir="ltr">{String(form.description ?? "").length} / 4000</span>
             {fe("description") && <span className="block text-danger">{fe("description")}</span>}
           </label>
-          <label className="block space-y-1 text-sm">
-            <span className="font-medium">{t("ed.specs")}</span>
-            <textarea rows={4} className={`${input} py-2`} dir="ltr" value={String(form.specs ?? "")} onChange={set("specs")} disabled={archived} />
+          <label className="block space-y-1.5 text-sm">
+            <span className="block font-semibold">{t("ed.specs")}</span>
+            <textarea rows={4} className={`${inputStyles} py-2.5`} dir="ltr" value={String(form.specs ?? "")} onChange={set("specs")} disabled={archived} />
           </label>
-          <label className="block space-y-1 text-sm">
-            <span className="font-medium">{t("ed.accessories")}</span>
-            <textarea rows={3} className={`${input} py-2`} value={String(form.accessories ?? "")} onChange={set("accessories")} disabled={archived} />
+          <label className="block space-y-1.5 text-sm">
+            <span className="block font-semibold">{t("ed.accessories")}</span>
+            <textarea rows={3} className={`${inputStyles} py-2.5`} value={String(form.accessories ?? "")} onChange={set("accessories")} disabled={archived} />
           </label>
         </Card>
 
-        <Card className="space-y-4">
-          <h2 id="inventory-pricing" className="font-semibold">{t("ed.pricing")}</h2>
+        <Card className="space-y-5">
+          <h2 id="inventory-pricing" className="font-bold">{t("ed.pricing")}</h2>
           <div className="grid gap-4 sm:grid-cols-3">
             {text("hourlyRate", "ed.hourly", { type: "number", min: 1, dir: "ltr", inputMode: "numeric" })}
             {text("dailyRate", "ed.daily", { type: "number", min: 1, dir: "ltr", inputMode: "numeric" })}
             {text("deposit", "ed.deposit", { type: "number", min: 0, dir: "ltr", inputMode: "numeric" })}
           </div>
-          <h2 id="inventory-rules" className="font-semibold">{t("ed.rules")}</h2>
+          <h2 id="inventory-rules" className="border-t border-line pt-5 font-bold">{t("ed.rules")}</h2>
           <div className="grid gap-4 sm:grid-cols-3">
             {text("minDurationMinutes", "ed.minDuration", { type: "number", min: 30, step: 30, dir: "ltr" })}
             {text("prepBufferMinutes", "ed.prep", { type: "number", min: 0, dir: "ltr" })}
             {text("turnaroundMinutes", "ed.turnaround", { type: "number", min: 0, dir: "ltr" })}
           </div>
-          <h2 id="inventory-fulfillment" className="font-semibold">{t("ed.fulfillment")}</h2>
-          <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" className="size-5" checked={!!form.selfPickup} onChange={set("selfPickup")} disabled={archived} /> {t("ed.selfPickup")}</label>
-          <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" className="size-5" checked={!!form.delivery} onChange={set("delivery")} disabled={archived} /> {t("ed.delivery")}</label>
+          <h2 id="inventory-fulfillment" className="border-t border-line pt-5 font-bold">{t("ed.fulfillment")}</h2>
+          <label className="rs-choice text-sm font-semibold"><input type="checkbox" checked={!!form.selfPickup} onChange={set("selfPickup")} disabled={archived} /> {t("ed.selfPickup")}</label>
+          <label className="rs-choice text-sm font-semibold"><input type="checkbox" checked={!!form.delivery} onChange={set("delivery")} disabled={archived} /> {t("ed.delivery")}</label>
           {form.delivery && <div className="max-w-xs">{text("deliveryFee", "ed.deliveryFee", { type: "number", min: 0, dir: "ltr" })}</div>}
         </Card>
 
-        {!archived && <Button type="submit" disabled={save.isPending}>{save.isPending ? t("common.loading") : t("common.save")}</Button>}
+        {!archived && <Button type="submit" size="large" disabled={save.isPending}>{save.isPending ? t("common.loading") : t("common.save")}</Button>}
       </form>
 
       {/* Photos */}
-      <Card className="space-y-3">
-        <h2 id="inventory-photos" className="font-semibold">{t("ed.photos")} <span className="text-sm font-normal text-muted" dir="ltr">({l.media.length}/10)</span></h2>
+      <Card className="space-y-4">
+        <h2 id="inventory-photos" className="font-bold">{t("ed.photos")} <span className="text-sm font-normal text-muted" dir="ltr">({l.media.length}/10)</span></h2>
         <p className="text-sm text-muted">{t("ed.photosHint")}</p>
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           {l.media.map((m, i) => (
             <li key={m.id} className="space-y-1">
-              <div className="aspect-[4/3] overflow-hidden rounded border border-line">
+              <div className="relative aspect-[4/3] overflow-hidden rounded-xl bg-accent">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={mediaUrl(m.url)} alt="" className="h-full w-full object-cover" />
               </div>
-              <div className="flex flex-wrap gap-1 text-xs">
-                {i === 0 ? <span className="rounded bg-primary px-2 py-1 text-primary-fg">{t("ed.cover")}</span>
-                  : <button className="min-h-8 underline" onClick={() => photoOp.mutate({ mediaId: m.id, op: "cover" })}>{t("ed.makeCover")}</button>}
-                {!archived && <button className="min-h-8 text-danger underline" onClick={() => photoOp.mutate({ mediaId: m.id, op: "delete" })}>{t("common.remove")}</button>}
+              <div className="flex flex-wrap items-center justify-between gap-1">
+                {i === 0 ? <Pill className="bg-primary text-primary-fg">{t("ed.cover")}</Pill>
+                  : <Button variant="link" className="px-0" onClick={() => photoOp.mutate({ mediaId: m.id, op: "cover" })}>{t("ed.makeCover")}</Button>}
+                {!archived && <Button variant="subtle" size="icon" aria-label={`${t("common.remove")} ${i + 1}`} onClick={() => photoOp.mutate({ mediaId: m.id, op: "delete" })}><Trash2 size={17} className="text-danger" aria-hidden /></Button>}
               </div>
             </li>
           ))}
         </ul>
         {!archived && l.media.length < 10 && (
-          <label className="inline-flex min-h-11 cursor-pointer items-center rounded-md border border-line bg-surface px-4 font-medium hover:bg-canvas">
-            {photo.isPending ? t("common.loading") : t("ed.addPhoto")}
-            <input type="file" accept="image/jpeg,image/png,image/webp" multiple className="sr-only"
-              onChange={(e) => { const files = Array.from(e.target.files ?? []).slice(0, 10 - l.media.length); if (files.length) photo.mutate(files); e.target.value = ""; }} />
-          </label>
+          <FileButton accept="image/jpeg,image/png,image/webp" multiple
+            onChange={(e) => { const files = Array.from(e.target.files ?? []).slice(0, 10 - l.media.length); if (files.length) photo.mutate(files); e.target.value = ""; }}>
+            <ImagePlus size={17} aria-hidden />{photo.isPending ? t("common.loading") : t("ed.addPhoto")}
+          </FileButton>
         )}
       </Card>
 
       {/* Units */}
-      <Card className="space-y-3">
-        <h2 id="inventory-units" className="font-semibold">{t("ed.units")}</h2>
+      <Card className="space-y-4">
+        <h2 id="inventory-units" className="font-bold">{t("ed.units")}</h2>
         <p className="text-sm text-muted">{t("ed.unitsHint")}</p>
         {l.units.length > 0 && (
           <ul className="rs-unit-grid">
@@ -299,14 +298,14 @@ function Editor() {
                 <p className="font-semibold" dir="ltr">{u.assetTag}{u.serial && <span className="font-normal text-muted"> · {u.serial}</span>}</p>
                 <label className="space-y-1">
                   <span className="block text-muted">{t("ed.condition")}</span>
-                  <select className={input} value={u.condition} disabled={archived}
+                  <select className={inputStyles} value={u.condition} disabled={archived}
                     onChange={(e) => editUnit.mutate({ id: u.id, version: u.version, condition: e.target.value })}>
                     {["NEW", "GOOD", "FAIR", "NEEDS_REPAIR"].map((c) => <option key={c} value={c}>{t(`ed.cond.${c}` as MessageKey)}</option>)}
                   </select>
                 </label>
                 <label className="space-y-1">
                   <span className="block text-muted">{t("common.status")}</span>
-                  <select className={input} value={u.status} disabled={archived}
+                  <select className={inputStyles} value={u.status} disabled={archived}
                     onChange={(e) => editUnit.mutate({ id: u.id, version: u.version, status: e.target.value })}>
                     {["READY", "MAINTENANCE", "RETIRED"].map((s) => <option key={s} value={s}>{t(`ed.ustat.${s}` as MessageKey)}</option>)}
                   </select>
@@ -316,23 +315,23 @@ function Editor() {
           </ul>
         )}
         {!archived && (
-          <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); addUnit.mutate(); }}>
-            <label className="space-y-1 text-sm">
-              <span className="block font-medium">{t("ed.assetTag")}</span>
-              <input required maxLength={40} pattern="[A-Za-z0-9._\-]+" dir="ltr" className={input} value={unit.assetTag} onChange={(e) => setUnit({ ...unit, assetTag: e.target.value })} />
+          <form className="grid items-end gap-3 border-t border-line pt-5 sm:grid-cols-[repeat(3,minmax(0,1fr))_auto]" onSubmit={(e) => { e.preventDefault(); addUnit.mutate(); }}>
+            <label className="block min-w-0 space-y-1.5 text-sm">
+              <span className="block font-semibold">{t("ed.assetTag")}</span>
+              <input required maxLength={40} pattern="[A-Za-z0-9._\-]+" dir="ltr" className={inputStyles} value={unit.assetTag} onChange={(e) => setUnit({ ...unit, assetTag: e.target.value })} />
               {fe("assetTag") && <span className="text-danger">{fe("assetTag")}</span>}
             </label>
-            <label className="space-y-1 text-sm">
-              <span className="block font-medium">{t("ed.serial")}</span>
-              <input maxLength={80} dir="ltr" className={input} value={unit.serial} onChange={(e) => setUnit({ ...unit, serial: e.target.value })} />
+            <label className="block min-w-0 space-y-1.5 text-sm">
+              <span className="block font-semibold">{t("ed.serial")}</span>
+              <input maxLength={80} dir="ltr" className={inputStyles} value={unit.serial} onChange={(e) => setUnit({ ...unit, serial: e.target.value })} />
             </label>
-            <label className="space-y-1 text-sm">
-              <span className="block font-medium">{t("ed.condition")}</span>
-              <select className={input} value={unit.condition} onChange={(e) => setUnit({ ...unit, condition: e.target.value })}>
+            <label className="block min-w-0 space-y-1.5 text-sm">
+              <span className="block font-semibold">{t("ed.condition")}</span>
+              <select className={inputStyles} value={unit.condition} onChange={(e) => setUnit({ ...unit, condition: e.target.value })}>
                 {["NEW", "GOOD", "FAIR"].map((c) => <option key={c} value={c}>{t(`ed.cond.${c}` as MessageKey)}</option>)}
               </select>
             </label>
-            <Button type="submit" disabled={addUnit.isPending || !unit.assetTag.trim()}>{t("common.add")}</Button>
+            <Button type="submit" className="min-h-12" disabled={addUnit.isPending || !unit.assetTag.trim()}>{t("common.add")}</Button>
           </form>
         )}
       </Card>

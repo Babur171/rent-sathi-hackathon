@@ -27,7 +27,7 @@ export const metadata: Metadata = {
   title: "RentSathi AI — Rent equipment near you",
   description: "Find, reserve and collect equipment across Pakistan.",
 };
-export const viewport: Viewport = { themeColor: "#f7f8f5", viewportFit: "cover", width: "device-width", initialScale: 1 };
+export const viewport: Viewport = { themeColor: [{ media: "(prefers-color-scheme: light)", color: "#f7f8f6" }, { media: "(prefers-color-scheme: dark)", color: "#0d1412" }], viewportFit: "cover", width: "device-width", initialScale: 1 };
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const locale = readLocale((await cookies()).get(LOCALE_COOKIE)?.value);

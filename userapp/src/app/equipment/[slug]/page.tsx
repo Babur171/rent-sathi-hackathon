@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useParams, usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useId, useState } from "react";
-import { ArrowLeft, Heart } from "lucide-react";
+import { Check, Heart, MapPin } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ListingDetail } from "@rentsathi/shared";
 import { api, ApiRequestError } from "@/lib/api";
@@ -15,6 +15,7 @@ import { AvailabilityCheck, CompareButton } from "@/components/availability";
 import { useRecordListing } from "@/lib/recent";
 import { useCompare } from "@/lib/compare";
 import { selectedWindow } from "@/components/search-dates";
+import { BackLink } from "@/components/page-head";
 import { EquipmentGallery } from "@/components/equipment-gallery";
 import { CardSkeleton } from "@/components/listing-card";
 import { winRange, type Win } from "@/components/window-picker";
@@ -53,7 +54,7 @@ function Equipment() {
     },
   });
 
-  if (q.isPending) return <div className="grid gap-5 md:grid-cols-2" aria-busy="true"><CardSkeleton /><CardSkeleton /></div>;
+  if (q.isPending) return <div className="grid gap-8 md:grid-cols-2" aria-busy="true"><CardSkeleton /><CardSkeleton /></div>;
   if (q.isError) {
     const gone = q.error instanceof ApiRequestError && q.error.status === 404;
     return (
@@ -73,85 +74,82 @@ function Equipment() {
   };
   const specs = Object.entries(l.specs);
 
+  const saveLabel = <><Heart size={17} aria-hidden className={l.saved ? "fill-primary text-primary" : ""} />{t(l.saved ? "detail.saved" : "detail.save")}</>;
+
   return (
-    <div className="space-y-6 pb-24 md:pb-0">
-      <Link href={params.size ? `/search?${params}` : "/search"} className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-primary hover:underline"><ArrowLeft size={17} className="rtl:-scale-x-100" aria-hidden />{t("detail.back")}</Link>
+    <div className="space-y-5 pb-20 md:pb-0">
+      <BackLink href={params.size ? `/search?${params}` : "/search"}>{t("detail.back")}</BackLink>
 
-      <header className="rs-detail-heading">
-            {l.category && <p className="text-sm text-primary">{locale === "ur" ? l.category.nameUr : l.category.nameEn}</p>}
-            <h1 dir="auto" className="rs-title text-start text-3xl font-semibold tracking-tight sm:text-4xl">{titleOf(l, locale)}</h1>
-            <p className="text-muted"><bdi>{l.area}</bdi>, {cityLabel(l.city, locale)}</p>
-            <p className="text-xs text-muted">{t("detail.location")}</p>
+      <header className="flex flex-wrap items-end justify-between gap-4">
+        <div className="min-w-0 space-y-1.5">
+          {l.category && <p className="text-sm font-semibold text-primary">{locale === "ur" ? l.category.nameUr : l.category.nameEn}</p>}
+          <h1 dir="auto" className="rs-title text-start">{titleOf(l, locale)}</h1>
+          <p className="flex items-start gap-1.5 text-sm text-muted"><MapPin size={15} className="mt-0.5 shrink-0" aria-hidden /><span><bdi>{l.area}</bdi>, {cityLabel(l.city, locale)} · {t("detail.location")}</span></p>
+        </div>
+        <div className="flex flex-wrap items-start gap-2">
+          <Button variant="ghost" className="hidden md:inline-flex" onClick={toggleSave} disabled={save.isPending} aria-pressed={l.saved}>{saveLabel}</Button>
+          <CompareButton id={l.id} />
+          <CompareLink />
+        </div>
       </header>
+      {save.isError && <Alert tone="error">{t("card.saveError")}</Alert>}
 
-
-      <div className="rs-detail-layout grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1.3fr)_minmax(19rem,.7fr)] lg:gap-9">
+      <div className="grid min-w-0 items-start gap-x-10 gap-y-8 lg:grid-cols-[minmax(0,1fr)_23rem]">
         <EquipmentGallery photos={photos} title={titleOf(l, locale)} />
-        <section className="rs-detail-booking min-w-0 space-y-4 lg:sticky lg:top-5 lg:self-start">
-          <Card className="rs-rates">
-            {l.hourlyRate && <p className="text-lg"><strong ><bdi>{money(l.hourlyRate)}</bdi></strong> {t("card.perHour")}</p>}
-            {l.dailyRate && <p className="text-lg"><strong ><bdi>{money(l.dailyRate)}</bdi></strong> {t("card.perDay")}</p>}
-            <p>{t("card.deposit")}: <span dir="ltr">{money(l.deposit)}</span></p>
-          </Card>
 
-          <AvailabilityCheck key={selectionKey} slug={l.slug} initialWindow={initialWindow ?? undefined}
-            onWindowChange={(window) => setSelection({ key: selectionKey, window })} />
-
-          <div className="hidden gap-2 md:flex">
-            <ReserveButton slug={l.slug} window={window} />
-            <Button variant="ghost" onClick={toggleSave} disabled={save.isPending} aria-pressed={l.saved}>
-              <Heart size={17} aria-hidden className={l.saved ? "fill-primary text-primary" : ""} /> {t(l.saved ? "detail.saved" : "detail.save")}
-            </Button>
+        <section aria-label={t("detail.reserve")} className="rs-panel min-w-0 space-y-5 shadow-lift lg:sticky lg:top-24 lg:col-start-2 lg:row-span-2 lg:row-start-1">
+          <div>
+            <p className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+              {l.dailyRate && <span><strong className="font-heading text-2xl font-extrabold tracking-tight"><bdi>{money(l.dailyRate)}</bdi></strong> <span className="text-muted">{t("card.perDay")}</span></span>}
+              {l.hourlyRate && <span className={l.dailyRate ? "text-sm" : ""}><strong className={l.dailyRate ? "" : "font-heading text-2xl font-extrabold tracking-tight"}><bdi>{money(l.hourlyRate)}</bdi></strong> <span className="text-muted">{t("card.perHour")}</span></span>}
+            </p>
+            <p className="mt-1.5 text-sm text-muted">{t("card.deposit")}: <bdi className="font-semibold text-ink">{money(l.deposit)}</bdi></p>
           </div>
-          {save.isError && <Alert tone="error">{t("card.saveError")}</Alert>}
-          <div className="flex flex-wrap items-start gap-3">
-            <CompareButton id={l.id} />
-            <CompareLink />
+          <div className="border-t border-line pt-5">
+            <AvailabilityCheck key={selectionKey} slug={l.slug} initialWindow={initialWindow ?? undefined}
+              onWindowChange={(window) => setSelection({ key: selectionKey, window })} />
           </div>
-
-          <Card className="space-y-1 text-sm">
-            <h2 className="mb-1 font-semibold">{t("detail.owner")}</h2>
-            <p>{l.ownerName} · {l.ownerType === "BUSINESS" ? t("detail.business") : t("detail.individual")}</p>
-          </Card>
+          <div className="hidden md:block"><ReserveButton slug={l.slug} window={window} /></div>
         </section>
-      </div>
 
-      {l.description && <p className="max-w-3xl whitespace-pre-line">{l.description}</p>}
-
-      <div className="grid gap-4 md:grid-cols-3">
-        {specs.length > 0 && (
-          <Card>
-            <h2 className="mb-2 font-semibold">{t("detail.specs")}</h2>
-            <table className="w-full text-sm">
-              <tbody>
-                {specs.map(([k, v]) => (
-                  <tr key={k} className="border-t border-line first:border-0">
-                    <th scope="row" className="py-1.5 pe-2 text-start font-normal text-muted">{k}</th>
-                    <td className="py-1.5">{v}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </Card>
-        )}
-        {l.accessories.length > 0 && (
-          <Card>
-            <h2 className="mb-2 font-semibold">{t("detail.included")}</h2>
-            <ul className="list-inside list-disc text-sm">{l.accessories.map((a) => <li key={a}>{a}</li>)}</ul>
-          </Card>
-        )}
-        <Card className="space-y-1 text-sm">
-          <h2 className="mb-2 font-semibold">{t("detail.policies")}</h2>
-          <p>{t("detail.minDuration")}: {duration(l.minDurationMinutes, t)}</p>
-          <p>{l.delivery ? <>{t("detail.deliveryFee")}: <span dir="ltr">{money(l.deliveryFee)}</span></> : t("detail.pickupOnly")}</p>
-          <p>{t("detail.units")}: <span dir="ltr">{l.unitCount}</span></p>
-        </Card>
+        <div className="min-w-0 divide-y divide-line [&>section]:py-7 [&>section:first-child]:pt-0">
+          {l.description && <section><p className="max-w-[68ch] leading-relaxed whitespace-pre-line">{l.description}</p></section>}
+          {specs.length > 0 && (
+            <section>
+              <h2 className="rs-section-title">{t("detail.specs")}</h2>
+              <dl className="rs-facts grid gap-x-10 sm:grid-cols-2">
+                {specs.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
+              </dl>
+            </section>
+          )}
+          {l.accessories.length > 0 && (
+            <section>
+              <h2 className="rs-section-title">{t("detail.included")}</h2>
+              <ul className="grid gap-3 sm:grid-cols-2">{l.accessories.map((a) => <li key={a} className="flex items-start gap-2.5"><Check size={18} className="mt-0.5 shrink-0 text-primary" aria-hidden />{a}</li>)}</ul>
+            </section>
+          )}
+          <section>
+            <h2 className="rs-section-title">{t("detail.policies")}</h2>
+            <dl className="rs-facts grid gap-x-10 sm:grid-cols-2">
+              <div><dt>{t("detail.minDuration")}</dt><dd>{duration(l.minDurationMinutes, t)}</dd></div>
+              <div><dt>{t("detail.deliveryFee")}</dt><dd>{l.delivery ? <bdi>{money(l.deliveryFee)}</bdi> : t("detail.pickupOnly")}</dd></div>
+              <div><dt>{t("detail.units")}</dt><dd><bdi>{l.unitCount}</bdi></dd></div>
+            </dl>
+          </section>
+          <section className="flex items-center gap-4">
+            <span className="grid size-13 shrink-0 place-items-center rounded-full bg-secondary font-heading text-lg font-bold text-secondary-fg" aria-hidden>{l.ownerName.slice(0, 1).toUpperCase()}</span>
+            <div className="min-w-0">
+              <h2 className="text-sm font-medium text-muted">{t("detail.owner")}</h2>
+              <p className="font-semibold">{l.ownerName} · {l.ownerType === "BUSINESS" ? t("detail.business") : t("detail.individual")}</p>
+            </div>
+          </section>
+        </div>
       </div>
 
       {/* Sticky action bar on phones */}
-      <div className="fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-10 flex gap-2 border-t border-line bg-surface p-3 md:hidden">
+      <div className="fixed inset-x-0 bottom-[calc(4rem+1px+env(safe-area-inset-bottom))] z-10 flex items-start gap-2 border-t border-line bg-surface p-3 md:hidden">
         <ReserveButton slug={l.slug} window={window} />
-        <Button variant="ghost" onClick={toggleSave} disabled={save.isPending} aria-pressed={l.saved} aria-label={t(l.saved ? "saved.remove" : "detail.save")}><Heart size={17} aria-hidden className={l.saved ? "fill-primary text-primary" : ""} /></Button>
+        <Button variant="ghost" size="icon" className="size-12" onClick={toggleSave} disabled={save.isPending} aria-pressed={l.saved} aria-label={t(l.saved ? "saved.remove" : "detail.save")}><Heart size={18} aria-hidden className={l.saved ? "fill-primary text-primary" : ""} /></Button>
       </div>
     </div>
   );
@@ -163,11 +161,8 @@ function ReserveButton({ slug, window }: { slug: string; window: Win | null }) {
   const { t } = useI18n();
   return (
     <div className="flex-1">
-      <Link href={checkoutHref({ listing: slug, ...(window ? winRange(window) : {}) })} aria-describedby={noteId}
-        className="flex min-h-11 w-full items-center justify-center rounded-full bg-primary px-4 font-medium text-primary-fg hover:bg-primary-hover">
-        {t("detail.reserve")}
-      </Link>
-      <p id={noteId} className="mt-1 text-xs text-muted">{t("detail.reserveHint")}</p>
+      <Button asChild size="large" className="w-full"><Link href={checkoutHref({ listing: slug, ...(window ? winRange(window) : {}) })} aria-describedby={noteId}>{t("detail.reserve")}</Link></Button>
+      <p id={noteId} className="mt-1.5 text-center text-xs text-muted">{t("detail.reserveHint")}</p>
     </div>
   );
 }
@@ -176,5 +171,5 @@ function CompareLink() {
   const { t } = useI18n();
   const c = useCompare();
   if (!c.ids.length) return null;
-  return <Link href={`/compare?ids=${c.ids.join(",")}`} className="inline-flex min-h-11 items-center text-sm text-primary underline">{fmt(t("compare.open"), { n: c.ids.length })}</Link>;
+  return <Button asChild variant="link" className="px-2"><Link href={`/compare?ids=${c.ids.join(",")}`}>{fmt(t("compare.open"), { n: c.ids.length })}</Link></Button>;
 }

@@ -8,6 +8,7 @@ import {
 } from "@rentsathi/shared";
 import { prisma } from "./db";
 import { AppError } from "./errors";
+import { env } from "./env";
 import { audit } from "./audit";
 import { CARD_INCLUDE, distanceM, isVisible } from "./cards";
 import { ACTIVE_STATES, freeUnits, isOverlapError, nextCommonSlot, occupiedWindow, type Busy } from "./availability";
@@ -16,6 +17,7 @@ import { createTasks } from "./operations";
 import { ACCOUNTS, post } from "./ledger";
 import * as provider from "./payments";
 import { logger } from "./logger";
+import { issueInvoice, pkDateTime, rupees } from "./invoice";
 import { PUBLIC_INCLUDE, publicPackage } from "../routes/packages";
 import { applyExtensionPayment, maybeComplete } from "./custody";
 
@@ -101,20 +103,20 @@ async function price(sel: Selection, f: Fulfillment, now: Date) {
   });
   if (listings.length !== sel.items.length) throw new AppError("NOT_FOUND", "Some items no longer exist");
   // U19: a suspended supplier takes no new reservations; existing bookings keep working.
-  if (listings.some((l) => l.organization.suspendedAt)) throw new AppError("CONFLICT", "This supplier isn't taking new bookings right now");
+  if (listings.some((l) => l.organization.suspendedAt)) throw new AppError("CONFLICT", "This owner isn't taking new bookings right now");
   const gone = listings.filter((l) => !isVisible(l));
   if (gone.length) throw new AppError("CONFLICT", "Some items are no longer available", undefined, { unavailable: gone.map((l) => l.id) });
   const branchId = listings[0]!.branchId;
-  if (listings.some((l) => l.branchId !== branchId)) throw new AppError("VALIDATION_FAILED", "Items must come from one branch", { items: ["Choose items from the same supplier branch"] });
+  if (listings.some((l) => l.branchId !== branchId)) throw new AppError("VALIDATION_FAILED", "Items must come from one branch", { items: ["Choose items from the same owner branch"] });
   const branch = listings[0]!.branch;
 
   // The branch must be open when the renter collects or brings items back themselves.
   const hours = await branchHours(branchId);
   if (f.outbound === "PICKUP" && !isOpenAt(hours.openingHours, hours.closed, f.start)) {
-    throw new AppError("VALIDATION_FAILED", "The supplier is closed at that start time", { start: [`Choose a time when the branch is open. ${hoursText(hours.openingHours)}`.trim()] });
+    throw new AppError("VALIDATION_FAILED", "This branch is closed at that start time", { start: [`Choose a time when the branch is open. ${hoursText(hours.openingHours)}`.trim()] });
   }
   if (f.returnMethod === "SELF_RETURN" && !isOpenAt(hours.openingHours, hours.closed, f.end)) {
-    throw new AppError("VALIDATION_FAILED", "The supplier is closed at that return time", { end: [`Choose a time when the branch is open. ${hoursText(hours.openingHours)}`.trim()] });
+    throw new AppError("VALIDATION_FAILED", "This branch is closed at that return time", { end: [`Choose a time when the branch is open. ${hoursText(hours.openingHours)}`.trim()] });
   }
 
   let discountBps = 0;
@@ -407,7 +409,7 @@ export async function applyProviderEvent(ev: provider.ProviderEventBody, now = n
   try {
     result = await prisma.$transaction(async (tx) => {
       await tx.providerEvent.create({ data: { provider: provider.PROVIDER, providerEventId: ev.id, type: ev.type, payload: ev as unknown as Prisma.InputJsonValue } });
-      const payments = await tx.payment.findMany({ where: { sessionId: ev.data.sessionId } });
+      const payments = await tx.payment.findMany({ where: { sessionId: ev.data.sessionId, provider: provider.PROVIDER } });
       const finish = async (r: string) => {
         await tx.providerEvent.update({ where: { provider_providerEventId: { provider: provider.PROVIDER, providerEventId: ev.id } }, data: { result: r } });
         return r;
@@ -440,16 +442,12 @@ export async function applyProviderEvent(ev: provider.ProviderEventBody, now = n
       const current = await tx.booking.findUniqueOrThrow({ where: { id: b.id } });
 
       if (current.status === "HELD") {
-        await tx.booking.update({ where: { id: b.id }, data: { status: "CONFIRMED", confirmedAt: now, version: { increment: 1 } } });
-        await tx.allocation.updateMany({ where: { bookingId: b.id, state: "HELD" }, data: { state: "RESERVED", version: { increment: 1 } } });
         await post(tx, `payment:${ev.data.sessionId}`, `Payment for ${b.reference}`, [
           { account: ACCOUNTS.providerClearing, direction: "DEBIT", amount: b.totalDue },
           { account: ACCOUNTS.ownerPayable(b.organizationId), direction: "CREDIT", amount: b.total },
           { account: ACCOUNTS.depositsHeld(b.id), direction: "CREDIT", amount: b.deposit },
         ], b.id);
-        await tx.bookingEvent.create({ data: { bookingId: b.id, type: "confirmed" } });
-        await createTasks(tx, current);
-        await notifyRenter(tx, b.renterId, `booking-confirmed:${b.id}`, `Booking ${b.reference} is confirmed`, `Your rental ${b.reference} is confirmed. Pickup details are on the booking page.`);
+        await confirm(tx, current, "ONLINE", now);
         return finish("applied: confirmed");
       }
 
@@ -479,9 +477,58 @@ export async function applyProviderEvent(ev: provider.ProviderEventBody, now = n
   return { duplicate: false, result };
 }
 
-export async function notifyRenter(tx: Tx, userId: string, dedupeKey: string, subject: string, text: string) {
+/** HELD → CONFIRMED: reserves the units, issues the invoice and queues the email that carries it. */
+async function confirm(tx: Tx, b: Booking, method: "ONLINE" | "ON_PICKUP", now: Date) {
+  await tx.booking.update({ where: { id: b.id }, data: { status: "CONFIRMED", paymentMethod: method, confirmedAt: now, version: { increment: 1 } } });
+  await tx.allocation.updateMany({ where: { bookingId: b.id, state: "HELD" }, data: { state: "RESERVED", version: { increment: 1 } } });
+  await tx.bookingEvent.create({ data: { bookingId: b.id, type: "confirmed", data: { paymentMethod: method } } });
+  await createTasks(tx, b);
+  const invoice = await issueInvoice(tx, b.id, now);
+  const money = method === "ON_PICKUP"
+    ? `Please bring ${rupees(b.totalDue)} in cash when you collect the items. This includes your refundable deposit of ${rupees(b.deposit)}.`
+    : `We received ${rupees(b.totalDue)}. This includes your refundable deposit of ${rupees(b.deposit)}.`;
+  await notifyRenter(tx, b.renterId, `booking-confirmed:${b.id}`, `Booking ${b.reference} is confirmed`,
+    `Your rental ${b.reference} is confirmed.\n\nStarts: ${pkDateTime(b.startAt)}\nReturn by: ${pkDateTime(b.endAt)}\n\n${money}\n\nYour invoice ${invoice.number} is attached. Pickup details are on your booking page: ${env.USERAPP_ORIGIN}/bookings/${b.id}`,
+    invoice.id);
+}
+
+/**
+ * The renter chooses to pay in cash at pickup: the booking is confirmed now and the amount stays due.
+ * The supplier records the cash at handover (see custody.ts); nothing is posted to the ledger before that.
+ */
+export async function confirmPayOnPickup(bookingId: string, renterId: string, now = new Date()) {
+  const expired = await prisma.$transaction(async (tx) => {
+    // One renter at a time, so two bookings can't both slip under the limit.
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`pay-on-pickup:${renterId}`}))`;
+    await tx.$queryRaw`SELECT id FROM bookings WHERE id = ${bookingId}::uuid FOR UPDATE`;
+    const b = await tx.booking.findUnique({ where: { id: bookingId } });
+    if (!b || b.renterId !== renterId) throw new AppError("NOT_FOUND", "Not found");
+    if (b.status === "HELD" && b.holdExpiresAt <= now) return expireBooking(tx, b, now);
+    if (b.status !== "HELD") throw new AppError("CONFLICT", "This booking can't be paid now", undefined, { status: b.status });
+    if (b.outbound !== "PICKUP") throw new AppError("CONFLICT", "Pay on pickup is only for items you collect yourself. Please pay online for delivery.");
+    const waiting = await tx.booking.count({ where: { renterId, paymentMethod: "ON_PICKUP", status: { in: ["CONFIRMED", "READY"] } } });
+    if (waiting >= BOOKING_RULES.maxUnpaidPickups) {
+      throw new AppError("CONFLICT", `You already have ${waiting} bookings to pay at pickup. Please pay online for this one.`);
+    }
+    // An online payment that was started but not finished is dropped. If it still succeeds later, it is refunded in full.
+    await tx.payment.updateMany({ where: { bookingId: b.id, status: { in: ["PENDING", "FAILED"] } }, data: { status: "VOIDED" } });
+    const sessionId = `cash_${crypto.randomUUID().replace(/-/g, "")}`;
+    await tx.payment.createMany({
+      data: [
+        { bookingId: b.id, purpose: "RENTAL" as const, amount: b.total, provider: provider.CASH, sessionId },
+        { bookingId: b.id, purpose: "DEPOSIT" as const, amount: b.deposit, provider: provider.CASH, sessionId },
+      ].filter((p) => p.amount > 0),
+    });
+    await confirm(tx, b, "ON_PICKUP", now);
+    return false;
+  });
+  if (expired) throw new AppError("CONFLICT", "Your hold expired. Please start again.", undefined, { status: "EXPIRED" });
+}
+
+/** `invoiceId` attaches that invoice as a PDF when the worker sends the email. */
+export async function notifyRenter(tx: Tx, userId: string, dedupeKey: string, subject: string, text: string, invoiceId?: string) {
   const u = await tx.user.findUniqueOrThrow({ where: { id: userId }, select: { email: true } });
-  await tx.outbox.upsert({ where: { dedupeKey }, update: {}, create: { topic: "email", dedupeKey, payload: { to: u.email, subject, text } } });
+  await tx.outbox.upsert({ where: { dedupeKey }, update: {}, create: { topic: "email", dedupeKey, payload: { to: u.email, subject, text, ...(invoiceId ? { invoiceId } : {}) } } });
 }
 
 // ======================= Cancellation =======================
@@ -532,7 +579,7 @@ export async function cancelBooking(bookingId: string, actorId: string, role: "R
     }
     await tx.bookingEvent.create({ data: { bookingId: b.id, type: "cancelled", actorId, data: { by: role, reason: reason ?? null, refundTotal: preview.refundTotal } } });
     await notifyRenter(tx, b.renterId, `booking-cancelled:${b.id}`, `Booking ${b.reference} was cancelled`,
-      `${role === "OWNER" ? "The supplier cancelled" : "You cancelled"} ${b.reference}. Refund: Rs ${(preview.refundTotal / 100).toLocaleString("en-PK")}.`);
+      `${role === "OWNER" ? "The owner cancelled" : "You cancelled"} ${b.reference}. Refund: Rs ${(preview.refundTotal / 100).toLocaleString("en-PK")}.`);
     return b;
   });
   // Provider calls happen after the transaction commits.
@@ -550,6 +597,8 @@ export async function processRefund(id: string, now = new Date()) {
   const claimed = await prisma.$queryRaw<{ attempts: number }[]>`
     UPDATE refunds SET attempts = attempts + 1, next_attempt_at = ${new Date(now.getTime() + 60_000)}, updated_at = now()
     WHERE id = ${id}::uuid AND status = 'PENDING' AND next_attempt_at <= ${now}
+      -- Cash goes back from the supplier's hand, never through the provider (see returnCashDeposit).
+      AND payment_id IN (SELECT id FROM payments WHERE provider <> ${provider.CASH})
     RETURNING attempts`;
   if (!claimed.length) return null;
   const attempt = claimed[0]!.attempts;
@@ -591,15 +640,16 @@ export async function processRefund(id: string, now = new Date()) {
 }
 
 export async function processDueRefunds(now = new Date(), limit = 20) {
-  const due = await prisma.refund.findMany({ where: { status: "PENDING", nextAttemptAt: { lte: now } }, select: { id: true }, orderBy: { nextAttemptAt: "asc" }, take: limit });
+  const due = await prisma.refund.findMany({ where: { status: "PENDING", nextAttemptAt: { lte: now }, payment: { provider: { not: provider.CASH } } }, select: { id: true }, orderBy: { nextAttemptAt: "asc" }, take: limit });
   for (const r of due) await processRefund(r.id, now).catch((err) => logger.error({ err, id: r.id }, "refund attempt failed"));
   return due.length;
 }
 
 /** Finance retry: same idempotency key, so the provider can never pay out twice. */
 export async function retryRefund(id: string, actorId: string) {
-  const r = await prisma.refund.findUnique({ where: { id } });
+  const r = await prisma.refund.findUnique({ where: { id }, include: { payment: true } });
   if (!r) throw new AppError("NOT_FOUND", "Not found");
+  if (r.payment.provider === provider.CASH) throw new AppError("CONFLICT", "The owner returns this deposit in cash");
   if (r.status === "SUCCEEDED") throw new AppError("CONFLICT", "This refund already succeeded");
   await prisma.refund.update({ where: { id }, data: { status: "PENDING", attempts: 0, nextAttemptAt: new Date() } });
   await audit({ actorId, action: "refund.retry", targetType: "refund", targetId: id });

@@ -13,6 +13,7 @@ import { decryptJson, encryptJson } from "./secure";
 import { ACCOUNTS, post } from "./ledger";
 import { isOverlapError } from "./availability";
 import * as provider from "./payments";
+import { pkDateTime } from "./invoice";
 import { notifyRenter, processRefund } from "./booking";
 import { logger } from "./logger";
 
@@ -100,7 +101,7 @@ function sameUnits(given: string[], expected: string[]) {
  * READY → ACTIVE. Staff record the pickup checklist; the renter's one-time code is their acknowledgment (U10).
  * A wrong, reused or other booking's code changes nothing. Attempts are rate limited.
  */
-export async function handover(bookingId: string, actorId: string, input: { code: string; units: UnitCheckInput[] }, now = new Date()) {
+export async function handover(bookingId: string, actorId: string, input: { code: string; units: UnitCheckInput[]; cashCollected?: boolean }, now = new Date()) {
   await hit(`handover:${bookingId}`, CUSTODY_RULES.handoverAttempts, 15 * 60);
   // Checked and audited before the transaction, so the audit record survives the rejection.
   const pre = await prisma.booking.findUniqueOrThrow({ where: { id: bookingId } });
@@ -118,13 +119,62 @@ export async function handover(bookingId: string, actorId: string, input: { code
     if (!sameUnits(input.units.map((u) => u.unitId), [...units.keys()])) {
       throw new AppError("VALIDATION_FAILED", "Check every unit on this order", { units: ["Record each assigned unit once"] });
     }
+    await collectCash(tx, b, actorId, !!input.cashCollected);
     const expected = new Map([...units].map(([id, rows]) => [id, rows[0]!.unit.listing.accessories.length]));
     await writeInspections(tx, b, "PICKUP", input.units, expected, actorId);
     await tx.allocation.updateMany({ where: { bookingId: b.id, state: "RESERVED" }, data: { state: "OUT", handedOverAt: now, version: { increment: 1 } } });
     await tx.booking.update({ where: { id: b.id }, data: { status: "ACTIVE", handedOverAt: now, handoverCodeEnc: null, version: { increment: 1 } } });
     await event(tx, b.id, "handed_over", actorId, { units: input.units.length });
     await notifyRenter(tx, b.renterId, `handed-over:${b.id}`, `You have ${b.reference}`,
-      `Pickup of ${b.reference} is recorded. Return by ${b.endAt.toISOString()}. You can add a note if you disagree with the checklist.`);
+      `Pickup of ${b.reference} is recorded. Return by ${pkDateTime(b.endAt)}. You can add a note if you disagree with the checklist.`);
+  });
+}
+
+/**
+ * Pay on pickup: staff confirm they took the full amount before the items leave. The rent is the supplier's at once
+ * (so it is never paid out again); the deposit stays a debt to the renter, held by the supplier in cash.
+ */
+async function collectCash(tx: Tx, b: Booking, actorId: string, confirmed: boolean) {
+  const due = await tx.payment.findMany({ where: { bookingId: b.id, provider: provider.CASH, status: "PENDING" } });
+  if (!due.length) return;
+  const sum = (purpose?: string) => due.filter((p) => !purpose || p.purpose === purpose).reduce((s, p) => s + p.amount, 0);
+  if (!confirmed) {
+    throw new AppError("VALIDATION_FAILED", `Collect Rs ${(sum() / 100).toLocaleString("en-US")} in cash first`, { cashCollected: ["Confirm you received the full amount"] });
+  }
+  const sessionId = due[0]!.sessionId;
+  await tx.payment.updateMany({ where: { id: { in: due.map((p) => p.id) } }, data: { status: "SUCCEEDED" } });
+  const ownerCash = ACCOUNTS.ownerCash(b.organizationId), owed = ACCOUNTS.ownerPayable(b.organizationId);
+  await post(tx, `payment:${sessionId}`, `Cash at pickup for ${b.reference}`, [
+    { account: ownerCash, direction: "DEBIT", amount: sum() },
+    { account: owed, direction: "CREDIT", amount: sum("RENTAL") },
+    { account: ACCOUNTS.depositsHeld(b.id), direction: "CREDIT", amount: sum("DEPOSIT") },
+  ], b.id);
+  await post(tx, `cash-settled:${sessionId}`, `Rent kept in cash for ${b.reference}`, [
+    { account: owed, direction: "DEBIT", amount: sum("RENTAL") },
+    { account: ownerCash, direction: "CREDIT", amount: sum("RENTAL") },
+  ], b.id);
+  await event(tx, b.id, "cash_collected", actorId, { amount: sum() });
+}
+
+/** The supplier hands back the deposit (or what is left of it after a claim) in cash and records it. */
+export async function returnCashDeposit(bookingId: string, actorId: string, now = new Date()) {
+  await prisma.$transaction(async (tx) => {
+    const b = await lockBooking(tx, bookingId);
+    const due = await tx.refund.findMany({ where: { bookingId: b.id, status: "PENDING", payment: { provider: provider.CASH } } });
+    if (!due.length) throw conflict("There is no cash deposit to return on this order");
+    const amount = due.reduce((s, r) => s + r.amount, 0);
+    for (const r of due) {
+      await tx.refund.update({ where: { id: r.id }, data: { status: "SUCCEEDED", providerRef: "cash", lastError: null } });
+      await post(tx, `refund:${r.id}`, `Cash deposit returned for ${b.reference}`, [
+        { account: ACCOUNTS.depositsHeld(b.id), direction: "DEBIT", amount: r.amount },
+        { account: ACCOUNTS.ownerCash(b.organizationId), direction: "CREDIT", amount: r.amount },
+      ], b.id);
+    }
+    await event(tx, b.id, "cash_deposit_returned", actorId, { amount });
+    await audit({ actorId, action: "deposit.returned_in_cash", targetType: "booking", targetId: b.id, change: { amount } }, tx);
+    await notifyRenter(tx, b.renterId, `cash-deposit:${due[0]!.id}`, `Your deposit for ${b.reference} was returned`,
+      `The owner recorded that they gave you Rs ${(amount / 100).toLocaleString("en-US")} in cash for ${b.reference}. If you did not receive it, call the owner from your booking page.`);
+    await maybeComplete(tx, b.id, now);
   });
 }
 
@@ -184,7 +234,7 @@ export async function recordReturn(bookingId: string, actorId: string, input: { 
         data: { status: "INSPECTION", returnedAt: now, claimDeadline: new Date(now.getTime() + CUSTODY_RULES.claimWindowHours * HOUR), version: { increment: 1 } },
       });
       await notifyRenter(tx, b.renterId, `returned:${b.id}`, `${b.reference} returned`,
-        `Everything on ${b.reference} is back. The supplier has ${CUSTODY_RULES.claimWindowHours} hours to inspect it; then your deposit is released.`);
+        `Everything on ${b.reference} is back. The owner has ${CUSTODY_RULES.claimWindowHours} hours to inspect it; then your deposit is released.`);
     }
     return { outstanding: remaining.length };
   });
@@ -194,7 +244,12 @@ export async function recordReturn(bookingId: string, actorId: string, input: { 
 
 /** Deposit still held for a booking: paid deposit minus refunds that are not failed. */
 async function depositBalance(tx: Tx, bookingId: string) {
-  const dep = await tx.payment.findFirst({ where: { bookingId, purpose: "DEPOSIT", status: "SUCCEEDED" }, include: { refunds: true } });
+  // An abandoned online payment may have arrived and been refunded on a pay-on-pickup booking: it isn't the deposit.
+  const { paymentMethod } = await tx.booking.findUniqueOrThrow({ where: { id: bookingId }, select: { paymentMethod: true } });
+  const dep = await tx.payment.findFirst({
+    where: { bookingId, purpose: "DEPOSIT", status: "SUCCEEDED", provider: paymentMethod === "ON_PICKUP" ? provider.CASH : { not: provider.CASH } },
+    include: { refunds: true },
+  });
   if (!dep) return { payment: null, balance: 0 };
   const out = dep.refunds.filter((r) => r.status !== "FAILED").reduce((s, r) => s + r.amount, 0);
   return { payment: dep, balance: dep.amount - out };
@@ -284,7 +339,7 @@ export async function openClaim(bookingId: string, actorId: string, input: { uni
     await event(tx, b.id, "claim_opened", actorId, { requested: input.amount, held, returnedNow: balance - held });
     await audit({ actorId, action: "dispute.opened", targetType: "dispute", targetId: d.id, change: { requested: input.amount, held } }, tx);
     await notifyRenter(tx, b.renterId, `claim:${d.id}`, `Claim on ${b.reference}`,
-      `The supplier claims Rs ${input.amount / 100} for: ${input.reason}. Rs ${held / 100} of your deposit is held while you respond; the rest is on its way back. You can accept or reply on the booking page.`);
+      `The owner claims Rs ${input.amount / 100} for: ${input.reason}. Rs ${held / 100} of your deposit is held while you respond; the rest is on its way back. You can accept or reply on the booking page.`);
     return d;
   });
   await runRefunds(refunds);
@@ -325,6 +380,13 @@ export async function resolve(disputeId: string, awardedAmount: number, decidedB
       { account: ACCOUNTS.depositsHeld(b.id), direction: "DEBIT", amount: awardedAmount },
       { account: ACCOUNTS.ownerPayable(b.organizationId), direction: "CREDIT", amount: awardedAmount },
     ], b.id);
+    // The supplier already holds a cash deposit, so the award is settled on the spot, not paid out.
+    if (b.paymentMethod === "ON_PICKUP") {
+      await post(tx, `cash-settled:${d.id}`, `Award kept from the cash deposit for ${b.reference}`, [
+        { account: ACCOUNTS.ownerPayable(b.organizationId), direction: "DEBIT", amount: awardedAmount },
+        { account: ACCOUNTS.ownerCash(b.organizationId), direction: "CREDIT", amount: awardedAmount },
+      ], b.id);
+    }
     const id = await refundDeposit(tx, b.id, d.heldAmount - awardedAmount, `deposit:${d.id}:final`);
     if (id) refunds.push(id);
     const stillOpen = await tx.dispute.count({ where: { bookingId: b.id, status: "OPEN" } });
@@ -334,7 +396,7 @@ export async function resolve(disputeId: string, awardedAmount: number, decidedB
     await event(tx, b.id, "claim_resolved", decidedById, { awarded: awardedAmount, returned: d.heldAmount - awardedAmount, resolution });
     await audit({ actorId: decidedById, action: "dispute.resolved", targetType: "dispute", targetId: d.id, reason, change: { awardedAmount, resolution } }, tx);
     await notifyRenter(tx, b.renterId, `claim-resolved:${d.id}`, `Claim on ${b.reference} decided`,
-      `Decision: Rs ${awardedAmount / 100} goes to the supplier and Rs ${(d.heldAmount - awardedAmount) / 100} returns to you. Reason: ${reason}`);
+      `Decision: Rs ${awardedAmount / 100} goes to the owner and Rs ${(d.heldAmount - awardedAmount) / 100} returns to you. Reason: ${reason}`);
     await maybeComplete(tx, b.id, now);
   });
   await runRefunds(refunds);
@@ -346,7 +408,7 @@ const EXTENDABLE = ["CONFIRMED", "READY", "ACTIVE"];
 
 async function priceExtension(tx: Tx, b: Booking, newEnd: Date) {
   if (!EXTENDABLE.includes(b.status)) throw conflict("This booking can't be extended");
-  if (b.returnMethod === "COLLECTION") throw conflict("Your items are being collected at a set time. Ask the supplier to move the collection instead.");
+  if (b.returnMethod === "COLLECTION") throw conflict("Your items are being collected at a set time. Ask the owner to move the collection instead.");
   if (newEnd <= b.endAt) throw new AppError("VALIDATION_FAILED", "Choose a later return time", { newEnd: ["Must be after the current return time"] });
   const minutes = (newEnd.getTime() - b.startAt.getTime()) / MIN;
   if (minutes > 30 * 1440) throw new AppError("VALIDATION_FAILED", "A rental lasts at most 30 days", { newEnd: ["At most 30 days in total"] });
@@ -442,7 +504,7 @@ export async function applyExtensionPayment(tx: Tx, sessionId: string, extension
       { account: ACCOUNTS.ownerPayable(b.organizationId), direction: "CREDIT", amount },
     ], b.id);
     await applyExtension(tx, ext.id, now);
-    await notifyRenter(tx, b.renterId, `extended:${ext.id}`, `${b.reference} extended`, `Your new return time is ${ext.newEnd.toISOString()}.`);
+    await notifyRenter(tx, b.renterId, `extended:${ext.id}`, `${b.reference} extended`, `Your new return time is ${pkDateTime(ext.newEnd)}.`);
     return "applied: extension paid";
   }
   // Too late: the extra time was already released. Refund once; the original end stands.
@@ -486,14 +548,14 @@ export async function custodyTick(now = new Date()) {
   });
   for (const b of soon) {
     await prisma.$transaction((tx) => notifyRenter(tx, b.renterId, `due-reminder:${b.id}:${b.endAt.toISOString()}`, `${b.reference} is due soon`,
-      `Please return ${b.reference} by ${b.endAt.toISOString()}, or extend it from the booking page.`));
+      `Please return ${b.reference} by ${pkDateTime(b.endAt)}, or extend it from the booking page.`));
   }
   const overdue = await prisma.booking.findMany({ where: { status: "ACTIVE", endAt: { lte: now } }, select: { id: true, renterId: true, reference: true, endAt: true } });
   for (const b of overdue) {
     await prisma.$transaction(async (tx) => {
       const key = `overdue:${b.id}:${b.endAt.toISOString()}`;
       if (await tx.outbox.findUnique({ where: { dedupeKey: `support-${key}` } })) return;
-      await notifyRenter(tx, b.renterId, key, `${b.reference} is overdue`, `${b.reference} was due back at ${b.endAt.toISOString()}. Please return it or contact the supplier.`);
+      await notifyRenter(tx, b.renterId, key, `${b.reference} is overdue`, `${b.reference} was due back at ${pkDateTime(b.endAt)}. Please return it or contact the owner.`);
       await tx.outbox.create({ data: { topic: "support.alert", dedupeKey: `support-${key}`, payload: { bookingId: b.id, reference: b.reference, kind: "overdue" } } });
       await event(tx, b.id, "overdue");
     });

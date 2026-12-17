@@ -1,6 +1,6 @@
 // Renter journey on a 360 px phone: browse, sign up, reserve, pay with the simulator, see the booking.
 import { expect, test } from "@playwright/test";
-import { expectAccessible, expectNoHorizontalScroll, uniqueEmail, USERAPP, window } from "./support";
+import { expectAccessible, expectNoHorizontalScroll, uniqueEmail, USERAPP, window, workspaceLogin } from "./support";
 
 const SLUG = "epson-3500-projector-bwp";
 
@@ -74,6 +74,49 @@ test("sign up, reserve, pay and see the confirmed booking (U20 at 360 px)", asyn
 
   await page.goto(`${USERAPP}/bookings`);
   await expect(page.getByText(/Epson/i).first()).toBeVisible();
+});
+
+test("sign-up offers User and Owner only, and an owner goes on to their business profile", async ({ page }) => {
+  await page.goto(`${USERAPP}/auth?mode=register`);
+  await expect(page.getByRole("radio")).toHaveCount(2);
+  await expect(page.getByRole("radio", { name: /^User/ })).toBeChecked();
+  await page.getByRole("radio", { name: /^Owner/ }).check();
+  await page.getByLabel("Full name").fill("New Owner");
+  await page.getByLabel("Email").fill(uniqueEmail("new-owner"));
+  await page.getByLabel("Password").fill("correct-horse-battery");
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page).toHaveURL(`${USERAPP}/owner/start`);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+});
+
+test("pay on pickup confirms at once, gives an invoice, and shows the owner the cash to collect", async ({ page, browser }, info) => {
+  const w = window(12);
+  await workspaceLogin(page, "renter2@demo.rentsathi.pk");
+  await page.goto(`${USERAPP}/checkout?listing=${SLUG}&start=${encodeURIComponent(w.start)}&end=${encodeURIComponent(w.end)}`);
+  await page.getByRole("radio", { name: /Pay on pickup/ }).check();
+  await page.getByRole("button", { name: "Review price" }).click();
+  await page.getByRole("checkbox", { name: /I accept the rental policy/ }).check();
+  await expectAccessible(page, "checkout with pay on pickup");
+  await expectNoHorizontalScroll(page);
+  await page.getByRole("button", { name: "Confirm booking" }).click();
+
+  await expect(page.getByRole("heading", { name: "Your booking is confirmed" })).toBeVisible();
+  await expectAccessible(page, "confirmed pay-on-pickup booking");
+  await page.screenshot({ path: info.outputPath("pickup-booking-360.png"), fullPage: true });
+  await expectNoHorizontalScroll(page);
+  const invoice = await page.request.get((await page.getByRole("link", { name: "Download invoice" }).first().getAttribute("href"))!);
+  expect(invoice.headers()["content-type"]).toContain("application/pdf");
+  expect((await invoice.body()).subarray(0, 5).toString()).toBe("%PDF-");
+
+  const id = new URL(page.url()).pathname.split("/").pop();
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const owner = await context.newPage();
+  await workspaceLogin(owner, "owner.bwp@demo.rentsathi.pk");
+  await owner.goto(`${USERAPP}/owner/orders/${id}`);
+  await expect(owner.getByRole("heading", { name: /in cash/ })).toBeVisible();
+  await expectAccessible(owner, "order with cash to collect");
+  await owner.screenshot({ path: info.outputPath("pickup-order-1440.png"), fullPage: true });
+  await context.close();
 });
 
 test("discovery sheets preserve dates and restore focus, with persisted favorites", async ({ page }) => {

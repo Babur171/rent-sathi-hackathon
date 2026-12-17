@@ -43,23 +43,22 @@ function Refunds() {
       <header className="rs-page-head">
         <div><WorkspaceHeading icon={HeadingIcon}>{t("rf.title")}</WorkspaceHeading><p>{t("rf.subtitle")}</p></div>
       </header>
-      <div role="tablist" className="rs-admin-review-tabs">
+      <div role="tablist" className="rs-tabs">
         {TABS.map((x) => (
-          <button key={x} role="tab" aria-selected={tab === x} onClick={() => setTab(x)}
-            className={`min-h-11 px-5 text-sm ${tab === x ? "rs-admin-review-tab-active" : "text-muted"}`}>
+          <button key={x} role="tab" aria-selected={tab === x} onClick={() => setTab(x)}>
             {t(`rf.${x}` as MessageKey)}
           </button>
         ))}
       </div>
       {err && <Alert tone="error">{err}</Alert>}
       {q.isError && <Alert tone="error">{q.error.message}</Alert>}
-      {q.data?.items.length === 0 && <Card className="rs-queue-empty"><HeadingIcon size={26} strokeWidth={1.5} aria-hidden /><p>{t("rf.none")}</p></Card>}
-      <ul className="rs-queue-grid">
+      {q.data?.items.length === 0 && <Card className="rs-empty"><HeadingIcon size={24} aria-hidden /><p>{t("rf.none")}</p></Card>}
+      <ul className="rs-cards">
         {q.data?.items.map((r) => (
           <li key={r.id}>
             <Card className="rs-queue-card">
               <div className="flex flex-wrap items-start justify-between gap-2">
-                <div className="min-w-0"><p className="font-semibold text-primary" dir="ltr">{r.reference}</p><p>{r.purpose}</p></div>
+                <div className="min-w-0"><p className="font-bold text-primary" dir="ltr">{r.reference}</p><p>{r.purpose}</p></div>
                 <strong className="text-lg" dir="ltr">{money(r.amount)}</strong>
               </div>
               <p className="text-muted">{pkTime(r.createdAt)} · {t("rf.attempts")}: {r.attempts}</p>

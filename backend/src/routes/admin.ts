@@ -92,7 +92,7 @@ admin.post("/admin/listings/:id/decision", async (req, res) => {
   if (l.status !== "IN_REVIEW") throw new AppError("CONFLICT", "Only listings in review can be decided");
   if (decision === "APPROVE") {
     if (l.organization.approvalStatus !== "APPROVED" || l.organization.suspendedAt)
-      throw new AppError("CONFLICT", "Supplier is not approved or is suspended");
+      throw new AppError("CONFLICT", "Owner is not approved or is suspended");
     const issues = publicationIssues({ ...l, photoCount: l._count.media, readyUnitCount: l._count.units });
     if (issues.length) throw new AppError("CONFLICT", `Listing is incomplete: ${issues.map((i) => i.message).join("; ")}`);
   }

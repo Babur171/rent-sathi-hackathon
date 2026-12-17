@@ -18,7 +18,7 @@ export function ThemeSwitch() {
 
   return (
     <button type="button" aria-label={label} title={label} disabled={!mounted}
-      onClick={() => setTheme(next)} className="grid size-11 shrink-0 place-items-center rounded-full border border-line bg-surface text-primary hover:bg-accent">
+      onClick={() => setTheme(next)} className="grid size-11 shrink-0 place-items-center rounded-full text-muted hover:bg-accent hover:text-primary">
       <Icon size={18} aria-hidden />
     </button>
   );

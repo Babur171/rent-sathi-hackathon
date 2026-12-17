@@ -10,7 +10,7 @@ import { api } from "@/lib/api";
 import { countdown, type BookingView } from "@/lib/booking";
 import { fmt, money, pkDateTime } from "@/lib/format";
 import { useI18n } from "@/components/i18n-provider";
-import { Alert, Button, Card } from "@/components/ui";
+import { Alert, Button, buttonStyles, Card, PageLoading } from "@/components/ui";
 
 type Session = {
   reference: string; bookingId: string; amount: number; currency: string; status: "PENDING" | "SUCCEEDED" | "FAILED" | "VOIDED"; holdExpiresAt: string;
@@ -71,7 +71,7 @@ function Pay() {
 
   if (!session) return <Alert tone="error">{t("bk.notFound")}</Alert>;
   if (s.isError || b.isError) return <Alert tone="error">{t("search.error")} <Button variant="ghost" onClick={() => { void s.refetch(); if (s.data) void b.refetch(); }}>{t("common.retry")}</Button></Alert>;
-  if (!s.data || !b.data) return <p role="status" className="text-muted">{t("common.loading")}</p>;
+  if (!s.data || !b.data) return <PageLoading label={t("common.loading")} />;
   const ext = s.data.extension;
   const left = countdown(ext ? s.data.holdExpiresAt : b.data.holdExpiresAt ?? s.data.holdExpiresAt, now);
   const done = ext ? ext.status === "PAID" : s.data.status === "SUCCEEDED" && ["CONFIRMED", "READY", "ACTIVE", "INSPECTION", "DISPUTED", "SETTLING", "COMPLETED"].includes(b.data.status);
@@ -79,23 +79,22 @@ function Pay() {
   const failed = s.data.status === "FAILED";
 
   return (
-    <div className="rs-payment">
-      <section className="rs-payment-summary">
-        <h1 className="rs-title">{t("pay.title")}</h1>
-        <dl>
-          <dt>{t("pay.amount")}</dt>
-          <dd className="rs-payment-amount"><bdi>{money(s.data.amount)}</bdi></dd>
-        </dl>
-        <p dir="ltr" className="rs-payment-reference">{b.data.reference}</p>
-        {ext && <p>{fmt(t("ext.payFor"), { when: pkDateTime(ext.newEnd, locale) })}</p>}
-      </section>
-      <Card className="space-y-4">
-        <p className="font-semibold">{t("pay.sim")}</p>
-        <p className="text-sm text-muted">{t("pay.simNote")}</p>
+    <div className="mx-auto max-w-md space-y-5">
+      <header className="text-center">
+        <h1 className="text-sm font-semibold text-muted">{t("pay.title")}</h1>
+        <p className="mt-1 font-heading text-4xl font-extrabold tracking-tight"><span className="sr-only">{t("pay.amount")} </span><bdi>{money(s.data.amount)}</bdi></p>
+        <p className="mt-2 text-sm text-muted"><bdi>{b.data.reference}</bdi></p>
+        {ext && <p className="mt-1 text-sm">{fmt(t("ext.payFor"), { when: pkDateTime(ext.newEnd, locale) })}</p>}
+      </header>
+      <Card className="space-y-5 shadow-lift">
+        <div>
+          <h2 className="font-bold">{t("pay.sim")}</h2>
+          <p className="mt-1 text-sm text-muted">{t("pay.simNote")}</p>
+        </div>
 
         {done ? (
           <Alert tone="success">
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 font-semibold">
               <LazyMotion features={domAnimation}>
                 <m.span initial={reduceMotion ? false : { opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.16 }} aria-hidden>
                   <Check size={20} />
@@ -103,7 +102,7 @@ function Pay() {
               </LazyMotion>
               <p>{ext ? t("ext.paid") : t("pay.done")}</p>
             </div>
-            <Link href={`/bookings/${b.data.id}`} className="mt-2 inline-flex min-h-11 items-center rounded-full bg-primary px-4 font-medium text-primary-fg">{t("pay.view")}</Link>
+            <Link href={`/bookings/${b.data.id}${ext ? "" : "?confirmed=1"}`} className={`${buttonStyles()} mt-3`}>{t("pay.view")}</Link>
           </Alert>
         ) : gone ? (
           <Alert tone="pending">
@@ -112,13 +111,13 @@ function Pay() {
           </Alert>
         ) : (
           <>
-            {left && <p className="text-sm tabular-nums" role="timer">{fmt(t("pay.holdLeft"), { time: left.label })}</p>}
+            {left && <p className="rounded-xl bg-canvas px-4 py-3 text-center text-sm font-semibold tabular-nums" role="timer">{fmt(t("pay.holdLeft"), { time: left.label })}</p>}
             {error && <Alert tone="error">{t("search.error")}</Alert>}
             {failed && <Alert tone="error">{t("pay.failed")}</Alert>}
             {sent ? <p className="text-sm text-muted" role="status">{t("pay.waiting")}</p> : (
               <div className="space-y-2">
-                <Button className="w-full" onClick={() => complete("success")}>{t("pay.succeed")}</Button>
-                <Button variant="ghost" className="w-full" onClick={() => complete("fail")}>{t("pay.fail")}</Button>
+                <Button size="large" className="w-full" onClick={() => complete("success")}>{t("pay.succeed")}</Button>
+                <Button variant="ghost" size="large" className="w-full" onClick={() => complete("fail")}>{t("pay.fail")}</Button>
               </div>
             )}
           </>

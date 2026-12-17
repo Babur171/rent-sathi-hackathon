@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
+import { BackLink } from "@/components/page-head";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -8,7 +8,7 @@ import type { PackageQuote, PackageView } from "@rentsathi/shared";
 import { api, ApiRequestError } from "@/lib/api";
 import { cityLabel, fmt, mediaUrl, money, pkDateTime, titleOf } from "@/lib/format";
 import { useI18n } from "@/components/i18n-provider";
-import { Alert, Button, Card } from "@/components/ui";
+import { Alert, Button, Card, PageLoading, Pill } from "@/components/ui";
 import { EquipmentImage } from "@/components/equipment-image";
 import { Row } from "@/components/availability";
 import { defaultWin, WindowPicker, winQuery, winRange, type Win } from "@/components/window-picker";
@@ -39,7 +39,7 @@ export default function PackagePage() {
     queryFn: () => api<Availability>(`/packages/${encodeURIComponent(slug)}/availability?${asked}`),
   });
 
-  if (p.isPending) return <p className="text-muted">{t("common.loading")}</p>;
+  if (p.isPending) return <PageLoading label={t("common.loading")} />;
   if (p.isError) {
     const gone = p.error instanceof ApiRequestError && p.error.status === 404;
     return (
@@ -68,33 +68,34 @@ export default function PackagePage() {
   };
 
   return (
-    <div className="space-y-6">
-      <Link href="/" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-primary hover:underline"><ArrowLeft size={17} className="rtl:-scale-x-100" aria-hidden />{t("nav.explore")}</Link>
-      <header className="rs-package-heading">
-        <p className="text-sm font-medium text-primary">{t("pkg.kits")}</p>
-        <h1 dir="auto" className="rs-title text-start text-3xl font-semibold tracking-tight">{titleOf(k, locale)}</h1>
-        <p className="text-muted"><bdi>{k.area}</bdi>, {cityLabel(k.city, locale)} · {fmt(t("pkg.byOwner"), { owner: k.ownerName })}</p>
-        {k.discountBps > 0 && <p className="inline-block rounded-full bg-primary/10 px-3 py-1 text-sm font-medium text-primary">{fmt(t("pkg.off"), { p: k.discountBps / 100 })}</p>}
+    <div className="space-y-5">
+      <BackLink href="/">{t("nav.explore")}</BackLink>
+      <header className="space-y-2">
+        <div className="flex flex-wrap items-center gap-2.5 text-sm font-semibold text-primary">{t("pkg.kits")}
+          {k.discountBps > 0 && <Pill className="bg-highlight text-highlight-fg">{fmt(t("pkg.off"), { p: k.discountBps / 100 })}</Pill>}
+        </div>
+        <h1 dir="auto" className="rs-title text-start">{titleOf(k, locale)}</h1>
+        <p className="text-sm text-muted"><bdi>{k.area}</bdi>, {cityLabel(k.city, locale)} · {fmt(t("pkg.byOwner"), { owner: k.ownerName })}</p>
+        {k.description && <p className="max-w-[68ch] pt-1 leading-relaxed">{k.description}</p>}
       </header>
-      <div className="rs-package-layout grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,.4fr)]">
-        {k.description && <p className="rs-package-description">{k.description}</p>}
-        <section aria-labelledby="included" className="space-y-4">
-          <h2 id="included" className="font-semibold">{t("pkg.included")}</h2>
-          <ul className="grid gap-3 sm:grid-cols-2">
+      <div className="grid min-w-0 items-start gap-8 lg:grid-cols-[minmax(0,1fr)_23rem] lg:gap-10">
+        <section aria-labelledby="included" className="space-y-5">
+          <h2 id="included" className="rs-section-title">{t("pkg.included")}</h2>
+          <ul className="grid gap-5 sm:grid-cols-2">
             {required.map((c) => <Component key={c.listing.id} c={c} short={a.data?.components.find((x) => x.listingId === c.listing.id)} />)}
           </ul>
           {optional.length > 0 && (
-            <fieldset className="space-y-2">
-              <legend className="mb-2 font-semibold">{t("pkg.extras")}</legend>
+            <fieldset className="space-y-2.5">
+              <legend className="rs-section-title">{t("pkg.extras")}</legend>
               {optional.map((c) => (
-                <label key={c.listing.id} className="flex min-h-11 items-center gap-3 rounded-lg border border-line bg-surface p-3">
-                  <input type="checkbox" className="size-5" checked={extras.includes(c.listing.id)}
+                <label key={c.listing.id} className="rs-choice">
+                  <input type="checkbox" checked={extras.includes(c.listing.id)}
                     onChange={(e) => {
                       const x = e.target.checked ? [...extras, c.listing.id] : extras.filter((id) => id !== c.listing.id);
                       setExtras(x);
                       if (asked !== null) check(win, x);
                     }} />
-                  <span className="flex-1">{c.quantity} × {titleOf(c.listing, locale)}</span>
+                  <span className="flex-1 font-semibold">{c.quantity} × {titleOf(c.listing, locale)}</span>
                   {c.listing.dailyRate && <span className="text-sm text-muted" dir="ltr">{money(c.listing.dailyRate)} {t("card.perDay")}</span>}
                 </label>
               ))}
@@ -102,10 +103,10 @@ export default function PackagePage() {
           )}
         </section>
 
-        <aside className="rs-package-booking space-y-3 lg:sticky lg:top-5 lg:self-start">
-          <Card className="space-y-3">
+        <aside className="space-y-3 lg:sticky lg:top-24">
+          <Card className="space-y-5 shadow-lift">
             <WindowPicker value={win} onChange={(w) => { setWin(w); setAsked(null); }} />
-            <Button className="w-full" onClick={() => check()}>{t("when.check")}</Button>
+            <Button variant={a.data?.ok ? "ghost" : "primary"} size="large" className="w-full" onClick={() => check()}>{t("when.check")}</Button>
             {a.isFetching && <p className="text-sm text-muted">{t("common.loading")}</p>}
             {a.isError && <Alert tone="error">{t("search.error")} <Button variant="ghost" onClick={() => a.refetch()}>{t("common.retry")}</Button></Alert>}
             {a.data && !a.isFetching && (
@@ -125,7 +126,7 @@ export default function PackagePage() {
                     ) : <p className="mt-2">{t("pkg.noNext")}</p>}
                   </Alert>
                 )}
-                <dl className="space-y-1 text-sm">
+                <dl className="space-y-2 text-sm">
                   {a.data.quote.lines.map((l) => (
                     <Row key={l.listingId} label={`${l.quantity} × ${nameOf(l.listingId)}`} value={money(l.rent)} />
                   ))}
@@ -137,13 +138,10 @@ export default function PackagePage() {
                 <p className="text-xs text-muted">{t("pkg.depositNote")} {t("price.note")}</p>
               </div>
             )}
+            {a.data?.ok && !a.isFetching
+              ? <Button asChild size="large" className="w-full"><Link href={checkoutHref({ pkg: k.slug, extras, ...winRange(win) })}>{t("detail.reserve")}</Link></Button>
+              : <p className="text-center text-xs text-muted">{t("detail.reserveHint")}</p>}
           </Card>
-          {a.data?.ok && !a.isFetching ? (
-            <Link href={checkoutHref({ pkg: k.slug, extras, ...winRange(win) })}
-              className="flex min-h-11 w-full items-center justify-center rounded-full bg-primary px-4 font-medium text-primary-fg hover:bg-primary-hover">
-              {t("detail.reserve")}
-            </Link>
-          ) : <p className="text-xs text-muted">{t("detail.reserveHint")}</p>}
         </aside>
       </div>
     </div>
@@ -154,15 +152,13 @@ function Component({ c, short }: { c: PackageView["components"][number]; short?:
   const { t, locale } = useI18n();
   const photo = mediaUrl(c.listing.photo, c.listing.slug);
   return (
-    <li className={`rs-package-item flex items-center gap-3 rounded-2xl border bg-surface p-3 ${short && !short.ok ? "border-pending" : "border-line"}`}>
-      <div className="relative size-20 shrink-0 overflow-hidden rounded-xl bg-canvas">
-        <EquipmentImage src={photo} sizes="80px" />
-      </div>
-      <div className="flex-1 text-sm">
-        <Link href={`/equipment/${c.listing.slug}`} className="font-medium hover:text-primary">
+    <li className={`overflow-hidden rounded-2xl border bg-surface ${short && !short.ok ? "border-pending" : "border-line"}`}>
+      <div className="relative aspect-[16/10] bg-accent"><EquipmentImage src={photo} sizes="(min-width: 640px) 24rem, 92vw" /></div>
+      <div className="space-y-1 p-4">
+        <Link href={`/equipment/${c.listing.slug}`} className="font-heading font-bold hover:text-primary">
           <span dir="ltr">{c.quantity} ×</span> {titleOf(c.listing, locale)}
         </Link>
-        <p className="text-muted">
+        <p className="text-sm text-muted">
           {c.listing.dailyRate && <span dir="ltr">{money(c.listing.dailyRate)} {t("card.perDay")} · </span>}
           {t("card.deposit")}: <span dir="ltr">{money(c.listing.deposit)}</span>
         </p>

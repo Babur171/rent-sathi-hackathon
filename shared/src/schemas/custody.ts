@@ -34,6 +34,8 @@ export const handoverSchema = z
     /** The renter's one-time pickup code: showing it is their acknowledgment of the checklist. */
     code: z.string().trim().regex(/^\d{6}$/, "Enter the 6-digit code from the renter"),
     units: z.array(unitCheck.extend({ condition: z.enum(["OK", "DAMAGED"]) }).strict()).min(1).max(100),
+    /** Required for pay-on-pickup orders: staff confirm they received the full amount in cash. */
+    cashCollected: z.boolean().default(false),
   })
   .strict();
 

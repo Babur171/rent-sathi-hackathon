@@ -1,5 +1,5 @@
 "use client";
-import { Boxes as HeadingIcon } from "lucide-react";
+import { Boxes as HeadingIcon, ImageOff, Plus } from "lucide-react";
 import { WorkspaceHeading } from "@/components/workspace/workspace-heading";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -7,12 +7,13 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useI18n } from "@/components/i18n-provider";
 import { StatusBadge } from "@/components/workspace/status-badge";
-import { Alert, Button, Card } from "@/components/ui";
+import { Alert, Button, Card, Field, inputStyles, PageLoading } from "@/components/ui";
+import { mediaUrl } from "@/lib/format";
 import { api } from "@/lib/api";
 import { money, useOrg } from "@/lib/owner";
 
 type Row = {
-  id: string; titleEn: string; status: string; dailyRate: number | null; hourlyRate: number | null; updatedAt: string;
+  id: string; slug: string; titleEn: string; cover: string | null; status: string; dailyRate: number | null; hourlyRate: number | null; updatedAt: string;
   branch: { name: string; city: string }; category: { nameEn: string; nameUr: string } | null;
   _count: { units: number; media: number };
 };
@@ -37,12 +38,12 @@ function Inventory() {
     queryFn: () => api<{ items: Row[] }>(`/owner/listings?organizationId=${org!.id}${status ? `&status=${status}` : ""}`),
   });
 
-  if (orgPending) return <p className="text-muted">{t("common.loading")}</p>;
+  if (orgPending) return <PageLoading label={t("common.loading")} />;
   if (!org)
     return (
-      <Card className="max-w-lg space-y-3">
-        <p>{t("home.noOrgs")}</p>
-        <Link href="/owner/start" className="inline-flex min-h-11 items-center rounded-full bg-primary px-4 font-medium text-primary-fg">{t("nav.becomeSupplier")}</Link>
+      <Card className="rs-empty">
+        <HeadingIcon size={24} aria-hidden /><p>{t("home.noOrgs")}</p>
+        <Button asChild><Link href="/owner/start">{t("nav.becomeSupplier")}</Link></Button>
       </Card>
     );
 
@@ -61,16 +62,16 @@ function Inventory() {
   };
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <div className="rs-page space-y-5">
+      <div className="rs-page-head">
         <WorkspaceHeading icon={HeadingIcon}>{t("inv.title")}</WorkspaceHeading>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2.5">
           <select value={status} onChange={(e) => setStatus(e.target.value)} aria-label={t("common.status")}
-            className="min-h-11 rounded-md border border-line bg-surface px-2">
+            className="min-h-11 min-w-0 rounded-full border border-line bg-surface px-4 text-sm font-semibold">
             <option value="">{t("common.all")}</option>
             {["DRAFT", "IN_REVIEW", "PUBLISHED", "REJECTED", "PAUSED", "ARCHIVED"].map((s) => <option key={s} value={s}>{t(`st.${s}` as never)}</option>)}
           </select>
-          <Button onClick={() => setCreating((v) => !v)} aria-expanded={creating}>{t("inv.new")}</Button>
+          <Button onClick={() => setCreating((v) => !v)} aria-expanded={creating}><Plus size={17} aria-hidden />{t("inv.new")}</Button>
         </div>
       </div>
 
@@ -80,48 +81,42 @@ function Inventory() {
 
       {creating && (
         <Card>
-          <form onSubmit={create} className="flex flex-wrap items-end gap-3">
-            <label className="min-w-64 flex-1 space-y-1 text-sm">
-              <span className="block font-medium">{t("inv.newTitle")}</span>
-              <input required maxLength={100} value={title} onChange={(e) => setTitle(e.target.value)} className="min-h-11 w-full rounded-md border border-line bg-surface px-3" />
-            </label>
+          <form onSubmit={create} className="grid items-end gap-4 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
+            <Field name="title" label={t("inv.newTitle")} required maxLength={100} value={title} onChange={(e) => setTitle(e.target.value)} />
             {org.branches.length > 1 && (
-              <label className="space-y-1 text-sm">
-                <span className="block font-medium">{t("inv.branch")}</span>
-                <select value={branchId} onChange={(e) => setBranchId(e.target.value)} className="min-h-11 rounded-md border border-line bg-surface px-2">
+              <label className="block space-y-1.5">
+                <span className="block text-sm font-semibold">{t("inv.branch")}</span>
+                <select value={branchId} onChange={(e) => setBranchId(e.target.value)} className={inputStyles}>
                   {org.branches.map((b) => <option key={b.id} value={b.id}>{b.name} ({b.city})</option>)}
                 </select>
               </label>
             )}
-            <Button type="submit" disabled={!title.trim()}>{t("inv.create")}</Button>
+            <Button type="submit" size="large" disabled={!title.trim()}>{t("inv.create")}</Button>
           </form>
           {error && <div className="mt-3"><Alert tone="error">{error}</Alert></div>}
         </Card>
       )}
 
       {list.isError && <Alert tone="error">{list.error.message} <Button variant="ghost" onClick={() => list.refetch()}>{t("common.retry")}</Button></Alert>}
-      {list.isPending && <p className="text-muted">{t("common.loading")}</p>}
-      {list.data?.items.length === 0 && <Card className="rs-queue-empty"><HeadingIcon size={26} strokeWidth={1.5} aria-hidden /><p>{t("inv.empty")}</p></Card>}
+      {list.isPending && <PageLoading label={t("common.loading")} />}
+      {list.data?.items.length === 0 && <Card className="rs-empty"><HeadingIcon size={24} aria-hidden /><p>{t("inv.empty")}</p></Card>}
 
       {!!list.data?.items.length && (
-        <ul className="rs-inventory-grid">
+        <ul className="rs-cards">
           {list.data.items.map((l) => (
-            <li key={l.id} className="rs-inventory-tile">
-              <div className="flex items-start justify-between gap-3">
-                <span className="rs-inventory-icon"><HeadingIcon size={22} aria-hidden /></span>
-                <StatusBadge status={l.status} />
+            <li key={l.id} className="rs-inventory-tile relative">
+              <div className="relative grid aspect-[16/10] place-items-center bg-accent text-primary">
+                {/* eslint-disable-next-line @next/next/no-img-element -- drafts need the owner's cookie */}
+                {l.cover ? <img src={mediaUrl(l.cover, l.slug)!} alt="" loading="lazy" className="absolute inset-0 size-full object-cover" /> : <ImageOff size={26} strokeWidth={1.6} aria-hidden />}
+                <span className="absolute start-3 top-3"><StatusBadge status={l.status} /></span>
               </div>
-              <div className="min-w-0">
-                <Link href={`/owner/inventory/${l.id}`} className="block text-lg font-semibold tracking-tight text-ink hover:text-primary">{l.titleEn}</Link>
-                {l.category && <p className="text-sm text-muted">{l.category.nameEn}</p>}
-              </div>
-              <div className="rs-inventory-meta">
-                <span>{l.branch.name}</span>
-                <strong dir="ltr">{money(l.dailyRate)}</strong>
-              </div>
-              <div className="flex flex-wrap gap-3 border-t border-line pt-3 text-xs text-muted">
-                <span>{t("inv.units")} {l._count.units}</span>
-                <span>{t("inv.photos")} {l._count.media}</span>
+              <div className="flex flex-1 flex-col gap-1 p-4">
+                <Link href={`/owner/inventory/${l.id}`} className="font-heading font-bold after:absolute after:inset-0 hover:text-primary">{l.titleEn}</Link>
+                <p className="text-sm text-muted">{l.category && `${l.category.nameEn} · `}{l.branch.name}</p>
+                <p className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-3 text-sm text-muted">
+                  <span>{t("inv.units")}: {l._count.units} · {t("inv.photos")}: {l._count.media}</span>
+                  <strong className="text-base text-ink"><bdi>{money(l.dailyRate ?? l.hourlyRate)}</bdi></strong>
+                </p>
               </div>
             </li>
           ))}

@@ -19,6 +19,7 @@ me.get("/me", async (req, res) => {
     name: u.name,
     locale: u.locale as "en" | "ur",
     status: u.status,
+    accountType: u.accountType,
     platformRoles: u.platformRoles,
     memberships: memberships.map((m) => ({
       organizationId: m.organizationId,

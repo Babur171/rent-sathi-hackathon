@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { pkTime } from "@/lib/owner";
 import { useI18n } from "../i18n-provider";
-import { Card } from "../ui";
+import { Card, Pill } from "../ui";
 
 type Ops = {
   status: "ok" | "warning" | "critical";
@@ -14,7 +14,7 @@ type Ops = {
   alerts: { kind: string; severity: "warning" | "critical"; message: string }[];
 };
 
-const TONE = { ok: "text-success", warning: "text-pending", critical: "text-danger" } as const;
+const TONE = { ok: "bg-success-bg text-success", warning: "bg-pending-bg text-pending", critical: "bg-danger-bg text-danger" } as const;
 
 export function OpsStatus() {
   const { t } = useI18n();
@@ -22,10 +22,10 @@ export function OpsStatus() {
   if (!q.data) return null;
   const d = q.data;
   return (
-    <Card className="space-y-2 text-sm">
+    <Card className="space-y-3 text-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="font-semibold">{t("ops.title")}</h2>
-        <span className={`font-medium ${TONE[d.status]}`}>{t(`ops.${d.status}`)}</span>
+        <h2 className="font-bold">{t("ops.title")}</h2>
+        <Pill className={TONE[d.status]}>{t(`ops.${d.status}`)}</Pill>
       </div>
       <p className="text-muted">
         {t("ops.worker")}: {d.worker.status === "ok" ? t("ops.ok") : d.worker.status.replace(/_/g, " ")}
@@ -33,8 +33,8 @@ export function OpsStatus() {
         {d.paymentProvider === "simulator" && ` · ${t("ops.simulator")}`}
       </p>
       {d.alerts.length > 0 && (
-        <ul className="space-y-1">
-          {d.alerts.map((a) => <li key={a.kind} className={TONE[a.severity]}>{a.severity === "critical" ? "● " : "○ "}{a.message}</li>)}
+        <ul className="space-y-2">
+          {d.alerts.map((a) => <li key={a.kind} className={`rounded-xl px-3.5 py-2.5 font-medium ${TONE[a.severity]}`}>{a.message}</li>)}
         </ul>
       )}
     </Card>

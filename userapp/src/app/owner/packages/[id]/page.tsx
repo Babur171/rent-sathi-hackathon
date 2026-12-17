@@ -1,18 +1,16 @@
 "use client";
-import { Layers as HeadingIcon } from "lucide-react";
+import { ArrowUpRight, Layers as HeadingIcon } from "lucide-react";
 import { WorkspaceHeading } from "@/components/workspace/workspace-heading";
-import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { PACKAGE_LIMITS, quotePackage } from "@rentsathi/shared";
 import { useI18n } from "@/components/i18n-provider";
 import { StatusBadge } from "@/components/workspace/status-badge";
-import { Alert, Button, Card } from "@/components/ui";
+import { BackLink } from "@/components/page-head";
+import { Alert, Button, Card, Field, inputStyles, PageLoading } from "@/components/ui";
 import { api, ApiRequestError } from "@/lib/api";
 import { fmt, money, useOrg, type ListingRow } from "@/lib/owner";
-
-const input = "min-h-11 w-full rounded-md border border-line bg-surface px-3";
 
 type Item = { listingId: string; quantity: number; optional: boolean };
 type Pkg = {
@@ -102,7 +100,7 @@ function Editor() {
     return quotePackage(lines, bps, minutes);
   }, [items, branchListings, form.discountPct, minutes]);
 
-  if (q.isPending) return <p className="text-muted">{t("common.loading")}</p>;
+  if (q.isPending) return <PageLoading label={t("common.loading")} />;
   if (q.isError) return <Alert tone="error">{q.error.message}</Alert>;
   const p = q.data;
   const editable = p.status !== "ARCHIVED";
@@ -113,12 +111,12 @@ function Editor() {
 
   return (
     <div className="rs-page space-y-5">
-      <Link href="/owner/packages" className="inline-block min-h-11 py-2.5 text-sm text-primary underline">← {t("pk.back")}</Link>
+      <BackLink href="/owner/packages">{t("pk.back")}</BackLink>
       <header className="rs-page-head">
         <WorkspaceHeading icon={HeadingIcon}>{p.titleEn}</WorkspaceHeading>
         <div className="flex flex-wrap items-center gap-3">
           <StatusBadge status={p.status} />
-          {p.status === "PUBLISHED" && <a href={`/packages/${p.slug}`} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center text-sm underline">{t("pk.view")}</a>}
+          {p.status === "PUBLISHED" && <Button asChild variant="ghost"><a href={`/packages/${p.slug}`} target="_blank" rel="noreferrer">{t("pk.view")}<ArrowUpRight size={16} className="rtl:-scale-x-100" aria-hidden /></a></Button>}
         </div>
       </header>
 
@@ -130,36 +128,32 @@ function Editor() {
         </Alert>
       )}
 
-      <form className="rs-editor-layout" onSubmit={(e) => { e.preventDefault(); setMessage(null); save.mutate(); }}>
-        <div className="rs-editor-main">
-        <Card className="space-y-3">
-          <label className="block text-sm">{t("pk.titleEn")}
-            <input className={input} value={form.titleEn} onChange={(e) => set({ titleEn: e.target.value })} maxLength={100} disabled={!editable} aria-invalid={!!err("titleEn")} />
+      <form className="rs-split" onSubmit={(e) => { e.preventDefault(); setMessage(null); save.mutate(); }}>
+        <div>
+        <Card className="space-y-4">
+          <Field name="titleEn" label={t("pk.titleEn")} value={form.titleEn} onChange={(e) => set({ titleEn: e.target.value })} maxLength={100} disabled={!editable} error={err("titleEn")} />
+          <label className="block space-y-1.5">
+            <span className="block text-sm font-semibold">{t("pk.description")}</span>
+            <textarea className={`${inputStyles} min-h-28 py-2.5`} value={form.description} onChange={(e) => set({ description: e.target.value })} maxLength={2000} disabled={!editable} />
           </label>
-          <label className="block text-sm">{t("pk.description")}
-            <textarea className={`${input} min-h-24 py-2`} value={form.description} onChange={(e) => set({ description: e.target.value })} maxLength={2000} disabled={!editable} />
-          </label>
-          <label className="block max-w-xs text-sm">{t("pk.discount")}
-            <input className={input} type="number" min={0} max={PACKAGE_LIMITS.maxDiscountBps / 100} step="0.5" value={form.discountPct} onChange={(e) => set({ discountPct: e.target.value })} disabled={!editable} aria-describedby="disc-hint" />
-            <span id="disc-hint" className="text-xs text-muted">{t("pk.discountHint")}</span>
-          </label>
+          <div className="max-w-xs"><Field name="discount" label={t("pk.discount")} hint={t("pk.discountHint")} type="number" min={0} max={PACKAGE_LIMITS.maxDiscountBps / 100} step="0.5" value={form.discountPct} onChange={(e) => set({ discountPct: e.target.value })} disabled={!editable} /></div>
         </Card>
 
-        <Card className="space-y-3">
-          <h2 className="font-semibold">{t("pk.items")}</h2>
-          <p className="text-xs text-muted">{t("pk.sameBranch")}</p>
+        <Card className="space-y-4">
+          <h2 className="font-bold">{t("pk.items")}</h2>
+          <p className="text-sm text-muted">{t("pk.sameBranch")}</p>
           {err("items") && <p className="text-sm text-danger">{err("items")}</p>}
           <ul className="space-y-2">
             {items.map((it, i) => {
               const l = branchListings.find((x) => x.id === it.listingId) ?? p.items.find((x) => x.listingId === it.listingId)?.listing;
               return (
-                <li key={it.listingId} className="flex flex-wrap items-center gap-3 rounded-xl border border-line p-3">
-                  <span className="min-w-40 flex-1 text-sm font-medium">{l?.titleEn ?? it.listingId}</span>
+                <li key={it.listingId} className="flex flex-wrap items-center gap-3 rounded-2xl bg-canvas p-4">
+                  <span className="min-w-40 flex-1 font-semibold">{l?.titleEn ?? it.listingId}</span>
                   {l && l.status !== "PUBLISHED" && <StatusBadge status={l.status} />}
-                  <label className="flex items-center gap-1 text-sm">{t("pk.qty")}
+                  <label className="flex items-center gap-2 text-sm">{t("pk.qty")}
                     <input type="number" min={1} max={50} value={it.quantity} disabled={!editable}
                       onChange={(e) => setItem(i, { quantity: Math.max(1, Math.min(50, Number(e.target.value) || 1)) })}
-                      className="min-h-11 w-20 rounded-md border border-line bg-surface px-2" />
+                      className="min-h-11 w-20 rounded-xl border border-line bg-surface px-3" />
                   </label>
                   <label className="flex min-h-11 items-center gap-2 text-sm">
                     <input type="checkbox" className="size-5" checked={it.optional} disabled={!editable} onChange={(e) => setItem(i, { optional: e.target.checked })} />
@@ -171,8 +165,9 @@ function Editor() {
             })}
           </ul>
           {editable && unused.length > 0 && items.length < PACKAGE_LIMITS.itemsMax && (
-            <label className="block max-w-md text-sm">{t("pk.addItem")}
-              <select className={input} value="" onChange={(e) => { if (e.target.value) { setItems([...items, { listingId: e.target.value, quantity: 1, optional: false }]); setDirty(true); } }}>
+            <label className="block max-w-md space-y-1.5">
+              <span className="block text-sm font-semibold">{t("pk.addItem")}</span>
+              <select className={inputStyles} value="" onChange={(e) => { if (e.target.value) { setItems([...items, { listingId: e.target.value, quantity: 1, optional: false }]); setDirty(true); } }}>
                 <option value="">{t("pk.chooseItem")}</option>
                 {unused.map((l) => <option key={l.id} value={l.id}>{l.titleEn}{l.status !== "PUBLISHED" ? ` (${t(`st.${l.status}` as never)})` : ""}</option>)}
               </select>
@@ -181,26 +176,26 @@ function Editor() {
         </Card>
 
         </div>
-        <div className="rs-editor-aside">
-        <Card className="rs-editor-summary space-y-3">
+        <aside>
+        <Card className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="font-semibold">{t("pk.preview")}</h2>
+            <h2 className="font-bold">{t("pk.preview")}</h2>
             <label className="flex items-center gap-2 text-sm">{t("pk.previewFor")}
-              <select className="min-h-11 rounded-md border border-line bg-surface px-2" value={minutes} onChange={(e) => setMinutes(Number(e.target.value))}>
-                {PREVIEW.map((m) => <option key={m} value={m}>{m % 1440 ? fmt(t("pk.hours"), { n: m / 60 }) : fmt(t("pk.days"), { n: m / 1440 })}</option>)}
+              <select className="min-h-11 rounded-xl border border-line bg-surface px-3" value={minutes} onChange={(e) => setMinutes(Number(e.target.value))}>
+                {PREVIEW.map((m) => <option key={m} value={m}>{m % 1440 ? fmt(t("pk.hours"), { n: m / 60 }) : m === 1440 ? t("pk.day1") : fmt(t("pk.days"), { n: m / 1440 })}</option>)}
               </select>
             </label>
           </div>
           {preview && (
-            <dl className="space-y-2 text-sm">
+            <dl className="space-y-2 text-sm [&_dd]:shrink-0">
               {preview.lines.map((l) => (
                 <div key={l.listingId} className="flex justify-between gap-3">
                   <dt>{l.quantity} × {branchListings.find((x) => x.id === l.listingId)?.titleEn}</dt><dd dir="ltr">{money(l.rent)}</dd>
                 </div>
               ))}
-              <div className="flex justify-between gap-3 border-t border-line pt-1"><dt>{t("pk.rent")}</dt><dd dir="ltr">{money(preview.rent)}</dd></div>
+              <div className="flex justify-between gap-3 border-t border-line pt-3"><dt>{t("pk.rent")}</dt><dd dir="ltr">{money(preview.rent)}</dd></div>
               <div className="flex justify-between gap-3"><dt>{t("pk.discountLine")}</dt><dd dir="ltr">− {money(preview.discount)}</dd></div>
-              <div className="flex justify-between gap-3 font-semibold"><dt>{t("pk.afterDiscount")}</dt><dd dir="ltr">{money(preview.rentAfterDiscount)}</dd></div>
+              <div className="flex justify-between gap-3 text-base font-bold"><dt>{t("pk.afterDiscount")}</dt><dd dir="ltr">{money(preview.rentAfterDiscount)}</dd></div>
               <div className="flex justify-between gap-3"><dt>{t("pk.deposit")}</dt><dd dir="ltr">{money(preview.deposit)}</dd></div>
             </dl>
           )}
@@ -219,7 +214,7 @@ function Editor() {
           </div>
         )}
         {dirty && <p className="text-xs text-muted">{t("pk.unsaved")}</p>}
-        </div>
+        </aside>
       </form>
     </div>
   );

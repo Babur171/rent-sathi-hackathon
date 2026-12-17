@@ -2,6 +2,7 @@
 import { prisma } from "./db";
 import { env } from "./env";
 import { logger } from "./logger";
+import { CASH } from "./payments";
 
 const MIN = 60_000;
 const HOUR = 60 * MIN;
@@ -40,7 +41,7 @@ export async function opsStatus(now = new Date()) {
   const [beat, stuckHolds, delayedRefunds, failedRefunds, failedJobs, pendingJobs, stuckPayouts, recon, overdue] = await Promise.all([
     prisma.workerHeartbeat.findUnique({ where: { name: "worker" } }),
     prisma.booking.count({ where: { status: "HELD", holdExpiresAt: { lt: new Date(now.getTime() - 5 * MIN) } } }),
-    prisma.refund.count({ where: { status: "PENDING", createdAt: { lt: new Date(now.getTime() - HOUR) } } }),
+    prisma.refund.count({ where: { status: "PENDING", createdAt: { lt: new Date(now.getTime() - HOUR) }, payment: { provider: { not: CASH } } } }),
     prisma.refund.count({ where: { status: "FAILED" } }),
     prisma.outbox.count({ where: { state: "FAILED" } }),
     prisma.outbox.count({ where: { state: "PENDING", nextAttemptAt: { lt: new Date(now.getTime() - 10 * MIN) } } }),

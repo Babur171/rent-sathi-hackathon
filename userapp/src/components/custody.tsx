@@ -7,7 +7,7 @@ import { evidenceUrl, newKey, postIdem, uploadEvidence, type BookingView, type D
 import { fmt, money, pkDateTime, pkToUtc } from "@/lib/format";
 import type { MessageKey } from "@/i18n/messages";
 import { useI18n } from "./i18n-provider";
-import { Alert, Button, Card } from "./ui";
+import { Alert, Button, Card, FileButton, inputStyles, Pill } from "./ui";
 
 const errText = (e: unknown) => (e instanceof ApiRequestError ? e.body?.message ?? e.message : String(e));
 
@@ -19,7 +19,7 @@ export function Photos({ ids }: { ids: string[] }) {
       {ids.map((id, i) => (
         <a key={id} href={evidenceUrl(id)} target="_blank" rel="noreferrer" aria-label={`Photo ${i + 1} of ${ids.length} (opens in a new tab)`}>
           {/* eslint-disable-next-line @next/next/no-img-element -- private, cookie-authenticated image */}
-          <img src={evidenceUrl(id)} alt="" className="size-20 rounded-md border border-line object-cover" />
+          <img src={evidenceUrl(id)} alt="" className="size-20 rounded-xl border border-line object-cover" />
         </a>
       ))}
     </div>
@@ -29,11 +29,11 @@ export function Photos({ ids }: { ids: string[] }) {
 export function PickupCode({ code }: { code: string }) {
   const { t } = useI18n();
   return (
-    <Card className="space-y-2 text-center">
-      <h2 className="font-semibold">{t("cu.code")}</h2>
-      <p className="font-mono text-4xl tracking-[0.3em]" dir="ltr" aria-label={code.split("").join(" ")}>{code}</p>
-      <p className="text-sm text-muted">{t("cu.codeHint")}</p>
-    </Card>
+    <section className="space-y-2 rounded-3xl bg-primary p-6 text-center text-primary-fg">
+      <h2 className="font-bold">{t("cu.code")}</h2>
+      <p className="font-mono text-5xl font-bold tracking-[0.25em] ps-[0.25em]" dir="ltr" aria-label={code.split("").join(" ")}>{code}</p>
+      <p className="mx-auto max-w-[52ch] text-sm">{t("cu.codeHint")}</p>
+    </section>
   );
 }
 
@@ -60,26 +60,26 @@ export function Checklists({ b }: { b: BookingView }) {
   };
 
   return (
-    <Card className="space-y-3">
+    <Card className="space-y-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="font-semibold">{t("cu.units")}</h2>
+        <h2 className="font-bold">{t("cu.units")}</h2>
         {c.outstanding > 0 && b.status === "ACTIVE" && <span className="text-sm text-pending">{fmt(t("cu.outstanding"), { n: c.outstanding })}</span>}
       </div>
-      <ul className="space-y-1 text-sm">
+      <ul className="divide-y divide-line text-sm">
         {c.units.map((u) => (
-          <li key={u.unitId} className="flex justify-between gap-2">
-            <span dir="ltr">{u.assetTag}</span>
-            <span className="text-muted">{t(`cu.unit.${u.state}` as MessageKey)}</span>
+          <li key={u.unitId} className="flex items-center justify-between gap-2 py-2.5">
+            <bdi className="font-semibold">{u.assetTag}</bdi>
+            <Pill className="bg-accent text-primary">{t(`cu.unit.${u.state}` as MessageKey)}</Pill>
           </li>
         ))}
       </ul>
       {c.claimDeadline && b.status === "INSPECTION" && <p className="text-sm text-muted">{fmt(t("cu.claimWindow"), { when: pkDateTime(c.claimDeadline) })}</p>}
       {c.inspections.length > 0 && (
         <div className="space-y-3">
-          <h3 className="font-medium">{t("cu.checklists")}</h3>
+          <h3 className="font-bold">{t("cu.checklists")}</h3>
           {err && <Alert tone="error">{err}</Alert>}
           {c.inspections.map((i) => (
-            <div key={i.id} className="space-y-2 rounded-md border border-line p-3 text-sm">
+            <div key={i.id} className="space-y-2 rounded-xl bg-canvas p-4 text-sm">
               <p className="font-medium">
                 {t(`cu.stage.${i.stage}` as MessageKey)} · <span dir="ltr">{tag(i.unitId)}</span> · {t(`cu.cond.${i.condition}` as MessageKey)}
                 <span className="ms-2 font-normal text-muted">{pkDateTime(i.at)}</span>
@@ -89,10 +89,10 @@ export function Checklists({ b }: { b: BookingView }) {
               <Photos ids={i.evidenceIds} />
               {i.renterNote ? <p><span className="font-medium">{t("cu.yourNote")}:</span> {i.renterNote}</p> : noteFor === i.id ? (
                 <div className="space-y-2">
-                  <textarea className="w-full rounded-md border border-line bg-surface p-2" rows={2} maxLength={500} placeholder={t("cu.notePlaceholder")} value={note} onChange={(e) => setNote(e.target.value)} />
+                  <textarea className={`${inputStyles} py-2.5`} rows={2} maxLength={500} placeholder={t("cu.notePlaceholder")} value={note} onChange={(e) => setNote(e.target.value)} />
                   <Button disabled={note.trim().length < 3} onClick={() => save(i.unitId, i.stage)}>{t("cu.save")}</Button>
                 </div>
-              ) : <button className="text-primary underline" onClick={() => setNoteFor(i.id)}>{t("cu.addNote")}</button>}
+              ) : <Button variant="link" className="px-0" onClick={() => setNoteFor(i.id)}>{t("cu.addNote")}</Button>}
             </div>
           ))}
         </div>
@@ -114,7 +114,7 @@ export function Extend({ b }: { b: BookingView }) {
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   if (!["CONFIRMED", "READY", "ACTIVE"].includes(b.status)) return null;
-  if (b.returnMethod === "COLLECTION") return <Card><h2 className="mb-1 font-semibold">{t("ext.title")}</h2><p className="text-sm text-muted">{t("ext.collection")}</p></Card>;
+  if (b.returnMethod === "COLLECTION") return <Card><h2 className="mb-1 font-bold">{t("ext.title")}</h2><p className="text-sm text-muted">{t("ext.collection")}</p></Card>;
   const pending = b.custody.extensions.find((e) => e.status === "HELD");
   const newEnd = pkToUtc(date, hour).toISOString();
 
@@ -144,18 +144,18 @@ export function Extend({ b }: { b: BookingView }) {
   };
 
   return (
-    <Card className="space-y-3">
-      <h2 className="font-semibold">{t("ext.title")}</h2>
+    <Card className="space-y-4">
+      <h2 className="font-bold">{t("ext.title")}</h2>
       {pending ? <Alert tone="pending">{t("ext.st.HELD")} · {pkDateTime(pending.newEnd)}</Alert> : (
         <>
           <fieldset className="flex flex-wrap items-end gap-2">
-            <legend className="mb-1 text-sm font-medium">{t("ext.newEnd")}</legend>
-            <input type="date" aria-label={t("ext.date")} className="min-h-11 rounded-md border border-line bg-surface px-2" min={local.toISOString().slice(0, 10)} value={date}
+            <legend className="mb-1.5 text-sm font-semibold">{t("ext.newEnd")}</legend>
+            <input type="date" aria-label={t("ext.date")} className={`${inputStyles} w-auto flex-1`} min={local.toISOString().slice(0, 10)} value={date}
               onChange={(e) => { if (e.target.value) { setDate(e.target.value); setPreview(null); } }} />
-            <select aria-label={t("ext.time")} className="min-h-11 rounded-md border border-line bg-surface px-2" value={hour} onChange={(e) => { setHour(Number(e.target.value)); setPreview(null); }}>
+            <select aria-label={t("ext.time")} className={`${inputStyles} w-auto flex-1`} value={hour} onChange={(e) => { setHour(Number(e.target.value)); setPreview(null); }}>
               {Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{String(h).padStart(2, "0")}:00</option>)}
             </select>
-            <Button variant="ghost" onClick={check}>{t("ext.check")}</Button>
+            <Button variant="ghost" className="min-h-12" onClick={check}>{t("ext.check")}</Button>
           </fieldset>
           {preview && (
             <div className="space-y-2" aria-live="polite">
@@ -215,8 +215,8 @@ function DisputeCard({ b, d }: { b: BookingView; d: Dispute }) {
   };
 
   return (
-    <Card className="space-y-3">
-      <h2 className="font-semibold">{t("dp.title")}</h2>
+    <Card className="space-y-4">
+      <h2 className="font-bold">{t("dp.title")}</h2>
       <p>{d.reason}</p>
       <ul className="text-sm">
         <li>{fmt(t("dp.requested"), { amount: money(d.requestedAmount) })}</li>
@@ -237,17 +237,14 @@ function DisputeCard({ b, d }: { b: BookingView; d: Dispute }) {
       ) : (
         <div className="space-y-2">
           <p className="text-sm text-muted">{fmt(t("dp.deadline"), { when: pkDateTime(d.responseDeadline) })}</p>
-          <label className="block space-y-1 text-sm">
-            <span className="font-medium">{t("dp.reply")}</span>
-            <textarea className="w-full rounded-md border border-line bg-surface p-2" rows={3} maxLength={1000} value={msg} onChange={(e) => setMsg(e.target.value)} />
+          <label className="block space-y-1.5 text-sm">
+            <span className="font-semibold">{t("dp.reply")}</span>
+            <textarea className={`${inputStyles} py-2.5`} rows={3} maxLength={1000} value={msg} onChange={(e) => setMsg(e.target.value)} />
           </label>
           <div className="flex flex-wrap items-center gap-2">
             <Button onClick={() => send(false)} disabled={busy || !msg.trim()}>{t("dp.send")}</Button>
             <Button variant="ghost" onClick={() => send(true)} disabled={busy}>{t("dp.accept")}</Button>
-            <label className="cursor-pointer text-sm text-primary underline">
-              {t("dp.photo")}
-              <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={(e) => addPhoto(e.target.files?.[0])} />
-            </label>
+            <FileButton accept="image/jpeg,image/png,image/webp" onChange={(e) => addPhoto(e.target.files?.[0])}>{t("dp.photo")}</FileButton>
           </div>
         </div>
       )}

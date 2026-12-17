@@ -15,6 +15,8 @@ export const BOOKING_RULES = {
   leadMinutes: 60,
   quoteTtlMinutes: 15,
   holdMinutes: 10,
+  /** Unpaid pay-on-pickup bookings one renter can have waiting, so stock isn't blocked for free. */
+  maxUnpaidPickups: 3,
 } as const;
 
 export const addressSchema = z
@@ -66,6 +68,9 @@ export type QuoteRequest = z.infer<typeof quoteRequestSchema>;
 export const createBookingSchema = z
   .object({ quoteId: uuid, policyVersion: z.string().min(1).max(40), acceptPolicy: z.literal(true, { errorMap: () => ({ message: "Please accept the rental policy" }) }) })
   .strict();
+
+export const PAYMENT_METHODS = ["ONLINE", "ON_PICKUP"] as const;
+export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
 
 export const cancelSchema = z.object({ reason: z.string().trim().max(300).optional() }).strict();
 

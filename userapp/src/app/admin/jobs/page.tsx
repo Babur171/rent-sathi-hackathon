@@ -39,12 +39,12 @@ function Jobs() {
       </header>
       {err && <Alert tone="error">{err}</Alert>}
       {q.isError && <Alert tone="error">{q.error.message}</Alert>}
-      {q.data?.items.length === 0 && <Card className="rs-queue-empty"><HeadingIcon size={26} strokeWidth={1.5} aria-hidden /><p>{t("jobs.none")}</p></Card>}
-      <ul className="rs-queue-grid">
+      {q.data?.items.length === 0 && <Card className="rs-empty"><HeadingIcon size={24} aria-hidden /><p>{t("jobs.none")}</p></Card>}
+      <ul className="rs-cards">
         {q.data?.items.map((j) => (
           <li key={j.id}>
             <Card className="rs-queue-card">
-              <p className="text-base font-semibold" dir="ltr">{j.topic}</p>
+              <p className="text-base font-bold" dir="ltr">{j.topic}</p>
               <p className="text-muted">{pkTime(j.updatedAt)} · {t("jobs.attempts")}: {j.attempts}</p>
               {j.lastError && <p className="rs-queue-error" dir="ltr">{j.lastError}</p>}
               <Button onClick={() => replay(j.id)}>{t("jobs.replay")}</Button>

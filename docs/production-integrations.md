@@ -1,12 +1,12 @@
 # Production integrations
 
 What RentSathi needs from outside services before real customers can use it, and what is simulated today.
-**Nothing in this release moves real money or sends real email.**
+**Nothing in this release moves real money online. Real email is sent only when `SMTP_URL` is set.**
 
 | Area | Today | Needed for go-live | Code seam |
 |---|---|---|---|
 | Payments (checkout, refunds, payouts) | **Simulator.** Hosted checkout page, signed webhooks, refund and payout calls, failure switches for tests. Refused when `NODE_ENV=production`. | A Pakistani payment provider adapter and a payout (bank transfer) adapter. | `backend/src/lib/payments.ts` |
-| Outgoing email | **Dev mailbox.** Messages are written as JSON to `MAIL_DIR` and listed at `/dev/mail`. Sending is refused in production. | An SMTP or email-API transport. | `backend/src/lib/mailer.ts` (`sendMail`) |
+| Outgoing email | **SMTP when `SMTP_URL` is set** (nodemailer), with invoice PDFs attached. Otherwise a dev mailbox: messages are written to `MAIL_DIR` and listed at `/dev/mail`. | An SMTP account and its `SMTP_URL`. | `backend/src/lib/mailer.ts` (`sendMail`) |
 | File storage | **Local disk** (`UPLOAD_DIR`), as requested for this project. | A persistent volume (shared if there are several API hosts), backed up with the database. Object storage is optional later. | `backend/src/lib/storage.ts` |
 | Maps and geocoding | **None.** Customers choose a city (stored city centre) or share browser GPS. Distances are computed in PostgreSQL. | Nothing required. An address search or geocoder would improve delivery-radius checks. | `backend/src/routes/bookings.ts` (fulfillment), `shared/src/cities.ts` |
 | Assistant | **Local matching** (Roman Urdu and English rules over the catalog). No external AI service. Works with no network. | Nothing required. An AI model could be added behind the same endpoint. | `shared/src/assistant.ts`, `backend/src/routes/planning.ts` |
@@ -44,11 +44,11 @@ rental period) or a separate refundable charge disclosed before payment (the cur
 
 Email is used for:
 - password reset links
-- booking confirmed, ready, cancelled and completed
+- booking confirmed (with the invoice PDF), ready, cancelled and completed
 - due-soon and overdue reminders
 - claims and dispute decisions
 - payout-account changes (sent to every owner)
-- staff and supplier notices
+- staff and owner notices
 
 Following this project's decision, there is **no** sign-up verification email and no OTP.
 

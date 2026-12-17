@@ -1,10 +1,11 @@
 "use client";
+import { Camera } from "lucide-react";
 import { useRef, useState } from "react";
 import { API_URL, ApiRequestError } from "@/lib/api";
 import { fmt, money, pkTime, postIdem, uploadFile } from "@/lib/owner";
 import type { MessageKey } from "@/i18n/messages";
 import { useI18n } from "../i18n-provider";
-import { Alert, Button, Card } from "../ui";
+import { Alert, Button, Card, FileButton, inputStyles } from "../ui";
 
 export type CustodyUnit = { unitId: string; assetTag: string; listingId: string; state: string; returnedAt: string | null; accessories: string[] };
 export type Inspection = {
@@ -32,7 +33,7 @@ export function Photos({ ids }: { ids: string[] }) {
       {ids.map((id, i) => (
         <a key={id} href={evidenceUrl(id)} target="_blank" rel="noreferrer" aria-label={`Photo ${i + 1} of ${ids.length} (opens in a new tab)`}>
           {/* eslint-disable-next-line @next/next/no-img-element -- private, cookie-authenticated image */}
-          <img src={evidenceUrl(id)} alt="" className="size-20 rounded-md border border-line object-cover" />
+          <img src={evidenceUrl(id)} alt="" className="size-20 rounded-xl border border-line object-cover" />
         </a>
       ))}
     </div>
@@ -45,10 +46,11 @@ type Row = { unitId: string; include: boolean; condition: string; accessoriesCou
  * One form for pickup and return: a checklist row per tagged unit with at least one photo each.
  * For pickup every unit is required and the renter's code confirms it; returns may be partial.
  */
-export function ChecklistForm({ orderId, mode, units, onDone }: { orderId: string; mode: "handover" | "return"; units: CustodyUnit[]; onDone: (v: unknown) => void }) {
+export function ChecklistForm({ orderId, mode, units, cashDue = 0, onDone }: { orderId: string; mode: "handover" | "return"; cashDue?: number; units: CustodyUnit[]; onDone: (v: unknown) => void }) {
   const { t } = useI18n();
   const key = useRef(crypto.randomUUID());
   const [code, setCode] = useState("");
+  const [cashCollected, setCashCollected] = useState(false);
   const [rows, setRows] = useState<Row[]>(() => units.map((u) => ({ unitId: u.unitId, include: mode === "handover", condition: "OK", accessoriesCounted: u.accessories.length, notes: "", evidenceIds: [] })));
   const [uploading, setUploading] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -70,13 +72,13 @@ export function ChecklistForm({ orderId, mode, units, onDone }: { orderId: strin
   };
 
   const chosen = rows.filter((r) => r.include);
-  const ready = chosen.length > 0 && chosen.every((r) => r.evidenceIds.length > 0) && (mode === "return" || /^\d{6}$/.test(code));
+  const ready = chosen.length > 0 && chosen.every((r) => r.evidenceIds.length > 0) && (mode === "return" || (/^\d{6}$/.test(code) && (!cashDue || cashCollected)));
   const submit = async () => {
     setBusy(true);
     setErr(null);
     try {
       const units = chosen.map((r) => ({ unitId: r.unitId, condition: r.condition, accessoriesCounted: r.accessoriesCounted, evidenceIds: r.evidenceIds, ...(r.notes.trim() ? { notes: r.notes.trim() } : {}) }));
-      onDone(await postIdem(`/owner/orders/${orderId}/${mode}`, key.current, mode === "handover" ? { code, units } : { units }));
+      onDone(await postIdem(`/owner/orders/${orderId}/${mode}`, key.current, mode === "handover" ? { code, units, ...(cashDue ? { cashCollected } : {}) } : { units }));
     } catch (e) {
       setErr(errText(e));
       key.current = crypto.randomUUID();
@@ -85,43 +87,41 @@ export function ChecklistForm({ orderId, mode, units, onDone }: { orderId: strin
     }
   };
 
-  const box = "min-h-11 rounded-md border border-line bg-surface px-2";
   return (
     <Card className="space-y-4">
-      <h2 className="font-semibold">{t(mode === "handover" ? "cu.handoverTitle" : "cu.returnTitle")}</h2>
+      <h2 className="font-bold">{t(mode === "handover" ? "cu.handoverTitle" : "cu.returnTitle")}</h2>
       <p className="text-sm text-muted">{t(mode === "handover" ? "cu.handoverHint" : "cu.returnHint")}</p>
       {rows.map((r, i) => {
         const u = units[i]!;
         return (
-          <fieldset key={r.unitId} className={`space-y-2 rounded-md border p-3 ${r.include ? "border-primary" : "border-line"}`}>
-            <legend className="px-1 text-sm font-medium">
+          <fieldset key={r.unitId} className={`space-y-2 rounded-2xl border p-4 ${r.include ? "border-primary" : "border-line"}`}>
+            <legend className="px-2 font-bold">
               {mode === "return" ? (
-                <label className="flex items-center gap-2"><input type="checkbox" className="size-5" checked={r.include} onChange={(e) => set(i, { include: e.target.checked })} /><span dir="ltr">{u.assetTag}</span></label>
+                <label className="flex min-h-11 items-center gap-2.5"><input type="checkbox" className="size-5" checked={r.include} onChange={(e) => set(i, { include: e.target.checked })} /><span dir="ltr">{u.assetTag}</span></label>
               ) : <span dir="ltr">{u.assetTag}</span>}
             </legend>
             {r.include && (
-              <div className="grid gap-2 sm:grid-cols-3">
+              <div className="grid gap-4 sm:grid-cols-3">
                 <label className="text-sm">
-                  <span className="block font-medium">{t("cu.condition")}</span>
-                  <select className={`${box} w-full`} value={r.condition} onChange={(e) => set(i, { condition: e.target.value })}>
+                  <span className="mb-1.5 block font-semibold">{t("cu.condition")}</span>
+                  <select className={inputStyles} value={r.condition} onChange={(e) => set(i, { condition: e.target.value })}>
                     {(mode === "handover" ? ["OK", "DAMAGED"] : ["OK", "DAMAGED", "MISSING"]).map((c) => <option key={c} value={c}>{t(`cu.cond.${c}` as MessageKey)}</option>)}
                   </select>
                 </label>
                 <label className="text-sm">
-                  <span className="block font-medium">{fmt(t("cu.accessoriesOf"), { n: u.accessories.length })}</span>
-                  <input type="number" min={0} max={100} className={`${box} w-full`} value={r.accessoriesCounted} onChange={(e) => set(i, { accessoriesCounted: Math.max(0, Number(e.target.value) || 0) })} />
+                  <span className="mb-1.5 block font-semibold">{fmt(t("cu.accessoriesOf"), { n: u.accessories.length })}</span>
+                  <input type="number" min={0} max={100} className={inputStyles} value={r.accessoriesCounted} onChange={(e) => set(i, { accessoriesCounted: Math.max(0, Number(e.target.value) || 0) })} />
                   {u.accessories.length > 0 && <span className="text-xs text-muted">{u.accessories.join(", ")}</span>}
                 </label>
                 <label className="text-sm sm:col-span-1">
-                  <span className="block font-medium">{t("cu.notes")}</span>
-                  <input className={`${box} w-full`} maxLength={500} value={r.notes} onChange={(e) => set(i, { notes: e.target.value })} />
+                  <span className="mb-1.5 block font-semibold">{t("cu.notes")}</span>
+                  <input className={inputStyles} maxLength={500} value={r.notes} onChange={(e) => set(i, { notes: e.target.value })} />
                 </label>
                 <div className="space-y-2 sm:col-span-3">
                   <Photos ids={r.evidenceIds} />
-                  <label className="inline-flex min-h-11 cursor-pointer items-center rounded-md border border-line px-3 text-sm">
-                    {uploading === r.unitId ? t("common.loading") : t("cu.addPhoto")}
-                    <input type="file" accept="image/jpeg,image/png,image/webp" capture="environment" className="sr-only" onChange={(e) => addPhoto(i, e.target.files?.[0])} />
-                  </label>
+                  <FileButton accept="image/jpeg,image/png,image/webp" capture="environment" onChange={(e) => addPhoto(i, e.target.files?.[0])}>
+                    <Camera size={17} aria-hidden />{uploading === r.unitId ? t("common.loading") : t("cu.addPhoto")}
+                  </FileButton>
                   {r.evidenceIds.length === 0 && <span className="ms-2 text-xs text-muted">{t("cu.photoNeeded")}</span>}
                 </div>
               </div>
@@ -131,13 +131,19 @@ export function ChecklistForm({ orderId, mode, units, onDone }: { orderId: strin
       })}
       {mode === "handover" && (
         <label className="block max-w-xs text-sm">
-          <span className="block font-medium">{t("cu.renterCode")}</span>
-          <input inputMode="numeric" autoComplete="one-time-code" maxLength={6} className={`${box} w-full font-mono tracking-widest`} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} />
+          <span className="mb-1.5 block font-semibold">{t("cu.renterCode")}</span>
+          <input inputMode="numeric" autoComplete="one-time-code" maxLength={6} className={`${inputStyles} font-mono text-lg tracking-[.3em]`} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} />
           <span className="text-xs text-muted">{t("cu.renterCodeHint")}</span>
         </label>
       )}
+      {cashDue > 0 && (
+        <label className="rs-choice font-semibold">
+          <input type="checkbox" checked={cashCollected} onChange={(e) => setCashCollected(e.target.checked)} />
+          {fmt(t("ord.cash.check"), { amount: money(cashDue) })}
+        </label>
+      )}
       {err && <Alert tone="error">{err}</Alert>}
-      <Button onClick={submit} disabled={!ready || busy}>{t(mode === "handover" ? "cu.handoverSubmit" : "cu.returnSubmit")}</Button>
+      <Button size="large" onClick={submit} disabled={!ready || busy}>{t(mode === "handover" ? "cu.handoverSubmit" : "cu.returnSubmit")}</Button>
     </Card>
   );
 }
@@ -147,11 +153,11 @@ export function Inspections({ c }: { c: Custody }) {
   if (!c.inspections.length) return null;
   const tag = (id: string) => c.units.find((u) => u.unitId === id)?.assetTag ?? "";
   return (
-    <Card className="space-y-2">
-      <h2 className="font-semibold">{t("cu.checklists")}</h2>
+    <Card className="space-y-3">
+      <h2 className="font-bold">{t("cu.checklists")}</h2>
       {c.inspections.map((i) => (
-        <div key={i.id} className="space-y-1 rounded-md border border-line p-3 text-sm">
-          <p className="font-medium">{t(`cu.stage.${i.stage}` as MessageKey)} · <span dir="ltr">{tag(i.unitId)}</span> · {t(`cu.cond.${i.condition}` as MessageKey)} <span className="font-normal text-muted">{pkTime(i.at)}</span></p>
+        <div key={i.id} className="space-y-1.5 rounded-xl bg-canvas p-4 text-sm">
+          <p className="font-semibold">{t(`cu.stage.${i.stage}` as MessageKey)} · <span dir="ltr">{tag(i.unitId)}</span> · {t(`cu.cond.${i.condition}` as MessageKey)} <span className="font-normal text-muted">{pkTime(i.at)}</span></p>
           <p>{fmt(t("cu.accessoriesCount"), { n: i.accessoriesCounted, of: i.accessoriesExpected })}</p>
           {i.notes && <p className="text-muted">{i.notes}</p>}
           {i.renterNote && <p className="text-pending"><span className="font-medium">{t("cu.renterNote")}:</span> {i.renterNote}</p>}
@@ -188,8 +194,8 @@ export function InspectionActions({ orderId, c, deposit, onDone }: { orderId: st
   const paisa = Math.round(Number(amount) * 100);
 
   return (
-    <Card className="space-y-3">
-      <h2 className="font-semibold">{t("cu.inspectTitle")}</h2>
+    <Card className="space-y-4">
+      <h2 className="font-bold">{t("cu.inspectTitle")}</h2>
       {c.claimDeadline && <p className="text-sm text-muted">{fmt(t("cu.claimUntil"), { when: pkTime(c.claimDeadline) })}</p>}
       {!claiming ? (
         <div className="flex flex-wrap gap-2">
@@ -198,23 +204,23 @@ export function InspectionActions({ orderId, c, deposit, onDone }: { orderId: st
         </div>
       ) : (
         <div className="space-y-3">
-          <fieldset className="space-y-1">
-            <legend className="text-sm font-medium">{t("cu.claimUnits")}</legend>
+          <fieldset className="space-y-2">
+            <legend className="mb-2 text-sm font-semibold">{t("cu.claimUnits")}</legend>
             {c.units.map((u) => (
-              <label key={u.unitId} className="flex items-center gap-2 text-sm">
-                <input type="checkbox" className="size-5" checked={unitIds.includes(u.unitId)} onChange={(e) => setUnitIds(e.target.checked ? [...unitIds, u.unitId] : unitIds.filter((x) => x !== u.unitId))} />
+              <label key={u.unitId} className="rs-choice text-sm font-semibold">
+                <input type="checkbox" checked={unitIds.includes(u.unitId)} onChange={(e) => setUnitIds(e.target.checked ? [...unitIds, u.unitId] : unitIds.filter((x) => x !== u.unitId))} />
                 <span dir="ltr">{u.assetTag}</span>
               </label>
             ))}
           </fieldset>
           <label className="block max-w-xs text-sm">
-            <span className="block font-medium">{t("cu.claimAmount")}</span>
-            <input type="number" min={1} className="min-h-11 w-full rounded-md border border-line bg-surface px-2" value={amount} onChange={(e) => setAmount(e.target.value)} />
+            <span className="mb-1.5 block font-semibold">{t("cu.claimAmount")}</span>
+            <input type="number" min={1} className={inputStyles} value={amount} onChange={(e) => setAmount(e.target.value)} />
             {paisa > deposit && <span className="text-xs text-pending">{fmt(t("cu.claimExcess"), { amount: money(deposit) })}</span>}
           </label>
           <label className="block text-sm">
-            <span className="block font-medium">{t("cu.claimReason")}</span>
-            <textarea className="w-full rounded-md border border-line bg-surface p-2" rows={3} maxLength={1000} value={reason} onChange={(e) => setReason(e.target.value)} />
+            <span className="mb-1.5 block font-semibold">{t("cu.claimReason")}</span>
+            <textarea className={`${inputStyles} py-2.5`} rows={3} maxLength={1000} value={reason} onChange={(e) => setReason(e.target.value)} />
           </label>
           <p className="text-xs text-muted">{t("cu.claimNote")}</p>
           <div className="flex gap-2">
@@ -243,8 +249,8 @@ export function DisputePanel({ d, onDone }: { d: Dispute; onDone: () => void }) 
     }
   };
   return (
-    <Card className="space-y-2">
-      <h2 className="font-semibold">{t("cu.claimTitle")}</h2>
+    <Card className="space-y-3">
+      <h2 className="font-bold">{t("cu.claimTitle")}</h2>
       <p>{d.reason}</p>
       <p className="text-sm">{fmt(t("cu.claimAmounts"), { req: money(d.requestedAmount), held: money(d.heldAmount) })}{d.excessAmount > 0 && ` · ${fmt(t("cu.claimExcessRecorded"), { amount: money(d.excessAmount) })}`}</p>
       <Photos ids={d.evidenceIds} />
@@ -254,7 +260,7 @@ export function DisputePanel({ d, onDone }: { d: Dispute; onDone: () => void }) 
       ) : (
         <div className="space-y-2">
           <p className="text-sm text-muted">{fmt(t("cu.claimWaiting"), { when: pkTime(d.responseDeadline) })}</p>
-          <textarea className="w-full rounded-md border border-line bg-surface p-2" rows={2} maxLength={1000} value={msg} onChange={(e) => setMsg(e.target.value)} />
+          <textarea className={`${inputStyles} py-2.5`} rows={2} maxLength={1000} aria-label={t("cu.reply")} value={msg} onChange={(e) => setMsg(e.target.value)} />
           <Button onClick={send} disabled={!msg.trim()}>{t("cu.reply")}</Button>
         </div>
       )}

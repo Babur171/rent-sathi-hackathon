@@ -1,15 +1,16 @@
 "use client";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
+import { CreditCard, HandCoins, LockKeyhole, LogIn, PackageCheck, Truck, Undo2, type LucideIcon } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { CITIES, type ListingDetail, type PackageView, type QuoteView } from "@rentsathi/shared";
 import { api, ApiRequestError } from "@/lib/api";
 import { useMe } from "@/lib/auth";
-import { checkoutHref, newKey, postIdem, type Fulfillment, type PaymentSession, type Slot } from "@/lib/booking";
+import { checkoutHref, newKey, postIdem, type Fulfillment, type PaymentMethod, type PaymentSession, type Slot } from "@/lib/booking";
 import { fmt, money, pkDateTime, titleOf } from "@/lib/format";
 import { useI18n } from "@/components/i18n-provider";
-import { Alert, Button, Card, Field } from "@/components/ui";
+import { SignInPrompt } from "@/components/page-head";
+import { Alert, Button, Card, Field, inputStyles, PageLoading } from "@/components/ui";
 import { methodKey, Row } from "@/components/availability";
 import { defaultWin, WindowPicker, winRange, type Win } from "@/components/window-picker";
 
@@ -50,6 +51,7 @@ function Checkout() {
   const [addr, setAddr] = useState<Addr>({ line: "", area: "", city: "", contactName: "", contactPhone: "", notes: "", gps: false });
   const [outSlot, setOutSlot] = useState<string>("");
   const [retSlot, setRetSlot] = useState<string>("");
+  const [method, setMethod] = useState<PaymentMethod>("ONLINE");
   const [quote, setQuote] = useState<QuoteView | null>(null);
   const [accepted, setAccepted] = useState(false);
   const [err, setErr] = useState<ErrBody | null>(null);
@@ -95,6 +97,8 @@ function Checkout() {
   const allSlots = (k: "outboundSlots" | "returnSlots") => ful.flatMap((x) => x.data?.[k] ?? []);
   const outSlots = allSlots("outboundSlots").filter((s) => +new Date(s.startsAt) <= +start && +start - +new Date(s.startsAt) <= SLOT_REACH).slice(-4);
   const retSlots = allSlots("returnSlots").filter((s) => +new Date(s.startsAt) >= +end && +new Date(s.startsAt) - +end <= SLOT_REACH).slice(0, 4);
+  // Cash changes hands at the counter, so it only works when the renter collects the items.
+  const onPickup = method === "ON_PICKUP" && outbound === "PICKUP";
   const needsVan = outbound === "DELIVERY" || ret === "COLLECTION";
 
   const changed = () => {
@@ -106,18 +110,13 @@ function Checkout() {
     setErr(null);
   };
 
-  if (me.isPending) return <p role="status" className="text-muted">{t("common.loading")}</p>;
+  if (me.isPending) return <PageLoading label={t("common.loading")} />;
   if (me.isError) return <Alert tone="error">{t("search.error")} <Button variant="ghost" onClick={() => me.refetch()}>{t("common.retry")}</Button></Alert>;
   if (me.data === null) {
-    return (
-      <Card className="mx-auto max-w-md space-y-3 text-center">
-        <p>{t("co.signIn")}</p>
-        <Link href={`/auth?next=${encodeURIComponent(`${path}?${sp}`)}`} className="inline-flex min-h-11 items-center rounded-full bg-primary px-4 font-medium text-primary-fg">{t("common.signIn")}</Link>
-      </Card>
-    );
+    return <SignInPrompt icon={LogIn} title={t("co.title")} text={t("co.signIn")} next={`${path}?${sp}`} />;
   }
   if ((!listingSlug && !pkgSlug) || listing.isError || pkg.isError) return <Alert tone="error">{t("detail.notFound")}</Alert>;
-  if (!target) return <p className="text-muted">{t("common.loading")}</p>;
+  if (!target) return <PageLoading label={t("common.loading")} />;
 
   const title = listing.data ? titleOf(listing.data, locale) : titleOf(pkg.data!, locale);
   const lines = listing.data
@@ -169,6 +168,11 @@ function Checkout() {
     setErr(null);
     try {
       const b = await postIdem<{ bookingId: string }>("/bookings", holdKey.current, { quoteId: quote.id, policyVersion: quote.policy.version, acceptPolicy: true });
+      if (onPickup) {
+        await postIdem(`/bookings/${b.bookingId}/pay-on-pickup`, `cash-${holdKey.current}`);
+        router.push(`/bookings/${b.bookingId}?confirmed=1`);
+        return;
+      }
       const pay = await postIdem<PaymentSession>(`/bookings/${b.bookingId}/payment`, `pay-${holdKey.current}`);
       const u = new URL(pay.checkoutUrl);
       router.push(`${u.pathname}${u.search}`);
@@ -190,42 +194,47 @@ function Checkout() {
 
   const fe = (k: string) => err?.fieldErrors?.[k]?.[0] ?? err?.fieldErrors?.[`address.${k}`]?.[0];
 
+  const dueLabel = t(onPickup ? "co.dueAtPickup" : "co.totalDue");
+
   return (
-    <div className="rs-checkout-layout pb-28 md:pb-0">
-      <header className="rs-checkout-header">
-        <span className="rs-checkout-eyebrow">RentSathi / {t("co.title")}</span>
+    <div className="space-y-6 pb-32 md:pb-0">
+      <header>
         <h1 className="rs-title">{t("co.title")}</h1>
-        <p>{title}</p>
+        <p className="mt-1.5 text-muted">{title}</p>
       </header>
-      <section className="rs-checkout-steps min-w-0 space-y-4">
+      <div className="grid min-w-0 items-start gap-6 md:grid-cols-[minmax(0,1fr)_19rem] lg:grid-cols-[minmax(0,1fr)_23rem] lg:gap-10">
+      <section className="rs-checkout-steps min-w-0">
         <fieldset disabled={holding} className="min-w-0 space-y-4">
-        <Card className="rs-checkout-step space-y-2">
-          <h2 className="font-semibold">{title}</h2>
-          <ul className="text-sm text-muted">{lines.map((l) => <li key={l}>{l}</li>)}</ul>
+        <Card className="flex flex-wrap items-end justify-between gap-4">
+          <div className="min-w-0 space-y-2">
+            <h2 className="rs-step-title">{t("co.items")}</h2>
+            <ul className="space-y-1 font-medium">{lines.map((l) => <li key={l}>{l}</li>)}</ul>
+          </div>
           {listing.data && (
-            <label className="block max-w-40 text-sm">
-              <span className="font-medium">{t("co.quantity")}</span>
+            <label className="block w-28 text-sm">
+              <span className="mb-1.5 block font-semibold">{t("co.quantity")}</span>
               <input type="number" min={1} max={50} value={qty} onChange={(e) => { setQty(Math.max(1, Math.min(50, Number(e.target.value) || 1))); changed(); }}
-                className="min-h-11 w-full rounded-md border border-line bg-surface px-3" />
+                className={inputStyles} />
             </label>
           )}
         </Card>
 
-        <Card className="rs-checkout-step space-y-2">
-          <WindowPicker value={win} onChange={(w) => { setWin(w); setOutSlot(""); setRetSlot(""); changed(); }} />
-          <p className="text-xs text-muted">{t("when.returns")}: {pkDateTime(end, locale)}</p>
+        <Card className="space-y-3 [&_legend]:mb-3">
+          <WindowPicker step value={win} onChange={(w) => { setWin(w); setOutSlot(""); setRetSlot(""); changed(); }} />
+          <p className="text-sm text-muted">{t("when.returns")}: <strong className="font-semibold text-ink">{pkDateTime(end, locale)}</strong></p>
           {fe("start") && <p className="text-sm text-danger">{fe("start")}</p>}
           {fe("end") && <p className="text-sm text-danger">{fe("end")}</p>}
         </Card>
 
-        <Card className="rs-checkout-step space-y-3">
-          <fieldset className="space-y-2">
-            <legend className="mb-1 font-semibold">{t("co.how")}</legend>
-            <Radio name="out" checked={outbound === "PICKUP"} onChange={() => { setOutbound("PICKUP"); changed(); }} label={t("co.pickup")} disabled={f && !f.selfPickup} />
-            <Radio name="out" checked={outbound === "DELIVERY"} onChange={() => { setOutbound("DELIVERY"); changed(); }} label={fmt(t("co.delivery"), { fee: money(f?.deliveryFee ?? 0) })} disabled={!f?.delivery} />
-            <div className="h-1" />
-            <Radio name="ret" checked={ret === "SELF_RETURN"} onChange={() => { setRet("SELF_RETURN"); changed(); }} label={t("co.selfReturn")} disabled={f && !f.selfPickup} />
-            <Radio name="ret" checked={ret === "COLLECTION"} onChange={() => { setRet("COLLECTION"); changed(); }} label={fmt(t("co.collection"), { fee: money(f?.deliveryFee ?? 0) })} disabled={!f?.delivery} />
+        <Card className="space-y-3">
+          <fieldset>
+            <legend className="rs-step-title mb-4">{t("co.how")}</legend>
+            <div className="grid gap-2.5 lg:grid-cols-2">
+              <Choice name="out" icon={PackageCheck} checked={outbound === "PICKUP"} onChange={() => { setOutbound("PICKUP"); changed(); }} label={t("co.pickup")} disabled={f && !f.selfPickup} />
+              <Choice name="out" icon={Truck} checked={outbound === "DELIVERY"} onChange={() => { setOutbound("DELIVERY"); changed(); }} label={fmt(t("co.delivery"), { fee: money(f?.deliveryFee ?? 0) })} disabled={!f?.delivery} />
+              <Choice name="ret" icon={Undo2} checked={ret === "SELF_RETURN"} onChange={() => { setRet("SELF_RETURN"); changed(); }} label={t("co.selfReturn")} disabled={f && !f.selfPickup} />
+              <Choice name="ret" icon={Truck} checked={ret === "COLLECTION"} onChange={() => { setRet("COLLECTION"); changed(); }} label={fmt(t("co.collection"), { fee: money(f?.deliveryFee ?? 0) })} disabled={!f?.delivery} />
+            </div>
           </fieldset>
           {f && !f.delivery && <p className="text-sm text-muted">{t("co.noDelivery")}</p>}
           {f?.delivery && <p className="text-sm text-muted">{fmt(t("co.radius"), { km: f.serviceRadiusKm, area: `${f.area}, ${f.city}` })}</p>}
@@ -233,14 +242,14 @@ function Checkout() {
         </Card>
 
         {needsVan && (
-          <Card className="rs-checkout-step space-y-3">
-            <h2 className="font-semibold">{t("co.address")}</h2>
+          <Card className="space-y-4">
+            <h2 className="rs-step-title">{t("co.address")}</h2>
             <Field label={t("co.addrLine")} name="line" value={addr.line} error={fe("line")} onChange={(e) => { setAddr({ ...addr, line: e.target.value }); changed(); }} />
             <div className="grid gap-3 sm:grid-cols-2">
               <Field label={t("co.addrArea")} name="area" value={addr.area} error={fe("area")} onChange={(e) => { setAddr({ ...addr, area: e.target.value }); changed(); }} />
-              <label className="space-y-1 text-sm">
-                <span className="block font-medium">{t("co.addrCity")}</span>
-                <select className="min-h-11 w-full rounded-md border border-line bg-surface px-2" value={addr.city}
+              <label className="block space-y-1.5">
+                <span className="block text-sm font-semibold">{t("co.addrCity")}</span>
+                <select className={inputStyles} value={addr.city}
                   onChange={(e) => {
                     const c = CITIES.find((x) => x.nameEn === e.target.value);
                     setAddr({ ...addr, city: e.target.value, ...(addr.gps ? {} : { lat: c?.lat, lng: c?.lng }) });
@@ -268,12 +277,23 @@ function Checkout() {
             {ret === "COLLECTION" && <SlotPicker legend={t("co.retSlot")} slots={retSlots} value={retSlot} error={fe("returnSlotId")} onChange={(v) => { setRetSlot(v); changed(); }} />}
           </Card>
         )}
+
+        <Card>
+          <fieldset>
+            <legend className="rs-step-title mb-4">{t("co.pay.title")}</legend>
+            <div className="grid gap-2.5 lg:grid-cols-2">
+              <Choice name="pay" icon={CreditCard} checked={!onPickup} onChange={() => { setMethod("ONLINE"); setErr(null); }} label={t("pm.ONLINE")} hint={t("co.pay.onlineHint")} />
+              <Choice name="pay" icon={HandCoins} checked={onPickup} onChange={() => { setMethod("ON_PICKUP"); setErr(null); }} label={t("pm.ON_PICKUP")}
+                hint={t(outbound === "PICKUP" ? "co.pay.pickupHint" : "co.pay.pickupOnly")} disabled={outbound !== "PICKUP"} />
+            </div>
+          </fieldset>
+        </Card>
         </fieldset>
       </section>
 
-      <aside className="rs-checkout-sidebar space-y-3 md:sticky md:top-4 md:self-start">
-        <Card className="rs-checkout-summary space-y-3">
-          {!quote && <h2 className="font-semibold">{t("co.summary")}</h2>}
+      <aside className="md:sticky md:top-24">
+        <Card className="space-y-4 shadow-lift">
+          {!quote && <h2 className="font-bold">{t("co.summary")}</h2>}
           {err && !fe("address") && (
             <Alert tone={err.requote || err.unavailable ? "pending" : "error"}>
               <p>{err.requote ? t("co.requote") : err.message}</p>
@@ -288,47 +308,53 @@ function Checkout() {
           )}
           {quote && (
             <div className="space-y-3" aria-live="polite">
-              <h2 ref={summary} tabIndex={-1} className="font-semibold">{t("co.summary")}</h2>
+              <h2 ref={summary} tabIndex={-1} className="font-bold outline-none">{t("co.summary")}</h2>
               {expired && <Alert tone="pending">{t("co.requote")}</Alert>}
-              <dl className="space-y-1 text-sm">
+              <dl className="space-y-2 text-sm">
                 {quote.lines.map((l) => <Row key={l.listingId} label={`${l.quantity} × ${l.title} (${t(methodKey(l.method))})`} value={money(l.rent)} />)}
                 {quote.discount > 0 && <Row label={t("price.discount")} value={`− ${money(quote.discount)}`} />}
                 {quote.deliveryFee > 0 && <Row label={t("co.deliveryFee")} value={money(quote.deliveryFee)} />}
                 {quote.collectionFee > 0 && <Row label={t("co.collectionFee")} value={money(quote.collectionFee)} />}
                 <Row label={t("co.total")} value={money(quote.total)} />
                 <Row label={t("price.deposit")} value={money(quote.deposit)} />
-                <Row strong label={t("co.totalDue")} value={money(quote.totalDue)} />
+                <Row strong label={dueLabel} value={money(quote.totalDue)} />
               </dl>
               <p className="text-xs text-muted">{t("co.depositNote")} {fmt(t("co.quoteExpires"), { time: pkDateTime(quote.expiresAt, locale) })}</p>
-              <details className="rounded-md border border-line p-3 text-sm">
-                <summary className="cursor-pointer font-medium">{t("co.policy")}: {quote.policy.title}</summary>
+              <details className="rounded-xl border border-line p-3 text-sm">
+                <summary className="cursor-pointer font-semibold">{t("co.policy")}: {quote.policy.title}</summary>
                 <p className="mt-2 whitespace-pre-line text-muted">{quote.policy.body}</p>
               </details>
-              <label className="flex items-start gap-2 text-sm">
-                <input type="checkbox" className="mt-1 size-5 shrink-0 accent-primary" disabled={holding || expired} checked={accepted} onChange={(e) => setAccepted(e.target.checked)} />
+              <label className="rs-choice text-sm font-medium">
+                <input type="checkbox" disabled={holding || expired} checked={accepted} onChange={(e) => setAccepted(e.target.checked)} />
                 <span>{fmt(t("co.accept"), { v: quote.policy.version })}</span>
               </label>
             </div>
           )}
-          <div className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-surface px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 shadow-lg md:static md:border-0 md:p-0 md:shadow-none">
+          <div className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-surface px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 shadow-lg md:static md:border-0 md:bg-transparent md:p-0 md:shadow-none">
             {quote && !expired && <p className="mb-2 flex flex-wrap justify-between gap-1 text-sm font-semibold md:hidden">
-              {t("co.totalDue")}<bdi>{money(quote.totalDue)}</bdi>
+              {dueLabel}<bdi>{money(quote.totalDue)}</bdi>
             </p>}
             {quote && !expired
-              ? <Button className="w-full whitespace-normal" disabled={!accepted || busy} onClick={reserve}>{busy ? t("common.loading") : t("co.reserve")}</Button>
-              : <Button className="w-full" disabled={busy} onClick={getQuote}>{busy ? t("common.loading") : t("co.getQuote")}</Button>}
+              ? <Button size="large" className="w-full" disabled={!accepted || busy} onClick={reserve}>{busy ? t("common.loading") : t(onPickup ? "co.confirm" : "co.reserve")}</Button>
+              : <Button size="large" className="w-full" disabled={busy} onClick={getQuote}>{busy ? t("common.loading") : t("co.getQuote")}</Button>}
           </div>
+          <p className="flex items-start gap-2 text-xs text-muted"><LockKeyhole size={14} className="mt-0.5 shrink-0" aria-hidden />{t("co.invoiceNote")}</p>
         </Card>
       </aside>
+      </div>
     </div>
   );
 }
 
-function Radio({ name, checked, onChange, label, disabled }: { name: string; checked: boolean; onChange: () => void; label: string; disabled?: boolean }) {
+function Choice({ name, icon: Icon, checked, onChange, label, hint, disabled }: { name: string; icon: LucideIcon; checked: boolean; onChange: () => void; label: string; hint?: string; disabled?: boolean }) {
   return (
-    <label className={`flex min-h-11 items-center gap-2 rounded-md border px-3 ${checked ? "border-primary" : "border-line"} ${disabled ? "opacity-50" : ""}`}>
-      <input type="radio" name={name} className="size-5" checked={checked} disabled={disabled} onChange={onChange} />
-      <span>{label}</span>
+    <label className="rs-choice">
+      <Icon size={20} className="shrink-0 text-primary" aria-hidden />
+      <span className="min-w-0 flex-1">
+        <span className="block font-semibold">{label}</span>
+        {hint && <span className="mt-0.5 block text-sm text-muted">{hint}</span>}
+      </span>
+      <input type="radio" name={name} checked={checked} disabled={disabled} onChange={onChange} />
     </label>
   );
 }
@@ -338,12 +364,12 @@ function SlotPicker({ legend, slots, value, onChange, error }: { legend: string;
   const time = (iso: string) => new Intl.DateTimeFormat("en-PK", { timeZone: "Asia/Karachi", hour: "numeric", minute: "2-digit" }).format(new Date(iso));
   return (
     <fieldset className="space-y-2">
-      <legend className="mb-1 text-sm font-medium">{legend}</legend>
+      <legend className="mb-2 text-sm font-semibold">{legend}</legend>
       {slots.length === 0 ? <p className="text-sm text-muted">{t("co.noSlots")}</p> : (
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid gap-2 lg:grid-cols-2">
           {slots.map((s) => (
-            <label key={s.id} className={`flex min-h-11 items-center gap-2 rounded-md border px-3 text-sm ${value === s.id ? "border-primary" : "border-line"} ${s.remaining === 0 ? "opacity-50" : ""}`}>
-              <input type="radio" className="size-4" checked={value === s.id} disabled={s.remaining === 0} onChange={() => onChange(s.id)} />
+            <label key={s.id} className="rs-choice text-sm">
+              <input type="radio" checked={value === s.id} disabled={s.remaining === 0} onChange={() => onChange(s.id)} />
               <span>{pkDateTime(s.startsAt).replace(/,?\s[\d:]+\s?[ap]m$/i, "")} {time(s.startsAt)}–{time(s.endsAt)}</span>
               <span className="ms-auto text-xs text-muted">{s.remaining === 0 ? t("co.slotFull") : fmt(t("co.slotLeft"), { n: s.remaining })}</span>
             </label>

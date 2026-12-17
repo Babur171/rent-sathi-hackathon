@@ -6,7 +6,7 @@ import { listMail } from "../lib/mailer";
 import { prisma } from "../lib/db";
 import { AppError } from "../lib/errors";
 import { requireAuth } from "../lib/session";
-import { MERCHANT_ID, sign, type ProviderEventBody } from "../lib/payments";
+import { MERCHANT_ID, PROVIDER, sign, type ProviderEventBody } from "../lib/payments";
 import { env } from "../lib/env";
 
 export const dev = Router();
@@ -17,7 +17,7 @@ dev.get("/dev/mail", async (_req, res) => res.json({ items: await listMail() }))
  * provider event to our own webhook over HTTP, exactly as a real provider would.
  */
 dev.get("/dev/payments/:sessionId", requireAuth, async (req, res) => {
-  const payments = await prisma.payment.findMany({ where: { sessionId: String(req.params.sessionId) }, include: { booking: true, extension: true } });
+  const payments = await prisma.payment.findMany({ where: { sessionId: String(req.params.sessionId), provider: PROVIDER }, include: { booking: true, extension: true } });
   const b = payments[0]?.booking;
   if (!b || b.renterId !== req.user!.id) throw new AppError("NOT_FOUND", "Not found");
   const ext = payments[0]!.extension;
@@ -31,7 +31,7 @@ dev.get("/dev/payments/:sessionId", requireAuth, async (req, res) => {
 dev.post("/dev/payments/:sessionId/complete", requireAuth, async (req, res) => {
   const { outcome } = z.object({ outcome: z.enum(["success", "fail"]) }).strict().parse(req.body);
   const sessionId = String(req.params.sessionId);
-  const payments = await prisma.payment.findMany({ where: { sessionId }, include: { booking: true } });
+  const payments = await prisma.payment.findMany({ where: { sessionId, provider: PROVIDER }, include: { booking: true } });
   const b = payments[0]?.booking;
   if (!b || b.renterId !== req.user!.id) throw new AppError("NOT_FOUND", "Not found");
   const ev: ProviderEventBody = {

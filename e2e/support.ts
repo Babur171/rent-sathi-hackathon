@@ -4,8 +4,10 @@ import { resolve } from "node:path";
 import { expect, request, type APIRequestContext, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
-export const API = "http://localhost:4100/api/v1";
-export const USERAPP = "http://localhost:3100";
+// Ports follow E2E_SLOT, as in playwright.config.ts.
+const slot = Number(process.env.E2E_SLOT ?? 0);
+export const API = `http://localhost:${4100 + slot}/api/v1`;
+export const USERAPP = `http://localhost:${3100 + slot}`;
 export const DEMO_PASSWORD = "rentsathi-demo-123";
 
 /** A start/end a few days ahead, 14:00–17:00 Pakistan time: inside every demo branch's opening hours. */

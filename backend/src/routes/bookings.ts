@@ -14,9 +14,11 @@ import { hit } from "../lib/rate-limit";
 import { idempotent } from "../lib/idempotency";
 import { decryptJson } from "../lib/secure";
 import {
-  activePolicy, cancelBooking, cancelPreview, createBooking, createQuote, listSlots, quoteView, retryRefund, startPayment,
+  activePolicy, cancelBooking, cancelPreview, confirmPayOnPickup, createBooking, createQuote, listSlots, quoteView, retryRefund, startPayment,
 } from "../lib/booking";
-import { handoverCodeOf, markReady } from "../lib/custody";
+import { handoverCodeOf, markReady, returnCashDeposit } from "../lib/custody";
+import { invoicePdf, issueInvoice } from "../lib/invoice";
+import { CASH } from "../lib/payments";
 
 export const bookings = Router();
 export { bookingView, loadOwnerBooking, loadRenterBooking, DETAIL_INCLUDE };
@@ -27,10 +29,11 @@ const uuid = z.string().uuid();
 const REVEALED = ["CONFIRMED", "READY", "ACTIVE", "INSPECTION", "DISPUTED", "SETTLING", "COMPLETED"];
 
 const DETAIL_INCLUDE = {
-  lines: true,
+  lines: { include: { listing: { select: { slug: true, media: { select: { objectKey: true }, orderBy: { sortOrder: "asc" }, take: 1 } } } } },
   events: { orderBy: { createdAt: "asc" } },
   payments: { orderBy: { createdAt: "asc" } },
-  refunds: { orderBy: { createdAt: "asc" }, include: { payment: { select: { purpose: true } } } },
+  refunds: { orderBy: { createdAt: "asc" }, include: { payment: { select: { purpose: true, provider: true } } } },
+  invoice: { select: { number: true } },
   branch: { select: { name: true, city: true, area: true, addressLine: true, latitude: true, longitude: true } },
   organization: { select: { name: true, contactPhone: true } },
   renter: { select: { name: true } },
@@ -48,6 +51,11 @@ const DETAIL_INCLUDE = {
 } satisfies Prisma.BookingInclude;
 type Detail = Prisma.BookingGetPayload<{ include: typeof DETAIL_INCLUDE }>;
 
+// The first photo of each booked listing, for lists and headers.
+const LINE_PHOTO = { select: { title: true, quantity: true, listing: { select: { slug: true, media: { select: { objectKey: true }, orderBy: { sortOrder: "asc" }, take: 1 } } } } } satisfies Prisma.Booking$linesArgs;
+type PhotoLine = { listing: { slug: string; media: { objectKey: string }[] } };
+const photosOf = (lines: PhotoLine[]) => lines.flatMap((l) => (l.listing.media[0] ? [{ path: `/media/${l.listing.media[0].objectKey}`, slug: l.listing.slug }] : []));
+
 /** One shape for renter and owner, with private fields only where each side may see them. */
 function bookingView(b: Detail, viewer: "renter" | "owner") {
   const revealed = REVEALED.includes(b.status);
@@ -56,7 +64,7 @@ function bookingView(b: Detail, viewer: "renter" | "owner") {
     id: b.id, reference: b.reference, status: b.status, startAt: b.startAt, endAt: b.endAt,
     holdExpiresAt: b.status === "HELD" ? b.holdExpiresAt : null,
     outbound: b.outbound, returnMethod: b.returnMethod, outboundSlot: b.outboundSlot, returnSlot: b.returnSlot,
-    lines: b.lines.map((l) => ({ listingId: l.listingId, title: l.title, quantity: l.quantity, method: l.method, rent: l.rent, deposit: l.deposit })),
+    lines: b.lines.map((l) => ({ listingId: l.listingId, title: l.title, quantity: l.quantity, method: l.method, rent: l.rent, deposit: l.deposit, slug: l.listing.slug, photo: photosOf([l])[0] ?? null })),
     money: { rent: b.rent, discount: b.discount, deliveryFee: b.deliveryFee, collectionFee: b.collectionFee, deposit: b.deposit, total: b.total, totalDue: b.totalDue, currency: b.currency },
     policyVersion: b.policyVersion, confirmedAt: b.confirmedAt, cancelledAt: b.cancelledAt, cancelledByRole: b.cancelledByRole, cancelReason: b.cancelReason,
     supplier: {
@@ -68,10 +76,25 @@ function bookingView(b: Detail, viewer: "renter" | "owner") {
     // The renter always sees their own address; the owner only once the booking is confirmed.
     deliveryAddress: viewer === "renter" || revealed ? address : null,
     timeline: b.events.map((e) => ({ type: e.type, at: e.createdAt })),
-    payments: b.payments.map((p) => ({ purpose: p.purpose, amount: p.amount, status: p.status })),
+    paymentMethod: b.paymentMethod,
+    cash: cashView(b),
+    invoiceNumber: b.invoice?.number ?? null,
+    payments: b.payments.map((p) => ({ purpose: p.purpose, amount: p.amount, status: p.status, method: p.provider === CASH ? "CASH" : "ONLINE" })),
     refunds: b.refunds.map((r) => ({ id: r.id, purpose: r.payment.purpose, amount: r.amount, status: r.status, reason: r.reason, attempts: r.attempts, createdAt: r.createdAt })),
     custody: custodyView(b, viewer),
     version: b.version,
+  };
+}
+
+/** Pay on pickup: what the supplier still has to collect, or still has to give back. Null for online payments. */
+function cashView(b: {
+  paymentMethod: Detail["paymentMethod"]; payments: Pick<Detail["payments"][number], "provider" | "status" | "amount">[];
+  refunds: { status: Detail["refunds"][number]["status"]; amount: number; payment: { provider: string } }[];
+}) {
+  if (b.paymentMethod !== "ON_PICKUP") return null;
+  return {
+    dueAtPickup: b.payments.filter((p) => p.provider === CASH && p.status === "PENDING").reduce((s, p) => s + p.amount, 0),
+    depositToReturn: b.refunds.filter((r) => r.payment.provider === CASH && r.status === "PENDING").reduce((s, r) => s + r.amount, 0),
   };
 }
 
@@ -176,15 +199,16 @@ bookings.get("/bookings", async (req, res) => {
   const statuses = [...BOOKING_TABS[q.tab]];
   const rows = await prisma.booking.findMany({
     where: { renterId: req.user!.id, status: { in: statuses } },
-    include: { lines: { select: { title: true, quantity: true } }, branch: { select: { city: true, area: true } }, organization: { select: { name: true } } },
+    include: { lines: LINE_PHOTO, branch: { select: { city: true, area: true } }, organization: { select: { name: true } } },
     orderBy: q.tab === "upcoming" ? [{ startAt: "asc" }, { id: "asc" }] : [{ startAt: "desc" }, { id: "asc" }],
     ...(q.cursor ? { cursor: { id: uuid.parse(q.cursor) }, skip: 1 } : {}),
     take: q.limit + 1,
   });
   const items = rows.slice(0, q.limit).map((b) => ({
-    id: b.id, reference: b.reference, status: b.status, startAt: b.startAt, endAt: b.endAt, totalDue: b.totalDue,
+    id: b.id, reference: b.reference, status: b.status, startAt: b.startAt, endAt: b.endAt, totalDue: b.totalDue, paymentMethod: b.paymentMethod,
     holdExpiresAt: b.status === "HELD" ? b.holdExpiresAt : null,
     title: b.lines.map((l) => `${l.quantity} × ${l.title}`).join(", "), supplier: b.organization.name, city: b.branch.city, area: b.branch.area,
+    photos: photosOf(b.lines).slice(0, 3),
   }));
   res.json({ items, nextCursor: rows.length > q.limit ? items.at(-1)!.id : null });
 });
@@ -197,6 +221,26 @@ bookings.post("/bookings/:id/payment", async (req, res) => {
   const id = uuid.parse(req.params.id);
   await idempotent(req, res, `booking.payment:${id}`, async () => ({ status: 200, body: await startPayment(id, req.user!.id) }));
 });
+
+/** Pay in cash when collecting: confirms the booking now, without an online payment. */
+bookings.post("/bookings/:id/pay-on-pickup", async (req, res) => {
+  const id = uuid.parse(req.params.id);
+  await idempotent(req, res, `booking.pay-on-pickup:${id}`, async () => {
+    await confirmPayOnPickup(id, req.user!.id);
+    return { status: 200, body: bookingView(await loadRenterBooking(req.user!.id, id), "renter") };
+  });
+});
+
+async function sendInvoice(res: express.Response, b: Detail) {
+  if (!b.confirmedAt) throw new AppError("CONFLICT", "An invoice is issued once the booking is confirmed");
+  // Bookings confirmed before invoices existed get theirs on first download.
+  const inv = await prisma.$transaction((tx) => issueInvoice(tx, b.id));
+  const pdf = await invoicePdf(inv.id);
+  res.set({ "content-type": "application/pdf", "content-disposition": `inline; filename="${pdf.filename}"`, "cache-control": "private, no-store" });
+  res.send(pdf.content);
+}
+
+bookings.get("/bookings/:id/invoice", async (req, res) => sendInvoice(res, await loadRenterBooking(req.user!.id, String(req.params.id))));
 
 bookings.get("/bookings/:id/cancel-preview", async (req, res) => {
   const b = await prisma.booking.findUnique({ where: { id: uuid.parse(req.params.id) }, include: { payments: true, refunds: true } });
@@ -218,12 +262,12 @@ bookings.post("/bookings/:id/cancel", async (req, res) => {
 
 bookings.get("/bookings/:id/receipt", async (req, res) => {
   const b = await loadRenterBooking(req.user!.id, String(req.params.id));
-  if (b.status === "HELD" || b.status === "EXPIRED") throw new AppError("CONFLICT", "A receipt is available once the booking is paid");
+  if (b.status === "HELD" || b.status === "EXPIRED") throw new AppError("CONFLICT", "A receipt is available once the booking is confirmed");
   const v = bookingView(b, "renter");
   res.json({
     reference: v.reference, issuedAt: new Date(), status: v.status, supplier: { name: v.supplier.name, city: v.supplier.city, area: v.supplier.area },
     renter: { name: (await prisma.user.findUniqueOrThrow({ where: { id: b.renterId }, select: { name: true } })).name },
-    period: { start: v.startAt, end: v.endAt }, lines: v.lines, money: v.money, payments: v.payments, refunds: v.refunds, policyVersion: v.policyVersion,
+    period: { start: v.startAt, end: v.endAt }, lines: v.lines, money: v.money, paymentMethod: v.paymentMethod, cash: v.cash, invoiceNumber: v.invoiceNumber, payments: v.payments, refunds: v.refunds, policyVersion: v.policyVersion,
   });
 });
 
@@ -235,9 +279,13 @@ const ownerListSchema = z.object({
   organizationId: uuid,
   branchId: uuid.optional(),
   status: z.enum(["HELD", "CONFIRMED", "READY", "ACTIVE", "INSPECTION", "DISPUTED", "SETTLING", "COMPLETED", "CANCELLED", "EXPIRED"]).optional(),
+  // "open" = still needs someone to do something, "past" = finished or cancelled (latest first).
+  view: z.enum(["open", "past"]).optional(),
   from: z.string().datetime({ offset: true }).optional(),
   to: z.string().datetime({ offset: true }).optional(),
 }).strict();
+const PAST: Prisma.BookingWhereInput["status"] = { in: ["COMPLETED", "CANCELLED"] };
+const OPEN: Prisma.BookingWhereInput["status"] = { notIn: ["COMPLETED", "CANCELLED", "EXPIRED"] };
 
 bookings.get("/owner/orders", async (req, res) => {
   const q = ownerListSchema.parse(req.query);
@@ -248,18 +296,22 @@ bookings.get("/owner/orders", async (req, res) => {
       organizationId: q.organizationId,
       branchId: { in: q.branchId ? [q.branchId] : branches },
       // Expired holds are noise for owners unless asked for.
-      status: q.status ?? { notIn: ["EXPIRED"] },
+      status: q.status ?? (q.view === "past" ? PAST : q.view === "open" ? OPEN : { notIn: ["EXPIRED"] }),
       ...(q.from || q.to ? { startAt: { ...(q.from ? { gte: new Date(q.from) } : {}), ...(q.to ? { lt: new Date(q.to) } : {}) } } : {}),
     },
-    include: { lines: { select: { title: true, quantity: true } }, renter: { select: { name: true } }, branch: { select: { name: true } } },
-    orderBy: [{ startAt: "asc" }, { id: "asc" }],
+    include: {
+      lines: LINE_PHOTO, renter: { select: { name: true } }, branch: { select: { name: true } },
+      payments: { select: { provider: true, status: true, amount: true } }, refunds: { select: { status: true, amount: true, payment: { select: { provider: true } } } },
+    },
+    orderBy: [{ startAt: q.view === "past" ? "desc" : "asc" }, { id: "asc" }],
     take: 200,
   });
   res.json({
     items: rows.map((b) => ({
-      id: b.id, reference: b.reference, status: b.status, startAt: b.startAt, endAt: b.endAt, total: b.total, deposit: b.deposit,
+      id: b.id, reference: b.reference, status: b.status, startAt: b.startAt, endAt: b.endAt, total: b.total, deposit: b.deposit, paymentMethod: b.paymentMethod,
       outbound: b.outbound, returnMethod: b.returnMethod, renter: b.renter.name, branch: b.branch.name,
       title: b.lines.map((l) => `${l.quantity} × ${l.title}`).join(", "),
+      photos: photosOf(b.lines).slice(0, 3), cash: cashView(b),
     })),
   });
 });
@@ -282,6 +334,17 @@ bookings.post("/owner/orders/:id/ready", async (req, res) => {
   await markReady(b.id, req.user!.id, prepChecklistSchema.parse(req.body ?? {}));
   await audit({ actorId: req.user!.id, action: "booking.ready", targetType: "booking", targetId: b.id, correlationId: rid(req) });
   res.json(bookingView(await loadOwnerBooking(req.user!.id, b.id, rid(req)), "owner"));
+});
+
+bookings.get("/owner/orders/:id/invoice", async (req, res) => sendInvoice(res, await loadOwnerBooking(req.user!.id, String(req.params.id), rid(req))));
+
+/** Pay on pickup: the supplier records that the cash deposit went back to the renter. */
+bookings.post("/owner/orders/:id/deposit-returned", async (req, res) => {
+  const b = await loadOwnerBooking(req.user!.id, String(req.params.id), rid(req));
+  await idempotent(req, res, `deposit-returned:${b.id}`, async () => {
+    await returnCashDeposit(b.id, req.user!.id);
+    return { status: 200, body: bookingView(await loadOwnerBooking(req.user!.id, b.id, rid(req)), "owner") };
+  });
 });
 
 bookings.get("/owner/orders/:id/cancel-preview", async (req, res) => {

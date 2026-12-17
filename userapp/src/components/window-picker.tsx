@@ -1,5 +1,6 @@
 "use client";
 import { useI18n } from "./i18n-provider";
+import { inputStyles } from "./ui";
 import { pkToday, pkToUtc, span } from "@/lib/format";
 
 export type Win = { date: string; hour: number; minutes: number };
@@ -16,28 +17,28 @@ export const winQuery = (w: Win) => {
 const DURATIONS = [60, 120, 240, 480, 1440, 2880, 4320, 10080];
 const HOURS = Array.from({ length: 36 }, (_, i) => 6 + i / 2);
 
-/** Date, start time (Pakistan time) and duration. */
-export function WindowPicker({ value, onChange }: { value: Win; onChange: (w: Win) => void }) {
+/** Date, start time (Pakistan time) and duration. `step` gives the title a checkout step number. */
+export function WindowPicker({ value, onChange, step }: { value: Win; onChange: (w: Win) => void; step?: boolean }) {
   const { t, locale } = useI18n();
   const hourLabel = (h: number) =>
     new Intl.DateTimeFormat(locale === "ur" ? "ur-PK" : "en-PK", { hour: "numeric", minute: "2-digit", timeZone: "UTC" }).format(new Date(Date.UTC(2000, 0, 1, Math.floor(h), (h % 1) * 60)));
-  const box = "min-h-11 w-full rounded-md border border-line bg-surface px-2";
+
   return (
-    <fieldset className="grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-3">
-      <legend className="mb-1 text-sm font-medium">{t("when.title")}</legend>
-      <label className="col-span-2 min-w-0 text-xs text-muted sm:col-span-1">
+    <fieldset className="grid min-w-0 grid-cols-2 gap-3">
+      <legend className={step ? "rs-step-title" : "mb-2 font-heading font-bold"}>{t("when.title")}</legend>
+      <label className="col-span-2 min-w-0 text-xs font-medium text-muted">
         {t("when.date")}
-        <input type="date" className={box} min={pkToday()} value={value.date} onChange={(e) => e.target.value && onChange({ ...value, date: e.target.value })} />
+        <input type="date" className={`${inputStyles} mt-1.5 font-normal text-ink`} min={pkToday()} value={value.date} onChange={(e) => e.target.value && onChange({ ...value, date: e.target.value })} />
       </label>
-      <label className="text-xs text-muted">
+      <label className="min-w-0 text-xs font-medium text-muted">
         {t("when.time")}
-        <select className={box} value={value.hour} onChange={(e) => onChange({ ...value, hour: Number(e.target.value) })}>
+        <select className={`${inputStyles} mt-1.5 font-normal text-ink`} value={value.hour} onChange={(e) => onChange({ ...value, hour: Number(e.target.value) })}>
           {(HOURS.includes(value.hour) ? HOURS : [...HOURS, value.hour].sort((a, b) => a - b)).map((h) => <option key={h} value={h}>{hourLabel(h)}</option>)}
         </select>
       </label>
-      <label className="text-xs text-muted">
+      <label className="min-w-0 text-xs font-medium text-muted">
         {t("when.duration")}
-        <select className={box} value={value.minutes} onChange={(e) => onChange({ ...value, minutes: Number(e.target.value) })}>
+        <select className={`${inputStyles} mt-1.5 font-normal text-ink`} value={value.minutes} onChange={(e) => onChange({ ...value, minutes: Number(e.target.value) })}>
           {(DURATIONS.includes(value.minutes) ? DURATIONS : [...DURATIONS, value.minutes].sort((a, b) => a - b)).map((m) => <option key={m} value={m}>{span(m, t)}</option>)}
         </select>
       </label>

@@ -144,3 +144,11 @@ A feature is marked done only when its success and failure paths work against Po
 - [x] Moved the dashboard into `userapp/` under the same `/owner` and `/admin` addresses; `dashboard/` is no longer a project
 - [x] One sign-in at `/auth` that opens the right place for each role; `/login` redirects to it
 - [x] Renter page layouts updated to one shared page frame
+
+## Two roles, pay on pickup, invoices and new layouts
+- [x] Sign-up offers two roles, User and Owner; the admin back office can't be chosen
+- [x] Pay on pickup: confirmed at once, cash confirmed by the owner before handover, deposit returned in cash and recorded, cash rent left out of payouts
+- [x] Invoice PDF created once per confirmed booking, emailed to the renter, and downloadable by the renter and the owner
+- [x] Real email over SMTP when `SMTP_URL` is set
+- [x] New layouts for every page in `userapp/`, in light and dark, checked at 360 and 1440 px with no serious accessibility problems
+- [x] Typecheck, lint, 35 unit tests, 98 integration tests, 34 browser tests and the install check passed

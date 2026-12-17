@@ -7,6 +7,8 @@ export const ACCOUNTS = {
   providerClearing: "asset:provider_clearing",
   ownerPayable: (orgId: string) => `liability:owner_payable:${orgId}`,
   depositsHeld: (bookingId: string) => `liability:deposits_held:${bookingId}`,
+  /** Cash a supplier collected at pickup and still holds (the renter's deposit). */
+  ownerCash: (orgId: string) => `asset:owner_cash:${orgId}`,
   refundsDue: (bookingId: string) => `liability:refunds_due:${bookingId}`,
 } as const;
 

@@ -10,6 +10,10 @@ export type Fulfillment = {
 export type Money = { rent: number; discount: number; deliveryFee: number; collectionFee: number; deposit: number; total: number; totalDue: number; currency: string };
 export type BookingStatus = "HELD" | "CONFIRMED" | "READY" | "ACTIVE" | "INSPECTION" | "DISPUTED" | "SETTLING" | "COMPLETED" | "CANCELLED" | "EXPIRED";
 
+export type PaymentMethod = "ONLINE" | "ON_PICKUP";
+/** Pay on pickup: what is still to be paid in cash, or still to come back in cash. */
+export type Cash = { dueAtPickup: number; depositToReturn: number } | null;
+
 export type BookingView = {
   id: string; reference: string; status: BookingStatus; startAt: string; endAt: string; holdExpiresAt: string | null;
   outbound: "PICKUP" | "DELIVERY"; returnMethod: "SELF_RETURN" | "COLLECTION";
@@ -19,7 +23,8 @@ export type BookingView = {
   supplier: { name: string; city: string; area: string; branchName?: string; addressLine?: string; latitude?: number; longitude?: number; phone?: string };
   deliveryAddress: { line: string; area: string; city: string; contactName: string; contactPhone: string; notes?: string } | null;
   timeline: { type: string; at: string }[];
-  payments: { purpose: "RENTAL" | "DEPOSIT"; amount: number; status: "PENDING" | "SUCCEEDED" | "FAILED" | "VOIDED" }[];
+  paymentMethod: PaymentMethod; cash: Cash; invoiceNumber: string | null;
+  payments: { purpose: "RENTAL" | "DEPOSIT"; amount: number; status: "PENDING" | "SUCCEEDED" | "FAILED" | "VOIDED"; method: "CASH" | "ONLINE" }[];
   refunds: { id: string; purpose: "RENTAL" | "DEPOSIT"; amount: number; status: "PENDING" | "SUCCEEDED" | "FAILED"; reason: string; createdAt: string }[];
   custody: Custody;
 };
@@ -40,7 +45,7 @@ export type Custody = {
   extensions: { id: string; oldEnd: string; newEnd: string; amount: number; status: "HELD" | "PAID" | "EXPIRED" | "CANCELLED"; holdExpiresAt: string }[];
 };
 
-export type BookingRow = { id: string; reference: string; status: BookingStatus; startAt: string; endAt: string; totalDue: number; holdExpiresAt: string | null; title: string; supplier: string; city: string; area: string };
+export type BookingRow = { id: string; reference: string; status: BookingStatus; startAt: string; endAt: string; totalDue: number; paymentMethod: PaymentMethod; holdExpiresAt: string | null; title: string; supplier: string; city: string; area: string };
 
 export type PaymentSession = { sessionId: string; checkoutUrl: string; amount: number; currency: string; holdExpiresAt: string };
 
@@ -67,14 +72,17 @@ export const STATUS_TONE: Record<BookingStatus, string> = {
   HELD: "bg-pending-bg text-pending",
   CONFIRMED: "bg-success-bg text-success",
   READY: "bg-success-bg text-success",
-  ACTIVE: "bg-primary/10 text-primary",
+  ACTIVE: "bg-info-bg text-info",
   INSPECTION: "bg-pending-bg text-pending",
   DISPUTED: "bg-danger-bg text-danger",
   SETTLING: "bg-pending-bg text-pending",
-  COMPLETED: "bg-canvas text-muted",
-  CANCELLED: "bg-canvas text-muted",
-  EXPIRED: "bg-canvas text-muted",
+  COMPLETED: "bg-line/60 text-ink",
+  CANCELLED: "bg-line/60 text-ink",
+  EXPIRED: "bg-line/60 text-ink",
 };
+
+/** The PDF invoice, issued when the booking is confirmed. */
+export const invoiceUrl = (id: string) => `${API_URL}/bookings/${id}/invoice`;
 
 /** Minutes and seconds left until a time, never negative. */
 export function countdown(until: string | null, now: number) {

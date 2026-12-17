@@ -829,6 +829,14 @@
                       "ur"
                     ],
                     "default": "en"
+                  },
+                  "accountType": {
+                    "type": "string",
+                    "enum": [
+                      "USER",
+                      "OWNER"
+                    ],
+                    "default": "USER"
                   }
                 },
                 "required": [
@@ -1440,6 +1448,86 @@
                 "additionalProperties": false
               }
             }
+          }
+        }
+      }
+    },
+    "/bookings/{id}/invoice": {
+      "get": {
+        "tags": [
+          "bookings"
+        ],
+        "summary": "GET /bookings/{id}/invoice",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/bookings/{id}/pay-on-pickup": {
+      "post": {
+        "tags": [
+          "bookings"
+        ],
+        "summary": "POST /bookings/{id}/pay-on-pickup",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationFailed"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -4737,6 +4825,50 @@
         }
       }
     },
+    "/owner/orders/{id}/deposit-returned": {
+      "post": {
+        "tags": [
+          "owner/orders"
+        ],
+        "summary": "POST /owner/orders/{id}/deposit-returned",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationFailed"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        },
+        "x-scope": "organization membership and branch; other organizations get 404"
+      }
+    },
     "/owner/orders/{id}/evidence": {
       "post": {
         "tags": [
@@ -4916,6 +5048,10 @@
                     },
                     "minItems": 1,
                     "maxItems": 100
+                  },
+                  "cashCollected": {
+                    "type": "boolean",
+                    "default": false
                   }
                 },
                 "required": [
@@ -4974,6 +5110,44 @@
           },
           "422": {
             "$ref": "#/components/responses/ValidationFailed"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        },
+        "x-scope": "organization membership and branch; other organizations get 404"
+      }
+    },
+    "/owner/orders/{id}/invoice": {
+      "get": {
+        "tags": [
+          "owner/orders"
+        ],
+        "summary": "GET /owner/orders/{id}/invoice",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
           },
           "429": {
             "$ref": "#/components/responses/RateLimited"

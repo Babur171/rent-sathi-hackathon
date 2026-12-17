@@ -32,7 +32,9 @@ export function workspaceHome(me: MeResponse | null | undefined) {
   if (me.platformRoles.includes("ADMIN")) return "/admin";
   if (me.platformRoles.includes("FINANCE")) return "/admin/payouts";
   if (me.platformRoles.includes("SUPPORT")) return "/admin/disputes";
-  return me.memberships.length ? "/owner" : null;
+  if (me.memberships.length) return "/owner";
+  // Signed up as an owner but hasn't added the business yet.
+  return me.accountType === "OWNER" ? "/owner/start" : null;
 }
 
 /** Signs in and returns where to go: the page that asked for it, else the user's workspace, else home. */

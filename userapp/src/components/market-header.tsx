@@ -26,8 +26,8 @@ function useWorkspaceLink() {
 
 export function Wordmark() {
   return (
-    <span dir="ltr" className="inline-flex shrink-0 items-center gap-2.5 whitespace-nowrap font-sans text-lg font-bold tracking-[-0.055em] sm:text-xl">
-      <span className="rs-mark grid size-9 place-items-center rounded-[11px] bg-primary text-primary-fg">
+    <span dir="ltr" className="inline-flex shrink-0 items-center gap-2.5 whitespace-nowrap font-heading text-lg font-extrabold tracking-[-0.04em] sm:text-xl">
+      <span className="rs-mark grid size-9 place-items-center rounded-xl">
         <Box size={20} strokeWidth={2.15} aria-hidden />
       </span>
       RentSathi <span className="-ms-1 text-primary">AI</span>
@@ -40,8 +40,8 @@ export function MarketHeader({ compact }: { compact: boolean }) {
   return (
     <>
       <a href="#main" className="skip-link rounded-lg bg-surface p-3 print:hidden">{t("nav.skip")}</a>
-      <header className="rs-masthead border-b border-line bg-surface print:hidden">
-        <div className="mx-auto flex min-h-[68px] max-w-[1344px] items-center justify-between gap-2 px-4 sm:px-8">
+      <header className="sticky top-0 z-30 border-b border-line bg-surface/92 backdrop-blur-md print:hidden">
+        <div className="mx-auto flex min-h-[72px] max-w-[1320px] items-center justify-between gap-2 px-4 sm:px-8">
           <Link href="/" className="inline-flex min-h-11 shrink-0 items-center rounded-lg" aria-label="RentSathi AI"><Wordmark /></Link>
           {compact ? (
             <div className="flex items-center gap-1"><LanguageSwitch compact /><ThemeSwitch /></div>
@@ -72,7 +72,7 @@ function HeaderNavigation() {
       <nav aria-label={t("nav.primary")} className="hidden min-w-0 flex-1 justify-center gap-0.5 lg:flex">
         {marketNav.filter(({ href }) => href !== "/saved" && href !== "/account").map(({ href, label }) => (
           <Link key={href} href={href === "/" ? "/search" : href} aria-current={active === href ? "page" : undefined}
-            className={`inline-flex min-h-11 items-center rounded-xl px-2.5 text-sm whitespace-nowrap xl:px-4 ${active === href ? "bg-accent font-semibold text-primary" : "font-medium text-muted hover:bg-canvas hover:text-primary"}`}>
+            className={`inline-flex min-h-11 items-center rounded-full px-3 text-sm font-semibold whitespace-nowrap xl:px-4 ${active === href ? "bg-accent text-primary" : "text-muted hover:text-ink"}`}>
             {t(label)}
           </Link>
         ))}
@@ -105,7 +105,7 @@ function HeaderNavigation() {
             className={`${iconLink} ${active === "/saved" ? "bg-accent text-primary" : "text-muted"}`}><Heart size={18} aria-hidden /></Link>
           <Link href={accountHref} aria-label={accountLabel} aria-current={active === "/account" ? "page" : undefined}
             className={`${iconLink} border border-line ${active === "/account" ? "bg-accent text-primary" : "text-muted"}`}><UserRound size={18} aria-hidden /></Link>
-          <Button asChild className="ms-1 rounded-full px-3.5"><Link href={workspace.href}><workspace.Icon size={16} aria-hidden />{workspace.label}</Link></Button>
+          <Button asChild variant="secondary" className="ms-1 px-4"><Link href={workspace.href}><workspace.Icon size={16} aria-hidden />{workspace.label}</Link></Button>
         </div>
         <div className="lg:hidden">
           <Sheet open={menuOpen} onOpenChange={setMenuOpen} title={t("nav.menu")} closeLabel={t("common.close")}
@@ -114,7 +114,7 @@ function HeaderNavigation() {
               {marketNav.map(({ href, label, Icon }) => (
                 <Link key={href} href={href === "/account" ? accountHref : href === "/" ? "/search" : href} onClick={() => setMenuOpen(false)}
                   aria-current={active === href ? "page" : undefined}
-                  className={`flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium ${active === href ? "bg-accent text-primary" : "hover:bg-canvas"}`}>
+                  className={`flex min-h-12 items-center gap-3 rounded-xl px-3 font-semibold ${active === href ? "bg-accent text-primary" : "hover:bg-canvas"}`}>
                   <Icon size={18} aria-hidden />{href === "/account" ? accountLabel : t(label)}
                 </Link>
               ))}
@@ -138,8 +138,8 @@ export function MarketFooter() {
   ] as const;
 
   return (
-    <footer className="rs-footer border-t border-line bg-surface print:hidden">
-      <div className="mx-auto max-w-[1344px] px-4 sm:px-8">
+    <footer className="border-t border-line bg-surface print:hidden">
+      <div className="mx-auto max-w-[1320px] px-4 sm:px-8">
         <div className="grid grid-cols-2 gap-x-5 gap-y-5 py-6 sm:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1fr)] sm:gap-8 sm:py-8">
           <div className="col-span-2 min-w-0 sm:col-span-1">
             <Link href="/" aria-label="RentSathi AI" className="inline-flex min-h-11 items-center rounded-lg"><Wordmark /></Link>

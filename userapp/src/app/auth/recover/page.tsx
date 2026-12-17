@@ -8,7 +8,7 @@ import { recoverSchema } from "@rentsathi/shared";
 import { api } from "@/lib/api";
 import { applyServerErrors } from "@/lib/auth";
 import { useI18n } from "@/components/i18n-provider";
-import { Alert, Button, Card, Field } from "@/components/ui";
+import { Alert, Button, Field } from "@/components/ui";
 
 export default function RecoverPage() {
   const { t } = useI18n();
@@ -25,18 +25,18 @@ export default function RecoverPage() {
     }
   });
   return (
-    <Card className="rs-auth-single mx-auto max-w-md space-y-4">
-      <h1 className="rs-title text-xl font-semibold">{t("auth.recoverTitle")}</h1>
+    <div className="space-y-6">
+      <h1 className="rs-title">{t("auth.recoverTitle")}</h1>
       {done ? (
         <Alert tone="success">{done}</Alert>
       ) : (
         <form onSubmit={onSubmit} noValidate className="space-y-4">
           {error && <Alert tone="error">{error}</Alert>}
           <Field label={t("auth.email")} type="email" autoComplete="email" dir="ltr" {...f.register("email")} error={f.formState.errors.email?.message} />
-          <Button type="submit" className="w-full" disabled={f.formState.isSubmitting}>{t("auth.recoverSend")}</Button>
+          <Button type="submit" size="large" className="w-full" disabled={f.formState.isSubmitting}>{t("auth.recoverSend")}</Button>
         </form>
       )}
-      <Link href="/auth" className="flex min-h-11 items-center justify-center text-sm text-primary underline">{t("common.signIn")}</Link>
-    </Card>
+      <Link href="/auth" className="flex min-h-11 items-center justify-center text-sm font-semibold text-primary hover:underline">{t("common.signIn")}</Link>
+    </div>
   );
 }

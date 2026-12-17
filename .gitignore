@@ -5,10 +5,10 @@ dist
 .env.local
 *.log
 coverage
-playwright-report
+playwright-report*
 .data
 # Uploaded files are user data, not source code
 backend/uploads/*
 !backend/uploads/.gitkeep
-.next-e2e
+.next-e2e*
 test-results

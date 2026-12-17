@@ -1,5 +1,5 @@
 "use client";
-import { Store as HeadingIcon } from "lucide-react";
+import { FileCheck, LocateFixed, Store as HeadingIcon, Upload } from "lucide-react";
 import { WorkspaceHeading } from "@/components/workspace/workspace-heading";
 import Link from "next/link";
 import { useState } from "react";
@@ -10,7 +10,7 @@ import type { z } from "zod";
 import { CITIES, cityByName, onboardingSchema } from "@rentsathi/shared";
 import { useI18n } from "@/components/i18n-provider";
 import { StatusBadge } from "@/components/workspace/status-badge";
-import { Alert, Button, Card, Field } from "@/components/ui";
+import { Alert, Button, Card, Field, FileButton, inputStyles, PageLoading } from "@/components/ui";
 import { api } from "@/lib/api";
 import { applyServerErrors, useMe, useRefreshMe } from "@/lib/auth";
 import { uploadFile, useOrg, type Org } from "@/lib/owner";
@@ -22,7 +22,7 @@ export default function OwnerStartPage() {
 function Start() {
   const { t } = useI18n();
   const { org, isPending, isError, refetch } = useOrg();
-  if (isPending) return <p className="text-muted">{t("common.loading")}</p>;
+  if (isPending) return <PageLoading label={t("common.loading")} />;
   if (isError) return <Button variant="ghost" onClick={() => refetch()}>{t("common.retry")}</Button>;
   return (
     <div className="rs-page space-y-5">
@@ -83,15 +83,15 @@ function CreateForm() {
   return (
       <form onSubmit={onSubmit} noValidate className="space-y-5">
         {error && <Alert tone="error">{error}</Alert>}
-        <div className="rs-onboarding-layout">
+        <div className="grid items-start gap-5 lg:grid-cols-2">
         <Card className="space-y-4">
         <Field label={t("onb.name")} {...f.register("name")} error={err.name?.message} />
-        <fieldset className="space-y-1">
-          <legend className="text-sm font-medium">{t("onb.type")}</legend>
-          <div className="flex gap-4">
+        <fieldset>
+          <legend className="mb-2 text-sm font-semibold">{t("onb.type")}</legend>
+          <div className="grid gap-2.5 sm:grid-cols-2">
             {(["INDIVIDUAL", "BUSINESS"] as const).map((v) => (
-              <label key={v} className="flex min-h-11 items-center gap-2">
-                <input type="radio" value={v} {...f.register("ownerType")} className="size-5" />
+              <label key={v} className="rs-choice font-semibold">
+                <input type="radio" value={v} {...f.register("ownerType")} />
                 {t(v === "INDIVIDUAL" ? "onb.individual" : "onb.business")}
               </label>
             ))}
@@ -99,15 +99,14 @@ function CreateForm() {
         </fieldset>
         <Field label={t("onb.contactEmail")} type="email" dir="ltr" {...f.register("contactEmail")} error={err.contactEmail?.message} />
         <Field label={t("onb.contactPhone")} type="tel" dir="ltr" placeholder="0300 1234567" {...f.register("contactPhone")} error={err.contactPhone?.message} />
-
         </Card>
         <Card>
         <fieldset className="space-y-4">
-          <legend className="mb-4 font-semibold">{t("onb.branch")}</legend>
+          <legend className="mb-4 font-heading font-bold">{t("onb.branch")}</legend>
           <Field label={t("onb.branchName")} {...f.register("branch.name")} error={err.branch?.name?.message} />
-          <label className="block space-y-1 text-sm">
-            <span className="font-medium">{t("onb.city")}</span>
-            <select {...f.register("branch.city", { onChange: (e) => onCity(e.target.value) })} className="min-h-11 w-full rounded-md border border-line bg-surface px-2">
+          <label className="block space-y-1.5 text-sm">
+            <span className="block font-semibold">{t("onb.city")}</span>
+            <select {...f.register("branch.city", { onChange: (e) => onCity(e.target.value) })} className={inputStyles}>
               {CITIES.map((c) => <option key={c.slug} value={c.nameEn}>{c.nameEn}</option>)}
             </select>
             {err.branch?.city && <span className="text-danger">{err.branch.city.message}</span>}
@@ -116,14 +115,14 @@ function CreateForm() {
           <Field label={t("onb.address")} {...f.register("branch.addressLine")} error={err.branch?.addressLine?.message} />
           <Field label={t("onb.radius")} type="number" min={1} max={200} dir="ltr" {...f.register("branch.serviceRadiusKm", { valueAsNumber: true })} error={err.branch?.serviceRadiusKm?.message} />
           <div className="space-y-1 text-sm">
-            <Button type="button" variant="ghost" onClick={locate}>{t("onb.useLocation")}</Button>
+            <Button type="button" variant="ghost" onClick={locate}><LocateFixed size={17} aria-hidden />{t("onb.useLocation")}</Button>
             <p className="text-muted" dir="ltr">{f.watch("branch.latitude")}, {f.watch("branch.longitude")}</p>
             <p className={gps === "ok" ? "text-success" : "text-pending"}>{gps === "ok" ? t("onb.gotLocation") : t("onb.cityCentre")}</p>
           </div>
         </fieldset>
         </Card>
         </div>
-        <Button type="submit" disabled={f.formState.isSubmitting}>{t("onb.create")}</Button>
+        <Button type="submit" size="large" disabled={f.formState.isSubmitting}>{t("onb.create")}</Button>
       </form>
   );
 }
@@ -159,34 +158,33 @@ function Existing({ org }: { org: Org }) {
       )}
       {error && <Alert tone="error">{error}</Alert>}
 
-      <div className="rs-onboarding-layout">
+      <div className="grid items-start gap-5 lg:grid-cols-2">
       <Card className="space-y-2">
-        <h2 className="text-xl font-semibold tracking-tight">{org.name}</h2>
+        <h2 className="text-xl font-bold">{org.name}</h2>
         <p className="text-sm text-muted">{t(org.ownerType === "BUSINESS" ? "onb.business" : "onb.individual")} · <span dir="ltr">{org.contactPhone}</span></p>
         {b && <p className="text-sm">{b.name}: {b.area}, {b.city}</p>}
       </Card>
       {org.role === "OWNER" && (
-        <Card className="space-y-3">
-          <h2 className="font-semibold">{t("onb.docs")}</h2>
+        <Card className="space-y-4">
+          <h2 className="font-bold">{t("onb.docs")}</h2>
           <p className="text-sm text-muted">{t("onb.docsHint")}</p>
-          <ul className="text-sm">
+          <ul className="space-y-2 text-sm">
             {org.verificationFiles.map((v) => (
-              <li key={v.id}>✓ {t(`onb.kind.${v.kind}` as never)} · {(v.sizeBytes / 1024).toFixed(0)} KB</li>
+              <li key={v.id} className="flex items-center gap-2 rounded-xl bg-canvas px-3.5 py-2.5 font-medium"><FileCheck size={17} className="text-primary" aria-hidden />{t(`onb.kind.${v.kind}` as never)} · {(v.sizeBytes / 1024).toFixed(0)} KB</li>
             ))}
           </ul>
           {editable && (
             <div className="flex flex-wrap items-end gap-2">
-              <label className="space-y-1 text-sm">
-                <span className="block font-medium">{t("onb.docKind")}</span>
-                <select value={kind} onChange={(e) => setKind(e.target.value)} className="min-h-11 rounded-md border border-line bg-surface px-2">
+              <label className="block min-w-0 space-y-1.5 text-sm">
+                <span className="block font-semibold">{t("onb.docKind")}</span>
+                <select value={kind} onChange={(e) => setKind(e.target.value)} className={inputStyles}>
                   {["identity", "business_registration", "utility_bill", "other"].map((k) => <option key={k} value={k}>{t(`onb.kind.${k}` as never)}</option>)}
                 </select>
               </label>
-              <label className="inline-flex min-h-11 cursor-pointer items-center rounded-md border border-line bg-surface px-4 font-medium hover:bg-canvas">
-                {upload.isPending ? t("common.loading") : t("onb.upload")}
-                <input type="file" accept="application/pdf,image/jpeg,image/png" className="sr-only"
-                  onChange={(e) => { const file = e.target.files?.[0]; if (file) { setErr(null); upload.mutate(file); } e.target.value = ""; }} />
-              </label>
+              <FileButton accept="application/pdf,image/jpeg,image/png"
+                onChange={(e) => { const file = e.target.files?.[0]; if (file) { setErr(null); upload.mutate(file); } e.target.value = ""; }}>
+                <Upload size={17} aria-hidden />{upload.isPending ? t("common.loading") : t("onb.upload")}
+              </FileButton>
             </div>
           )}
           {editable && (

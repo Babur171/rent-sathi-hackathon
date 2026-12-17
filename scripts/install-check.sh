@@ -30,8 +30,8 @@ trap cleanup EXIT
 
 log "copy source to $work"
 tar -C "$repo" -cf - \
-  --exclude=node_modules --exclude='.next' --exclude='.next-e2e' --exclude=dist --exclude=.data \
-  --exclude='backend/uploads/*' --exclude=test-results --exclude=playwright-report --exclude='.env' --exclude='.env.local' . \
+  --exclude=node_modules --exclude='.next' --exclude='.next-e2e*' --exclude=dist --exclude=.data \
+  --exclude='backend/uploads/*' --exclude=test-results --exclude="playwright-report*" --exclude='.env' --exclude='.env.local' . \
   | tar -C "$work" -xf -
 mkdir -p "$work/backend/uploads"
 
@@ -86,6 +86,8 @@ sleep 6 # let the worker tick and send the confirmation
 before=$(snapshot)
 echo "booking $booking: $before"
 [[ "$before" == CONFIRMED\|1\|0\|*\|1 ]] || { echo "unexpected state before restart: $before"; exit 1; }
+
+grep -rlq "INV-.*\.pdf" "$work/mail" || { echo "no invoice email was sent"; ls "$work/mail"; tail -20 "$work/worker.log"; exit 1; }
 
 log "restart (SIGTERM, then start again)"
 stop_all

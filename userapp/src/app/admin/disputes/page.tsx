@@ -4,7 +4,7 @@ import { WorkspaceHeading } from "@/components/workspace/workspace-heading";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useI18n } from "@/components/i18n-provider";
-import { Alert, Button, Card } from "@/components/ui";
+import { Alert, Button, Card, inputStyles } from "@/components/ui";
 import { Photos } from "@/components/workspace/custody";
 import { api, ApiRequestError } from "@/lib/api";
 import { fmt, money, pkTime, postIdem } from "@/lib/owner";
@@ -33,14 +33,13 @@ function Disputes() {
       <header className="rs-page-head">
         <div><WorkspaceHeading icon={HeadingIcon}>{t("dsp.title")}</WorkspaceHeading><p>{t("dsp.subtitle")}</p></div>
       </header>
-      <div role="tablist" className="rs-admin-review-tabs">
+      <div role="tablist" className="rs-tabs">
         {(["OPEN", "RESOLVED"] as const).map((x) => (
-          <button key={x} role="tab" aria-selected={tab === x} onClick={() => setTab(x)}
-            className={`min-h-11 px-5 text-sm ${tab === x ? "rs-admin-review-tab-active" : "text-muted"}`}>{t(`dsp.${x}` as MessageKey)}</button>
+          <button key={x} role="tab" aria-selected={tab === x} onClick={() => setTab(x)}>{t(`dsp.${x}` as MessageKey)}</button>
         ))}
       </div>
       {q.isError && <Alert tone="error">{q.error.message}</Alert>}
-      {q.data?.items.length === 0 && <Card className="rs-queue-empty"><HeadingIcon size={26} strokeWidth={1.5} aria-hidden /><p>{t("dsp.none")}</p></Card>}
+      {q.data?.items.length === 0 && <Card className="rs-empty"><HeadingIcon size={24} aria-hidden /><p>{t("dsp.none")}</p></Card>}
       {q.data?.items.map((d) => <DisputeItem key={d.id} d={d} />)}
     </div>
   );
@@ -69,43 +68,43 @@ function DisputeItem({ d }: { d: Item }) {
   };
 
   return (
-    <Card className="rs-dispute">
-      <header className="rs-dispute-head">
+    <Card>
+      <header className="flex flex-wrap items-start justify-between gap-3 border-b border-line pb-4">
         <div className="min-w-0">
           <p className="text-sm font-semibold text-primary" dir="ltr">{d.booking.reference}</p>
-          <h2>{d.booking.supplier} → {d.booking.renter}</h2>
+          <h2 className="mt-1 text-lg font-bold">{d.booking.supplier} → {d.booking.renter}</h2>
         </div>
         <p className="text-sm text-muted">{fmt(t("dsp.deadline"), { when: pkTime(d.responseDeadline) })}</p>
       </header>
-      <div className="rs-dispute-layout">
-      <div className="rs-dispute-evidence">
+      <div className="mt-5 grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,22rem)]">
+      <div className="min-w-0 space-y-4">
       <p>{d.reason}</p>
       <Photos ids={d.evidenceIds} />
-      <div className="rs-dispute-inspections">
+      <div className="grid gap-3 sm:grid-cols-2">
         {d.inspections.map((i) => (
-          <div key={`${i.unitId}-${i.stage}`} className="space-y-1 rounded-xl border border-line p-3 text-sm">
-            <p className="font-medium">{t(`cu.stage.${i.stage}` as MessageKey)} · {t(`cu.cond.${i.condition}` as MessageKey)} · {fmt(t("cu.accessoriesCount"), { n: i.accessoriesCounted, of: i.accessoriesExpected })}</p>
+          <div key={`${i.unitId}-${i.stage}`} className="min-w-0 space-y-2 rounded-2xl bg-canvas p-4 text-sm">
+            <p className="font-semibold">{t(`cu.stage.${i.stage}` as MessageKey)} · {t(`cu.cond.${i.condition}` as MessageKey)} · {fmt(t("cu.accessoriesCount"), { n: i.accessoriesCounted, of: i.accessoriesExpected })}</p>
             {i.notes && <p className="text-muted">{i.notes}</p>}
             {i.renterNote && <p className="text-pending">{t("cu.renterNote")}: {i.renterNote}</p>}
             <Photos ids={i.evidenceIds} />
           </div>
         ))}
       </div>
-      {d.responses.map((r, i) => <p key={i} className="rs-dispute-response"><span className="font-medium">{r.role}:</span> {r.message} <span className="text-muted">{pkTime(r.at)}</span></p>)}
+      {d.responses.map((r, i) => <p key={i} className="rounded-2xl border border-line p-4 text-sm"><span className="font-semibold">{r.role}:</span> {r.message} <span className="text-muted">{pkTime(r.at)}</span></p>)}
       </div>
-      <div className="rs-dispute-decision">
-      <p className="font-medium">{fmt(t("cu.claimAmounts"), { req: money(d.requestedAmount), held: money(d.heldAmount) })}{d.excessAmount > 0 && ` · ${fmt(t("cu.claimExcessRecorded"), { amount: money(d.excessAmount) })}`}</p>
+      <div className="min-w-0 space-y-4 self-start rounded-2xl bg-canvas p-5">
+      <p className="font-semibold">{fmt(t("cu.claimAmounts"), { req: money(d.requestedAmount), held: money(d.heldAmount) })}{d.excessAmount > 0 && ` · ${fmt(t("cu.claimExcessRecorded"), { amount: money(d.excessAmount) })}`}</p>
       {d.status === "RESOLVED" ? (
         <Alert tone="success">{fmt(t("cu.claimDecided"), { award: money(d.awardedAmount ?? 0) })} ({d.resolution}) {d.decisionReason}</Alert>
       ) : (
         <div className="grid gap-3">
-          <label className="text-sm">
-            <span className="block font-medium">{t("dsp.award")}</span>
-            <input type="number" min={0} max={d.heldAmount / 100} className="min-h-11 w-full rounded-md border border-line bg-surface px-2" value={award} onChange={(e) => setAward(e.target.value)} />
+          <label className="block space-y-1.5 text-sm">
+            <span className="block font-semibold">{t("dsp.award")}</span>
+            <input type="number" min={0} max={d.heldAmount / 100} className={inputStyles} value={award} onChange={(e) => setAward(e.target.value)} />
           </label>
-          <label className="text-sm">
-            <span className="block font-medium">{t("dsp.reason")}</span>
-            <input className="min-h-11 w-full rounded-md border border-line bg-surface px-2" maxLength={1000} value={reason} onChange={(e) => setReason(e.target.value)} />
+          <label className="block space-y-1.5 text-sm">
+            <span className="block font-semibold">{t("dsp.reason")}</span>
+            <input className={inputStyles} maxLength={1000} value={reason} onChange={(e) => setReason(e.target.value)} />
           </label>
           <Button disabled={busy || award === "" || paisa < 0 || paisa > d.heldAmount || reason.trim().length < 10} onClick={decide}>{t("dsp.decide")}</Button>
         </div>
