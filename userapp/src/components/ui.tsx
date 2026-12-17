@@ -1,13 +1,6 @@
-import { forwardRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from "react";
+import { forwardRef, type InputHTMLAttributes, type ReactNode } from "react";
 
-export const Button = ({ className = "", variant = "primary", ...p }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "ghost" }) => (
-  <button
-    {...p}
-    className={`min-h-11 rounded-md px-4 font-medium disabled:opacity-60 ${
-      variant === "primary" ? "bg-primary text-primary-fg hover:bg-primary-hover" : "border border-line bg-surface hover:bg-canvas"
-    } ${className}`}
-  />
-);
+export { Button } from "./ui/button";
 
 type FieldProps = InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: string; error?: string };
 
@@ -23,7 +16,7 @@ export const Field = forwardRef<HTMLInputElement, FieldProps>(function Field({ l
         id={fid}
         aria-invalid={!!error}
         aria-describedby={desc}
-        className={`min-h-11 w-full rounded-md border bg-surface px-3 ${error ? "border-danger" : "border-line"}`}
+        className={`min-h-11 w-full rounded-[10px] border bg-surface px-3 ${error ? "border-danger" : "border-line"}`}
         {...p}
       />
       {hint && <p id={`${fid}-hint`} className="text-xs text-muted">{hint}</p>}
@@ -39,9 +32,9 @@ export const Alert = ({ tone = "info", children }: { tone?: "info" | "error" | "
     success: "border-success/40 bg-green-50 text-success",
     pending: "border-pending/40 bg-pending-bg text-pending",
   }[tone];
-  return <div role={tone === "error" ? "alert" : "status"} className={`rounded-md border p-3 text-sm ${styles}`}>{children}</div>;
+  return <div role={tone === "error" ? "alert" : "status"} className={`rounded-xl border p-3 text-sm ${styles}`}>{children}</div>;
 };
 
 export const Card = ({ children, className = "" }: { children: ReactNode; className?: string }) => (
-  <div className={`rounded-lg border border-line bg-surface p-5 ${className}`}>{children}</div>
+  <div className={`rounded-2xl border border-line bg-surface p-5 ${className}`}>{children}</div>
 );

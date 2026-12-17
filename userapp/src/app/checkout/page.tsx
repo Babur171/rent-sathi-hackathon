@@ -1,5 +1,5 @@
 "use client";
-import { Suspense, useMemo, useRef, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useQueries, useQuery } from "@tanstack/react-query";
@@ -23,7 +23,7 @@ function winFrom(start: string | null, end: string | null): Win {
   const e = end ? new Date(end) : null;
   if (!s || !e || isNaN(+s) || isNaN(+e) || e <= s) return defaultWin();
   const local = new Date(s.getTime() + 5 * HOUR);
-  return { date: local.toISOString().slice(0, 10), hour: local.getUTCHours(), minutes: Math.round((+e - +s) / 60_000) };
+  return { date: local.toISOString().slice(0, 10), hour: local.getUTCHours() + local.getUTCMinutes() / 60, minutes: Math.round((+e - +s) / 60_000) };
 }
 
 type Addr = { line: string; area: string; city: string; contactName: string; contactPhone: string; notes: string; lat?: number; lng?: number; gps: boolean };
@@ -34,7 +34,7 @@ export default function CheckoutPage() {
 }
 
 function Checkout() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const sp = useSearchParams();
   const router = useRouter();
   const path = usePathname();
@@ -55,6 +55,19 @@ function Checkout() {
   const [err, setErr] = useState<ErrBody | null>(null);
   const [busy, setBusy] = useState(false);
   const holdKey = useRef<string>(newKey());
+  const quoteRequest = useRef<AbortController | null>(null);
+  const submission = useRef(false);
+  const summary = useRef<HTMLHeadingElement>(null);
+  const [expired, setExpired] = useState(false);
+  const [holding, setHolding] = useState(false);
+
+  useEffect(() => () => quoteRequest.current?.abort(), []);
+  useEffect(() => {
+    if (!quote) return;
+    summary.current?.focus();
+    const timeout = setTimeout(() => setExpired(true), Math.max(0, +new Date(quote.expiresAt) - Date.now()));
+    return () => clearTimeout(timeout);
+  }, [quote]);
 
   const listing = useQuery({
     queryKey: ["listing", listingSlug],
@@ -84,8 +97,17 @@ function Checkout() {
   const retSlots = allSlots("returnSlots").filter((s) => +new Date(s.startsAt) >= +end && +new Date(s.startsAt) - +end <= SLOT_REACH).slice(0, 4);
   const needsVan = outbound === "DELIVERY" || ret === "COLLECTION";
 
-  const changed = () => { setQuote(null); setAccepted(false); setErr(null); };
+  const changed = () => {
+    quoteRequest.current?.abort();
+    quoteRequest.current = null;
+    setBusy(false);
+    setQuote(null);
+    setAccepted(false);
+    setErr(null);
+  };
 
+  if (me.isPending) return <p role="status" className="text-muted">{t("common.loading")}</p>;
+  if (me.isError) return <Alert tone="error">{t("search.error")} <Button variant="ghost" onClick={() => me.refetch()}>{t("common.retry")}</Button></Alert>;
   if (me.data === null) {
     return (
       <Card className="mx-auto max-w-md space-y-3 text-center">
@@ -97,14 +119,19 @@ function Checkout() {
   if ((!listingSlug && !pkgSlug) || listing.isError || pkg.isError) return <Alert tone="error">{t("detail.notFound")}</Alert>;
   if (!target) return <p className="text-muted">{t("common.loading")}</p>;
 
-  const title = listing.data ? titleOf(listing.data) : titleOf(pkg.data!);
+  const title = listing.data ? titleOf(listing.data, locale) : titleOf(pkg.data!, locale);
   const lines = listing.data
-    ? [`${qty} × ${titleOf(listing.data)}`]
-    : pkg.data!.components.filter((c) => !c.optional || extras.includes(c.listing.id)).map((c) => `${c.quantity} × ${titleOf(c.listing)}`);
+    ? [`${qty} × ${titleOf(listing.data, locale)}`]
+    : pkg.data!.components.filter((c) => !c.optional || extras.includes(c.listing.id)).map((c) => `${c.quantity} × ${titleOf(c.listing, locale)}`);
 
   const getQuote = async () => {
+    if (quoteRequest.current || submission.current) return;
+    const request = new AbortController();
+    quoteRequest.current = request;
     setBusy(true);
     setErr(null);
+    setAccepted(false);
+    setQuote(null);
     try {
       const body = {
         ...(listing.data ? { items: [{ listingId: listing.data.id, quantity: qty }] } : { packageId: pkg.data!.id, extras }),
@@ -118,17 +145,26 @@ function Checkout() {
         ...(outbound === "DELIVERY" && outSlot ? { outboundSlotId: outSlot } : {}),
         ...(ret === "COLLECTION" && retSlot ? { returnSlotId: retSlot } : {}),
       };
-      setQuote(await api<QuoteView>("/quotes", { method: "POST", body: JSON.stringify(body) }));
+      const next = await api<QuoteView>("/quotes", { method: "POST", body: JSON.stringify(body), signal: request.signal });
+      if (request.signal.aborted) return;
+      setExpired(false);
+      setQuote(next);
       holdKey.current = newKey();
     } catch (e) {
+      if (request.signal.aborted) return;
       setErr(e instanceof ApiRequestError ? (e.body as ErrBody) ?? { message: e.message } : { message: t("search.error") });
     } finally {
-      setBusy(false);
+      if (quoteRequest.current === request) {
+        quoteRequest.current = null;
+        setBusy(false);
+      }
     }
   };
 
   const reserve = async () => {
-    if (!quote) return;
+    if (!quote || !accepted || submission.current || expired) return;
+    submission.current = true;
+    setHolding(true);
     setBusy(true);
     setErr(null);
     try {
@@ -140,6 +176,8 @@ function Checkout() {
       const body = e instanceof ApiRequestError ? (e.body as ErrBody) : null;
       if (body?.requote) setQuote(null);
       setErr(body ?? { message: t("search.error") });
+      submission.current = false;
+      setHolding(false);
       setBusy(false);
     }
   };
@@ -153,9 +191,10 @@ function Checkout() {
   const fe = (k: string) => err?.fieldErrors?.[k]?.[0] ?? err?.fieldErrors?.[`address.${k}`]?.[0];
 
   return (
-    <div className="mx-auto grid max-w-5xl gap-6 md:grid-cols-[1fr_22rem]">
-      <section className="space-y-4">
-        <h1 className="text-2xl font-semibold">{t("co.title")}</h1>
+    <div className="mx-auto grid max-w-5xl gap-6 pb-28 md:grid-cols-[minmax(0,1fr)_minmax(18rem,22rem)] md:pb-0">
+      <section className="min-w-0 space-y-4">
+        <h1 className="text-3xl font-semibold tracking-tight">{t("co.title")}</h1>
+        <fieldset disabled={holding} className="min-w-0 space-y-4">
         <Card className="space-y-2">
           <h2 className="font-semibold">{title}</h2>
           <ul className="text-sm text-muted">{lines.map((l) => <li key={l}>{l}</li>)}</ul>
@@ -170,7 +209,7 @@ function Checkout() {
 
         <Card className="space-y-2">
           <WindowPicker value={win} onChange={(w) => { setWin(w); setOutSlot(""); setRetSlot(""); changed(); }} />
-          <p className="text-xs text-muted">{t("when.returns")}: {pkDateTime(end)}</p>
+          <p className="text-xs text-muted">{t("when.returns")}: {pkDateTime(end, locale)}</p>
           {fe("start") && <p className="text-sm text-danger">{fe("start")}</p>}
           {fe("end") && <p className="text-sm text-danger">{fe("end")}</p>}
         </Card>
@@ -204,7 +243,7 @@ function Checkout() {
                     changed();
                   }}>
                   <option value="">{t("search.chooseCity")}</option>
-                  {CITIES.map((c) => <option key={c.slug} value={c.nameEn}>{c.nameEn}</option>)}
+                  {CITIES.map((c) => <option key={c.slug} value={c.nameEn}>{locale === "ur" ? c.nameUr : c.nameEn}</option>)}
                 </select>
               </label>
             </div>
@@ -225,18 +264,19 @@ function Checkout() {
             {ret === "COLLECTION" && <SlotPicker legend={t("co.retSlot")} slots={retSlots} value={retSlot} error={fe("returnSlotId")} onChange={(v) => { setRetSlot(v); changed(); }} />}
           </Card>
         )}
+        </fieldset>
       </section>
 
       <aside className="space-y-3 md:sticky md:top-4 md:self-start">
         <Card className="space-y-3">
-          {!quote && <Button className="w-full" disabled={busy} onClick={getQuote}>{busy ? t("common.loading") : t("co.getQuote")}</Button>}
+          {!quote && <h2 className="font-semibold">{t("co.summary")}</h2>}
           {err && !fe("address") && (
             <Alert tone={err.requote || err.unavailable ? "pending" : "error"}>
               <p>{err.requote ? t("co.requote") : err.message}</p>
               {err.unavailable?.map((u) => <p key={u.title}>{fmt(t("co.short"), { item: u.title, free: u.free, need: u.needed })}</p>)}
               {err.alternative && (
                 <div className="mt-2 flex flex-wrap items-center gap-2">
-                  <span>{fmt(t("co.alternative"), { when: pkDateTime(err.alternative.start) })}</span>
+                  <span>{fmt(t("co.alternative"), { when: pkDateTime(err.alternative.start, locale) })}</span>
                   <Button variant="ghost" onClick={() => applyAlternative(err.alternative!)}>{t("co.useAlternative")}</Button>
                 </div>
               )}
@@ -244,7 +284,8 @@ function Checkout() {
           )}
           {quote && (
             <div className="space-y-3" aria-live="polite">
-              <h2 className="font-semibold">{t("co.summary")}</h2>
+              <h2 ref={summary} tabIndex={-1} className="font-semibold">{t("co.summary")}</h2>
+              {expired && <Alert tone="pending">{t("co.requote")}</Alert>}
               <dl className="space-y-1 text-sm">
                 {quote.lines.map((l) => <Row key={l.listingId} label={`${l.quantity} × ${l.title} (${t(methodKey(l.method))})`} value={money(l.rent)} />)}
                 {quote.discount > 0 && <Row label={t("price.discount")} value={`− ${money(quote.discount)}`} />}
@@ -254,18 +295,25 @@ function Checkout() {
                 <Row label={t("price.deposit")} value={money(quote.deposit)} />
                 <Row strong label={t("co.totalDue")} value={money(quote.totalDue)} />
               </dl>
-              <p className="text-xs text-muted">{t("co.depositNote")} {fmt(t("co.quoteExpires"), { time: pkDateTime(quote.expiresAt) })}</p>
+              <p className="text-xs text-muted">{t("co.depositNote")} {fmt(t("co.quoteExpires"), { time: pkDateTime(quote.expiresAt, locale) })}</p>
               <details className="rounded-md border border-line p-3 text-sm">
                 <summary className="cursor-pointer font-medium">{t("co.policy")}: {quote.policy.title}</summary>
                 <p className="mt-2 whitespace-pre-line text-muted">{quote.policy.body}</p>
               </details>
               <label className="flex items-start gap-2 text-sm">
-                <input type="checkbox" className="mt-0.5 size-5" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} />
+                <input type="checkbox" className="mt-1 size-5 shrink-0 accent-primary" disabled={holding || expired} checked={accepted} onChange={(e) => setAccepted(e.target.checked)} />
                 <span>{fmt(t("co.accept"), { v: quote.policy.version })}</span>
               </label>
-              <Button className="w-full" disabled={!accepted || busy} onClick={reserve}>{busy ? t("common.loading") : t("co.reserve")}</Button>
             </div>
           )}
+          <div className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-surface px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 shadow-lg md:static md:border-0 md:p-0 md:shadow-none">
+            {quote && !expired && <p className="mb-2 flex flex-wrap justify-between gap-1 text-sm font-semibold md:hidden">
+              {t("co.totalDue")}<bdi>{money(quote.totalDue)}</bdi>
+            </p>}
+            {quote && !expired
+              ? <Button className="w-full whitespace-normal" disabled={!accepted || busy} onClick={reserve}>{busy ? t("common.loading") : t("co.reserve")}</Button>
+              : <Button className="w-full" disabled={busy} onClick={getQuote}>{busy ? t("common.loading") : t("co.getQuote")}</Button>}
+          </div>
         </Card>
       </aside>
     </div>

@@ -10,7 +10,7 @@ import { Alert, Button, Card } from "@/components/ui";
 type SessionRow = { id: string; userAgent: string | null; ip: string | null; lastSeenAt: string; current: boolean };
 
 export default function AccountPage() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const me = useMe();
   const qc = useQueryClient();
   const router = useRouter();
@@ -42,21 +42,21 @@ export default function AccountPage() {
   if (!me.data)
     return (
       <Card className="mx-auto max-w-md space-y-4">
+        <h1 className="text-2xl font-semibold">{t("account.title")}</h1>
         <p>{t("account.signedOut")}</p>
         <Link href="/auth?next=/account" className="inline-flex min-h-11 items-center rounded-md bg-primary px-4 font-medium text-primary-fg">{t("common.signIn")}</Link>
       </Card>
     );
 
   const u = me.data;
-  const fmt = new Intl.DateTimeFormat("en-PK", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Karachi" });
+  const fmt = new Intl.DateTimeFormat(locale === "ur" ? "ur-PK" : "en-PK", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Karachi" });
   return (
     <div className="mx-auto max-w-2xl space-y-4">
       <h1 className="text-2xl font-semibold">{t("account.title")}</h1>
 
-
       <Card className="space-y-2">
         <p className="text-lg font-medium">{u.name}</p>
-        <p dir="ltr" className="text-muted">{u.email}</p>
+        <p className="break-all text-muted"><bdi>{u.email}</bdi></p>
       </Card>
 
       <Card>
@@ -67,7 +67,7 @@ export default function AccountPage() {
           {sessions.data?.items.map((s) => (
             <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
               <div className="min-w-0">
-                <p className="truncate text-sm" dir="ltr">{s.userAgent ?? "Unknown device"}</p>
+                <p className="truncate text-sm" dir="ltr">{s.userAgent ?? t("common.unknownDevice")}</p>
                 <p className="text-xs text-muted">
                   {t("account.lastActive")}: {fmt.format(new Date(s.lastSeenAt))}
                   {s.current && <> · <strong>{t("account.thisDevice")}</strong></>}

@@ -179,6 +179,15 @@ describe("compare and listing availability", () => {
     const free = await client().get(`/listings/${l.slug}/availability?start=${encodeURIComponent(at("2031-08-03T10:00:00Z"))}&end=${encodeURIComponent(at("2031-08-03T12:00:00Z"))}`);
     expect(free.body.freeUnits).toBe(1);
     expect(free.body.quote).toMatchObject({ method: "hourly", rent: 100_000, deposit: 500_000 });
+
+    const search = (start: string, end?: string) => client().get(`/listings?${new URLSearchParams({ category: l.category.slug, start, ...(end ? { end } : {}) })}`);
+    const blocked = await search("2031-08-01T10:00:00Z", "2031-08-01T12:00:00Z");
+    expect(blocked.status).toBe(200);
+    expect(blocked.body.items).not.toContainEqual(expect.objectContaining({ id: l.id }));
+    const available = await search("2031-08-03T10:00:00Z", "2031-08-03T12:00:00Z");
+    expect(available.status).toBe(200);
+    expect(available.body.items).toContainEqual(expect.objectContaining({ id: l.id }));
+    expect((await search("2031-08-03T10:00:00Z")).status).toBe(422);
   });
 });
 

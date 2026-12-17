@@ -3,6 +3,7 @@ import { Prisma } from "@prisma/client";
 import { cityBySlug, searchQuerySchema, type ListingCard, type ListingDetail } from "@rentsathi/shared";
 import { prisma } from "../lib/db";
 import { AppError } from "../lib/errors";
+import { ACTIVE_STATES } from "../lib/availability";
 import { getObject } from "../lib/storage";
 
 export const catalog = Router();
@@ -65,7 +66,18 @@ catalog.get("/listings", async (req, res) => {
     ? Prisma.sql`(ts_rank(${DOC}, ${tsq}) + similarity(l.title_en, ${q.q}) + CASE WHEN c.synonyms && ${words}::text[] OR c.slug = ANY(${words}::text[]) THEN 0.5 ELSE 0 END)`
     : Prisma.sql`0`;
 
-  const where: Prisma.Sql[] = [VISIBLE, Prisma.sql`EXISTS (SELECT 1 FROM units u WHERE u.listing_id = l.id AND u.status = 'READY')`];
+  const stockWindow = q.start && q.end ? Prisma.sql`
+    AND NOT EXISTS (
+      SELECT 1 FROM allocations a
+      WHERE a.unit_id = u.id AND a.state::text IN (${Prisma.join([...ACTIVE_STATES])})
+        AND a.occupied_from < ${q.end}::timestamptz + make_interval(mins => l.turnaround_minutes)
+        AND a.occupied_until > ${q.start}::timestamptz - make_interval(mins => l.prep_buffer_minutes)
+    )
+  ` : Prisma.empty;
+  const where: Prisma.Sql[] = [
+    VISIBLE,
+    Prisma.sql`EXISTS (SELECT 1 FROM units u WHERE u.listing_id = l.id AND u.status = 'READY' ${stockWindow})`,
+  ];
   if (usingGps && origin) {
     // Indexed bounding box first, then the exact distance.
     where.push(Prisma.sql`earth_box(ll_to_earth(${origin.lat}, ${origin.lng}), ${q.radiusKm * 1000}) @> ll_to_earth(b.latitude, b.longitude)`);

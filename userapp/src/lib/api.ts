@@ -10,10 +10,12 @@ export class ApiRequestError extends Error {
 
 /** All requests use the HttpOnly session cookie; nothing auth-related is kept in browser storage. */
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {
+  const headers = new Headers(init?.headers);
+  if (init?.body && !headers.has("content-type")) headers.set("content-type", "application/json");
   const res = await fetch(`${API_URL}${path}`, {
     ...init,
     credentials: "include",
-    headers: { "content-type": "application/json", ...init?.headers },
+    headers,
   });
   const body = await res.json().catch(() => null);
   if (!res.ok) throw new ApiRequestError(res.status, body);

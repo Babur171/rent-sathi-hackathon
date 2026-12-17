@@ -6,8 +6,8 @@ Equipment rental marketplace for Pakistan. Full product spec: [RentSathi-AI.md](
 
 | Folder | What | Port |
 |---|---|---|
-| `userapp/` | Renter web app (Next.js App Router, mobile-first, English) | 3000 |
-| `dashboard/` | Owner + admin workspace (Next.js) | 3001 |
+| `userapp/` | Renter web app (Next.js App Router, mobile-first, English and Urdu) | 3000 |
+| `dashboard/` | Owner + admin workspace (Next.js, English and Urdu) | 3001 |
 | `backend/` | Express API (`/api/v1`), background worker, Prisma, migrations, seed | 4000 |
 | `shared/` | Zod schemas, money/phone helpers, shared types | — |
 
@@ -28,6 +28,8 @@ pnpm worker         # terminal 3: background jobs
 ```
 
 Open http://localhost:3000 (renter) and http://localhost:3001 (dashboard).
+
+Use the language switch in either app to toggle English and Urdu. The renter app has a development-only component preview at `/ui-preview`. For an existing demo database, rerun `pnpm db:seed` to update the original seeded placeholders to illustrative equipment photos. Supplier-uploaded photos are preserved.
 
 ### Demo accounts
 

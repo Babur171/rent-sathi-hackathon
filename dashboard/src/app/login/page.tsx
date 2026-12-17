@@ -10,6 +10,9 @@ import { applyServerErrors, safeNext, useRefreshMe } from "@/lib/auth";
 import { useI18n } from "@/components/i18n-provider";
 import { Alert, Button, Card, Field } from "@/components/ui";
 
+import { DashboardWordmark } from "@/components/shell";
+import { LanguageSwitch } from "@/components/language-switch";
+
 const RENTER_APP = process.env.NEXT_PUBLIC_USERAPP_URL ?? "http://localhost:3000";
 
 export default function LoginPage() {
@@ -38,7 +41,8 @@ function LoginInner() {
     }
   });
   return (
-    <div className="mx-auto max-w-md space-y-4 p-6 pt-16">
+    <main className="mx-auto max-w-md space-y-5 px-4 pb-8 pt-12 sm:pt-20">
+      <div className="flex items-center justify-between gap-2"><DashboardWordmark /><LanguageSwitch /></div>
       <Card>
         <h1 className="mb-4 text-xl font-semibold">{t("auth.signInTitle")}</h1>
         <form onSubmit={onSubmit} noValidate className="space-y-4">
@@ -49,6 +53,6 @@ function LoginInner() {
           <a href={`${RENTER_APP}/auth/recover`} className="block text-center text-sm text-primary underline">{t("auth.forgot")}</a>
         </form>
       </Card>
-    </div>
+    </main>
   );
 }

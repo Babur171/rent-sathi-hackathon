@@ -1,7 +1,14 @@
-// English is the only interface language.
-export type Locale = "en";
 
 const en = {
+  "nav.skip": "Skip to dashboard content",
+  "nav.workspace": "Workspace navigation",
+  "nav.openMenu": "Open navigation",
+  "nav.closeMenu": "Close navigation",
+  "nav.collapse": "Collapse sidebar",
+  "nav.expand": "Expand sidebar",
+  "ov.today": "Today",
+  "ov.performance": "Performance",
+
   "common.retry": "Retry",
   "common.loading": "Loading…",
   "common.signIn": "Sign in",

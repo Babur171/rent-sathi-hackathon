@@ -70,7 +70,7 @@ function LoginForm({ next }: { next: string }) {
 }
 
 function RegisterForm({ next }: { next: string }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const router = useRouter();
   const refresh = useRefreshMe();
   const [error, setErr] = useState<string | null>(null);
@@ -78,7 +78,7 @@ function RegisterForm({ next }: { next: string }) {
   const onSubmit = f.handleSubmit(async (v) => {
     setErr(null);
     try {
-      const body = { ...v, phone: v.phone?.trim() ? v.phone : undefined };
+      const body = { ...v, locale, phone: v.phone?.trim() ? v.phone : undefined };
       await api("/auth/register", { method: "POST", body: JSON.stringify(body) });
       await refresh();
       router.push(next);

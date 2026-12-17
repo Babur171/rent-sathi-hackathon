@@ -3,7 +3,7 @@ import { forwardRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type R
 export const Button = ({ className = "", variant = "primary", ...p }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "ghost" }) => (
   <button
     {...p}
-    className={`min-h-11 rounded-md px-4 font-medium disabled:opacity-60 ${
+    className={`min-h-11 rounded-[10px] px-4 font-medium disabled:opacity-60 motion-safe:transition-colors ${
       variant === "primary" ? "bg-primary text-primary-fg hover:bg-primary-hover" : "border border-line bg-surface hover:bg-canvas"
     } ${className}`}
   />
@@ -39,9 +39,9 @@ export const Alert = ({ tone = "info", children }: { tone?: "info" | "error" | "
     success: "border-success/40 bg-green-50 text-success",
     pending: "border-pending/40 bg-pending-bg text-pending",
   }[tone];
-  return <div role={tone === "error" ? "alert" : "status"} className={`rounded-md border p-3 text-sm ${styles}`}>{children}</div>;
+  return <div role={tone === "error" ? "alert" : "status"} className={`rounded-xl border p-3 text-sm ${styles}`}>{children}</div>;
 };
 
 export const Card = ({ children, className = "" }: { children: ReactNode; className?: string }) => (
-  <div className={`rounded-lg border border-line bg-surface p-5 ${className}`}>{children}</div>
+  <div className={`rounded-2xl border border-line bg-surface p-5 shadow-[0_2px_4px_#142a2506] ${className}`}>{children}</div>
 );

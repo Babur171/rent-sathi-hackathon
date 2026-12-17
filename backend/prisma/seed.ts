@@ -90,7 +90,7 @@ async function main() {
   const ops = await seedOperations(prisma, "renter@demo.rentsathi.pk", "owner.bwp@demo.rentsathi.pk", orgs[1]!.id);
 
   console.log(`Seeded ${people.length} users, ${orgs.length} suppliers, ${orgs.flatMap((o) => o.branches).length} branches.`);
-  console.log(`Seeded ${catalog.categories} categories and ${catalog.listings} published listings (placeholder photos).`);
+  console.log(`Seeded ${catalog.categories} categories and ${catalog.listings} published listings (illustrative demo media).`);
   console.log(`Seeded ${planning.packages} packages and ${planning.blocks} new calendar blocks.`);
   if (ops.scenarios.length) console.log(`Seeded demo rentals: ${ops.scenarios.join(", ")}.`);
   console.log(`Demo password for every account: ${DEMO_PASSWORD}`);

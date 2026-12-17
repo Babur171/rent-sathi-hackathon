@@ -134,12 +134,12 @@ function Calendar() {
         <Button variant="ghost" onClick={() => move(1)} aria-label={t("cal.next")}>›</Button>
         <span className="font-medium">{title}</span>
         {org.branches.length > 1 && (
-          <select aria-label={t("inv.branch")} value={branchId} onChange={(e) => { setBranchId(e.target.value); setListingId(""); }} className="min-h-11 rounded-md border border-line bg-surface px-2">
+          <select aria-label={t("inv.branch")} value={branchId} onChange={(e) => { setBranchId(e.target.value); setListingId(""); }} className="min-h-11 min-w-0 max-w-full rounded-md border border-line bg-surface px-2">
             <option value="">{t("cal.allBranches")}</option>
             {org.branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
           </select>
         )}
-        <select aria-label={t("inv.title")} value={listingId} onChange={(e) => setListingId(e.target.value)} className="min-h-11 rounded-md border border-line bg-surface px-2">
+        <select aria-label={t("inv.title")} value={listingId} onChange={(e) => setListingId(e.target.value)} className="min-h-11 min-w-0 max-w-full rounded-md border border-line bg-surface px-2">
           <option value="">{t("cal.allItems")}</option>
           {visibleListings.map((l) => <option key={l.id} value={l.id}>{l.titleEn}</option>)}
         </select>
@@ -157,7 +157,7 @@ function Calendar() {
       {cal.data && units.length === 0 && <Card><p className="text-muted">{t("cal.empty")}</p></Card>}
 
       {units.length > 0 && (
-        <div className="overflow-x-auto rounded-lg border border-line bg-surface" aria-hidden="true">
+        <div className="hidden overflow-x-auto rounded-2xl border border-line bg-surface md:block" aria-hidden="true">
           <div style={{ minWidth: view === "month" ? 900 : 700 }}>
             <div className="flex border-b border-line text-xs text-muted">
               <div className="w-48 shrink-0 p-2">{t("cal.unit")}</div>

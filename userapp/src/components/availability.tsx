@@ -19,11 +19,11 @@ type ListingAvailability = {
 export const methodKey = (m: string) => `price.method.${m}` as MessageKey;
 
 /** Checks free units and the server-computed price for a chosen time. Nothing is reserved. */
-export function AvailabilityCheck({ slug }: { slug: string }) {
+export function AvailabilityCheck({ slug, initialWindow, onWindowChange }: { slug: string; initialWindow?: Win; onWindowChange?: (window: Win) => void }) {
   const range = (w: Win) => winRange(w);
-  const { t } = useI18n();
-  const [win, setWin] = useState<Win>(defaultWin);
-  const [asked, setAsked] = useState<string | null>(null);
+  const { t, locale } = useI18n();
+  const [win, setWin] = useState<Win>(initialWindow ?? defaultWin);
+  const [asked, setAsked] = useState<string | null>(() => initialWindow ? winQuery(initialWindow) : null);
   const q = useQuery({
     queryKey: ["availability", slug, asked],
     enabled: asked !== null,
@@ -32,9 +32,9 @@ export function AvailabilityCheck({ slug }: { slug: string }) {
   const { end } = winRange(win);
   return (
     <Card className="space-y-3">
-      <WindowPicker value={win} onChange={(w) => { setWin(w); setAsked(null); }} />
-      <p className="text-xs text-muted">{t("when.returns")}: {pkDateTime(end)}</p>
-      <Button variant="ghost" className="w-full" onClick={() => setAsked(winQuery(win))}>{t("when.check")}</Button>
+      <WindowPicker value={win} onChange={(w) => { setWin(w); setAsked(null); onWindowChange?.(w); }} />
+      <p className="text-xs text-muted">{t("when.returns")}: {pkDateTime(end, locale)}</p>
+      <Button variant="ghost" className="w-full" onClick={() => { const query = winQuery(win); if (asked === query) void q.refetch(); else setAsked(query); }}>{t("when.check")}</Button>
       {q.isFetching && <p className="text-sm text-muted">{t("common.loading")}</p>}
       {q.isError && <Alert tone="error">{t("search.error")}</Alert>}
       {q.data && !q.isFetching && (
@@ -65,7 +65,7 @@ export function Row({ label, value, strong }: { label: string; value: string; st
   return (
     <div className={`flex justify-between gap-3 ${strong ? "border-t border-line pt-1 font-semibold" : ""}`}>
       <dt>{label}</dt>
-      <dd dir="ltr">{value}</dd>
+      <dd className="shrink-0"><bdi>{value}</bdi></dd>
     </div>
   );
 }

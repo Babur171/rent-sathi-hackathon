@@ -18,7 +18,7 @@ export default function ComparePage() {
 }
 
 function Compare() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const sp = useSearchParams();
   const router = useRouter();
   const tray = useCompare();
@@ -75,8 +75,8 @@ function Compare() {
                       {it.photo && <img src={mediaUrl(it.photo)!} alt="" className="h-full w-full object-cover" />}
                     </div>
                     {it.available
-                      ? <Link href={`/equipment/${it.slug}`} className="font-semibold hover:text-primary">{titleOf(it)}</Link>
-                      : <span className="font-semibold text-muted line-through">{titleOf(it)}</span>}
+                      ? <Link href={`/equipment/${it.slug}`} className="font-semibold hover:text-primary">{titleOf(it, locale)}</Link>
+                      : <span className="font-semibold text-muted line-through">{titleOf(it, locale)}</span>}
                     {!it.available && <p className="mt-1 rounded bg-pending-bg px-2 py-0.5 text-xs text-pending">{t("compare.gone")}</p>}
                     <p className="text-muted">{it.area}, {it.city}</p>
                     <button onClick={() => remove(it.id)} className="mt-1 min-h-11 text-xs text-danger underline">{t("compare.remove")}</button>

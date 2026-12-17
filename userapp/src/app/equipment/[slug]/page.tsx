@@ -1,33 +1,49 @@
 "use client";
 import Link from "next/link";
-import { useParams, usePathname, useRouter } from "next/navigation";
-import { useState } from "react";
+import { useParams, usePathname, useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useId, useState } from "react";
+import { ArrowLeft, Heart } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ListingDetail } from "@rentsathi/shared";
 import { api, ApiRequestError } from "@/lib/api";
 import { useMe } from "@/lib/auth";
 import { checkoutHref } from "@/lib/booking";
-import { duration, mediaUrl, money, titleOf } from "@/lib/format";
+import { cityLabel, duration, mediaUrl, money, titleOf } from "@/lib/format";
 import { useI18n } from "@/components/i18n-provider";
-import { Button, Card } from "@/components/ui";
+import { Alert, Button, Card } from "@/components/ui";
 import { AvailabilityCheck, CompareButton } from "@/components/availability";
+import { useRecordListing } from "@/lib/recent";
 import { useCompare } from "@/lib/compare";
+import { selectedWindow } from "@/components/search-dates";
+import { EquipmentGallery } from "@/components/equipment-gallery";
+import { CardSkeleton } from "@/components/listing-card";
+import { winRange, type Win } from "@/components/window-picker";
 import { fmt } from "@/lib/format";
 
 export default function EquipmentPage() {
+  return <Suspense fallback={<CardSkeleton />}><Equipment /></Suspense>;
+}
+
+function Equipment() {
   const { slug } = useParams<{ slug: string }>();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const me = useMe();
   const router = useRouter();
   const path = usePathname();
   const qc = useQueryClient();
-  const [active, setActive] = useState(0);
+  const params = useSearchParams();
+  const initialWindow = selectedWindow(params.get("start"), params.get("end"));
+  const selectionKey = `${slug}?${params}`;
+  const [selection, setSelection] = useState<{ key: string; window: Win } | null>(null);
+  const window = selection?.key === selectionKey ? selection.window : initialWindow;
 
   const q = useQuery({
     queryKey: ["listing", slug],
     queryFn: () => api<ListingDetail>(`/listings/${encodeURIComponent(slug)}`),
     retry: (n, e) => !(e instanceof ApiRequestError && e.status === 404) && n < 2,
   });
+
+  useRecordListing(q.data?.slug);
 
   const save = useMutation({
     mutationFn: (on: boolean) => api(`/me/favorites/${q.data!.id}`, { method: on ? "PUT" : "DELETE" }),
@@ -37,7 +53,7 @@ export default function EquipmentPage() {
     },
   });
 
-  if (q.isPending) return <p className="text-muted">{t("common.loading")}</p>;
+  if (q.isPending) return <div className="grid gap-5 md:grid-cols-2" aria-busy="true"><CardSkeleton /><CardSkeleton /></div>;
   if (q.isError) {
     const gone = q.error instanceof ApiRequestError && q.error.status === 404;
     return (
@@ -52,58 +68,41 @@ export default function EquipmentPage() {
   const l = q.data;
   const photos = l.photos.map((p) => mediaUrl(p)!);
   const toggleSave = () => {
-    if (!me.data) return router.push(`/auth?next=${encodeURIComponent(path)}`);
+    if (!me.data) return router.push(`/auth?next=${encodeURIComponent(params.size ? `${path}?${params}` : path)}`);
     save.mutate(!l.saved);
   };
   const specs = Object.entries(l.specs);
 
   return (
     <div className="space-y-6 pb-24 md:pb-0">
-      <Link href="/search" className="inline-block min-h-11 py-2.5 text-sm text-primary underline">← {t("detail.back")}</Link>
+      <Link href={params.size ? `/search?${params}` : "/search"} className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-primary hover:underline"><ArrowLeft size={17} className="rtl:-scale-x-100" aria-hidden />{t("detail.back")}</Link>
 
-      <div className="grid gap-6 md:grid-cols-[3fr_2fr]">
-        <section aria-label="Photos" className="space-y-2">
-          <div className="aspect-[4/3] overflow-hidden rounded-lg border border-line bg-surface">
-            {photos[active] && (
-              // eslint-disable-next-line @next/next/no-img-element -- served by the API host
-              <img src={photos[active]} alt={titleOf(l)} className="h-full w-full object-cover" />
-            )}
-          </div>
-          {photos.length > 1 && (
-            <div className="flex gap-2 overflow-x-auto">
-              {photos.map((p, i) => (
-                <button key={p} onClick={() => setActive(i)} aria-label={`Photo ${i + 1}`} aria-pressed={i === active}
-                  className={`size-16 shrink-0 overflow-hidden rounded border-2 ${i === active ? "border-primary" : "border-line"}`}>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={p} alt="" className="h-full w-full object-cover" />
-                </button>
-              ))}
-            </div>
-          )}
-        </section>
-
-        <section className="space-y-4">
+      <div className="grid min-w-0 gap-6 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-9">
+        <EquipmentGallery photos={photos} title={titleOf(l, locale)} />
+        <section className="min-w-0 space-y-4 md:sticky md:top-5 md:self-start">
           <div>
-            {l.category && <p className="text-sm text-primary">{l.category.nameEn}</p>}
-            <h1 className="text-2xl font-semibold">{titleOf(l)}</h1>
-            <p className="text-muted">{l.area}, {l.city}</p>
+            {l.category && <p className="text-sm text-primary">{locale === "ur" ? l.category.nameUr : l.category.nameEn}</p>}
+            <h1 dir="auto" className="text-start text-3xl font-semibold tracking-tight sm:text-4xl">{titleOf(l, locale)}</h1>
+            <p className="text-muted"><bdi>{l.area}</bdi>, {cityLabel(l.city, locale)}</p>
             <p className="text-xs text-muted">{t("detail.location")}</p>
           </div>
 
           <Card className="space-y-1">
-            {l.hourlyRate && <p className="text-lg"><strong dir="ltr">{money(l.hourlyRate)}</strong> {t("card.perHour")}</p>}
-            {l.dailyRate && <p className="text-lg"><strong dir="ltr">{money(l.dailyRate)}</strong> {t("card.perDay")}</p>}
+            {l.hourlyRate && <p className="text-lg"><strong ><bdi>{money(l.hourlyRate)}</bdi></strong> {t("card.perHour")}</p>}
+            {l.dailyRate && <p className="text-lg"><strong ><bdi>{money(l.dailyRate)}</bdi></strong> {t("card.perDay")}</p>}
             <p>{t("card.deposit")}: <span dir="ltr">{money(l.deposit)}</span></p>
           </Card>
 
-          <AvailabilityCheck slug={l.slug} />
+          <AvailabilityCheck key={selectionKey} slug={l.slug} initialWindow={initialWindow ?? undefined}
+            onWindowChange={(window) => setSelection({ key: selectionKey, window })} />
 
           <div className="hidden gap-2 md:flex">
-            <ReserveButton slug={l.slug} />
+            <ReserveButton slug={l.slug} window={window} />
             <Button variant="ghost" onClick={toggleSave} disabled={save.isPending} aria-pressed={l.saved}>
-              {l.saved ? `♥ ${t("detail.saved")}` : `♡ ${t("detail.save")}`}
+              <Heart size={17} aria-hidden className={l.saved ? "fill-primary text-primary" : ""} /> {t(l.saved ? "detail.saved" : "detail.save")}
             </Button>
           </div>
+          {save.isError && <Alert tone="error">{t("card.saveError")}</Alert>}
           <div className="flex flex-wrap items-start gap-3">
             <CompareButton id={l.id} />
             <CompareLink />
@@ -149,24 +148,25 @@ export default function EquipmentPage() {
       </div>
 
       {/* Sticky action bar on phones */}
-      <div className="fixed inset-x-0 bottom-14 z-10 flex gap-2 border-t border-line bg-surface p-3 md:hidden">
-        <ReserveButton slug={l.slug} />
-        <Button variant="ghost" onClick={toggleSave} disabled={save.isPending} aria-pressed={l.saved}>{l.saved ? "♥" : "♡"}</Button>
+      <div className="fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-10 flex gap-2 border-t border-line bg-surface p-3 md:hidden">
+        <ReserveButton slug={l.slug} window={window} />
+        <Button variant="ghost" onClick={toggleSave} disabled={save.isPending} aria-pressed={l.saved} aria-label={t(l.saved ? "saved.remove" : "detail.save")}><Heart size={17} aria-hidden className={l.saved ? "fill-primary text-primary" : ""} /></Button>
       </div>
     </div>
   );
 }
 
 /** Opens checkout for this listing; the time can still be changed there. */
-function ReserveButton({ slug }: { slug: string }) {
+function ReserveButton({ slug, window }: { slug: string; window: Win | null }) {
+  const noteId = useId();
   const { t } = useI18n();
   return (
     <div className="flex-1">
-      <Link href={checkoutHref({ listing: slug })} aria-describedby="reserve-note"
+      <Link href={checkoutHref({ listing: slug, ...(window ? winRange(window) : {}) })} aria-describedby={noteId}
         className="flex min-h-11 w-full items-center justify-center rounded-md bg-primary px-4 font-medium text-primary-fg hover:bg-primary-hover">
         {t("detail.reserve")}
       </Link>
-      <p id="reserve-note" className="mt-1 text-xs text-muted">{t("detail.reserveHint")}</p>
+      <p id={noteId} className="mt-1 text-xs text-muted">{t("detail.reserveHint")}</p>
     </div>
   );
 }

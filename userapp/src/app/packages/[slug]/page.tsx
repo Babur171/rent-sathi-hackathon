@@ -1,13 +1,15 @@
 "use client";
 import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { PackageQuote, PackageView } from "@rentsathi/shared";
 import { api, ApiRequestError } from "@/lib/api";
-import { fmt, mediaUrl, money, pkDateTime, titleOf } from "@/lib/format";
+import { cityLabel, fmt, mediaUrl, money, pkDateTime, titleOf } from "@/lib/format";
 import { useI18n } from "@/components/i18n-provider";
 import { Alert, Button, Card } from "@/components/ui";
+import { EquipmentImage } from "@/components/equipment-image";
 import { Row } from "@/components/availability";
 import { defaultWin, WindowPicker, winQuery, winRange, type Win } from "@/components/window-picker";
 import { checkoutHref } from "@/lib/booking";
@@ -21,7 +23,7 @@ type Availability = {
 
 export default function PackagePage() {
   const { slug } = useParams<{ slug: string }>();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [win, setWin] = useState<Win>(defaultWin);
   const [extras, setExtras] = useState<string[]>([]);
   const [asked, setAsked] = useState<string | null>(null);
@@ -55,28 +57,28 @@ export default function PackagePage() {
   const check = (w = win, x = extras) => setAsked(`${winQuery(w)}${x.length ? `&extras=${x.join(",")}` : ""}`);
   const nameOf = (id: string) => {
     const c = k.components.find((x) => x.listing.id === id);
-    return c ? titleOf(c.listing) : "";
+    return c ? titleOf(c.listing, locale) : "";
   };
   const jumpTo = (iso: string) => {
     // Move the picker to the suggested start (Pakistan time) and check again.
-    const local = new Date(new Date(iso).getTime() + 5 * 3_600_000);
-    const next = { ...win, date: local.toISOString().slice(0, 10), hour: local.getUTCHours() };
+    const local = new Date(Math.ceil(new Date(iso).getTime() / 1_800_000) * 1_800_000 + 5 * 3_600_000);
+    const next = { ...win, date: local.toISOString().slice(0, 10), hour: local.getUTCHours() + local.getUTCMinutes() / 60 };
     setWin(next);
     check(next);
   };
 
   return (
     <div className="space-y-6">
-      <Link href="/" className="inline-block min-h-11 py-2.5 text-sm text-primary underline">← {t("nav.explore")}</Link>
+      <Link href="/" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-primary hover:underline"><ArrowLeft size={17} className="rtl:-scale-x-100" aria-hidden />{t("nav.explore")}</Link>
       <header className="space-y-1">
         <p className="text-sm font-medium text-primary">{t("pkg.kits")}</p>
-        <h1 className="text-2xl font-semibold">{titleOf(k)}</h1>
-        <p className="text-muted">{k.area}, {k.city} · {fmt(t("pkg.byOwner"), { owner: k.ownerName })}</p>
+        <h1 dir="auto" className="text-start text-3xl font-semibold tracking-tight">{titleOf(k, locale)}</h1>
+        <p className="text-muted"><bdi>{k.area}</bdi>, {cityLabel(k.city, locale)} · {fmt(t("pkg.byOwner"), { owner: k.ownerName })}</p>
         {k.discountBps > 0 && <p className="inline-block rounded-full bg-primary/10 px-3 py-1 text-sm font-medium text-primary">{fmt(t("pkg.off"), { p: k.discountBps / 100 })}</p>}
       </header>
       {k.description && <p className="max-w-3xl">{k.description}</p>}
 
-      <div className="grid gap-6 md:grid-cols-[3fr_2fr]">
+      <div className="grid min-w-0 gap-6 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <section aria-labelledby="included" className="space-y-4">
           <h2 id="included" className="font-semibold">{t("pkg.included")}</h2>
           <ul className="space-y-2">
@@ -93,7 +95,7 @@ export default function PackagePage() {
                       setExtras(x);
                       if (asked !== null) check(win, x);
                     }} />
-                  <span className="flex-1">{c.quantity} × {titleOf(c.listing)}</span>
+                  <span className="flex-1">{c.quantity} × {titleOf(c.listing, locale)}</span>
                   {c.listing.dailyRate && <span className="text-sm text-muted" dir="ltr">{money(c.listing.dailyRate)} {t("card.perDay")}</span>}
                 </label>
               ))}
@@ -101,12 +103,12 @@ export default function PackagePage() {
           )}
         </section>
 
-        <aside className="space-y-3">
+        <aside className="space-y-3 md:sticky md:top-5 md:self-start">
           <Card className="space-y-3">
             <WindowPicker value={win} onChange={(w) => { setWin(w); setAsked(null); }} />
             <Button className="w-full" onClick={() => check()}>{t("when.check")}</Button>
             {a.isFetching && <p className="text-sm text-muted">{t("common.loading")}</p>}
-            {a.isError && <Alert tone="error">{t("search.error")}</Alert>}
+            {a.isError && <Alert tone="error">{t("search.error")} <Button variant="ghost" onClick={() => a.refetch()}>{t("common.retry")}</Button></Alert>}
             {a.data && !a.isFetching && (
               <div className="space-y-3" aria-live="polite">
                 {a.data.ok ? <Alert tone="success">{t("pkg.allFit")}</Alert> : (
@@ -118,7 +120,7 @@ export default function PackagePage() {
                     </ul>
                     {a.data.nextSlot ? (
                       <div className="mt-2 flex flex-wrap items-center gap-2">
-                        <span>{fmt(t("pkg.next"), { when: pkDateTime(a.data.nextSlot) })}</span>
+                        <span>{fmt(t("pkg.next"), { when: pkDateTime(a.data.nextSlot, locale) })}</span>
                         <Button variant="ghost" onClick={() => jumpTo(a.data!.nextSlot!)}>{t("pkg.useNext")}</Button>
                       </div>
                     ) : <p className="mt-2">{t("pkg.noNext")}</p>}
@@ -150,17 +152,16 @@ export default function PackagePage() {
 }
 
 function Component({ c, short }: { c: PackageView["components"][number]; short?: { ok: boolean } }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const photo = mediaUrl(c.listing.photo);
   return (
-    <li className={`flex items-center gap-3 rounded-lg border bg-surface p-3 ${short && !short.ok ? "border-pending" : "border-line"}`}>
-      <div className="size-16 shrink-0 overflow-hidden rounded bg-canvas">
-        {/* eslint-disable-next-line @next/next/no-img-element -- served by the API host */}
-        {photo && <img src={photo} alt="" className="h-full w-full object-cover" />}
+    <li className={`flex items-center gap-3 rounded-2xl border bg-surface p-3 ${short && !short.ok ? "border-pending" : "border-line"}`}>
+      <div className="relative size-16 shrink-0 overflow-hidden rounded-xl bg-canvas">
+        <EquipmentImage src={photo} sizes="64px" />
       </div>
       <div className="flex-1 text-sm">
         <Link href={`/equipment/${c.listing.slug}`} className="font-medium hover:text-primary">
-          <span dir="ltr">{c.quantity} ×</span> {titleOf(c.listing)}
+          <span dir="ltr">{c.quantity} ×</span> {titleOf(c.listing, locale)}
         </Link>
         <p className="text-muted">
           {c.listing.dailyRate && <span dir="ltr">{money(c.listing.dailyRate)} {t("card.perDay")} · </span>}

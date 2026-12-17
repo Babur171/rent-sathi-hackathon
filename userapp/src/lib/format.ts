@@ -1,3 +1,4 @@
+import { cityByName, type Locale } from "@rentsathi/shared";
 import { API_URL } from "./api";
 
 /** Paisa → "Rs 3,000". */
@@ -15,15 +16,19 @@ export function duration(minutes: number, t: (k: "common.hours" | "common.minute
 }
 
 /** Display title. */
-export const titleOf = (l: { titleEn: string }) => l.titleEn;
+export const titleOf = (item: { titleEn: string; titleUr?: string | null }, locale: Locale = "en") =>
+  (locale === "ur" && item.titleUr) || item.titleEn;
+
+export const cityLabel = (city: string, locale: Locale) =>
+  locale === "ur" ? cityByName(city)?.nameUr ?? city : city;
 
 /** Fills "{name}" placeholders in a translated string. */
-export const fmt = (s: string, vars: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (_, k) => String(vars[k] ?? `{${k}}`));
+export const fmt = (s: string, vars: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (_, k) => (k in vars ? `\u2068${vars[k]}\u2069` : `{${k}}`));
 
 /** Branches are all in Pakistan (UTC+5, no daylight saving): times are shown and picked in PKT. */
 export const PK_TZ = "Asia/Karachi";
-export function pkDateTime(iso: string | Date) {
-  return new Intl.DateTimeFormat("en-PK", {
+export function pkDateTime(iso: string | Date, locale: Locale = "en") {
+  return new Intl.DateTimeFormat(locale === "ur" ? "ur-PK" : "en-PK", {
     timeZone: PK_TZ, weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit",
   }).format(new Date(iso));
 }

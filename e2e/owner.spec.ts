@@ -1,6 +1,6 @@
 // Supplier journey on desktop: overview, finance with CSV, settings, and preparing an order.
 import { expect, test } from "@playwright/test";
-import { apiAs, dashboardLogin, DASHBOARD, expectAccessible, paidBooking } from "./support";
+import { apiAs, dashboardLogin, DASHBOARD, expectAccessible, expectNoHorizontalScroll, paidBooking } from "./support";
 
 const OWNER = "owner.bwp@demo.rentsathi.pk";
 
@@ -55,4 +55,24 @@ test("branch staff can't open another branch's order (U15)", async ({ page }) =>
   await page.goto(`${DASHBOARD}/owner/orders/${id}`);
   await expect(page.getByText("Not found", { exact: true })).toBeVisible();
   await expect(page.getByText("Jbl", { exact: false })).toHaveCount(0);
+});
+
+test("owner navigation, orders and agenda fit a 360 px Urdu screen", async ({ page }, info) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await dashboardLogin(page, "owner.bwp@demo.rentsathi.pk");
+  await page.goto(`${DASHBOARD}/owner`);
+  await page.getByRole("button", { name: "اردو" }).click();
+  await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+  await expect(page.getByRole("heading", { name: "جائزہ" })).toBeVisible();
+  await expectNoHorizontalScroll(page);
+  await page.screenshot({ path: info.outputPath("owner-ur-360.png"), fullPage: true });
+  await page.getByRole("button", { name: "مینو کھولیں" }).click();
+  await page.getByRole("link", { name: "آرڈرز", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "آرڈرز" })).toBeVisible();
+  await expectNoHorizontalScroll(page);
+  await page.getByRole("button", { name: "مینو کھولیں" }).click();
+  await page.getByRole("link", { name: "کیلنڈر", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "کیلنڈر" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "اس مدت کے اندراجات" })).toBeVisible();
+  await expectNoHorizontalScroll(page);
 });

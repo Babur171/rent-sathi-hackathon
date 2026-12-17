@@ -65,8 +65,27 @@ function Orders() {
       </div>
       {q.isError && <Alert tone="error">{q.error.message}</Alert>}
       {q.data && q.data.items.length === 0 && <Card><p className="text-muted">{t("ord.none")}</p></Card>}
+      {q.isPending && <p role="status" className="text-muted">{t("common.loading")}</p>}
+      {!!q.data?.items.length && (
+        <ul className="space-y-3 lg:hidden">
+          {q.data.items.map((order) => (
+            <li key={order.id}>
+              <Link href={`/owner/orders/${order.id}`} className="block rounded-2xl border border-line bg-surface p-4 hover:border-primary">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <bdi className="text-xs font-semibold text-primary">{order.reference}</bdi>
+                  <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${BOOKING_STYLE[order.status] ?? ""}`}>{t(`bs.${order.status}` as MessageKey)}</span>
+                </div>
+                <p className="mt-2 font-medium" dir="auto">{order.title}</p>
+                <p className="mt-1 break-words text-sm text-muted">{order.renter} · {order.branch}</p>
+                <p className="mt-1 text-sm text-muted"><bdi>{pkTime(order.startAt)}</bdi> – <bdi>{pkTime(order.endAt)}</bdi></p>
+                <p className="mt-2 text-sm font-semibold"><bdi>{money(order.total)}</bdi></p>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
       {q.data && q.data.items.length > 0 && (
-        <div className="overflow-x-auto rounded-lg border border-line bg-surface">
+        <div className="hidden overflow-x-auto rounded-2xl border border-line bg-surface lg:block">
           <table className="w-full text-sm">
             <thead className="bg-canvas text-start text-xs uppercase text-muted">
               <tr>

@@ -1,8 +1,9 @@
 // Demo catalog: categories (with Roman Urdu / Urdu synonyms) and 20 published listings.
-// Photos are generated placeholders, clearly labelled, until real equipment photography is added.
+// Seeded product imagery is illustrative demo material.
 import type { PrismaClient } from "@prisma/client";
 import sharp from "sharp";
 import { createHash } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import { putObject } from "../src/lib/storage";
 
 const R = (rupees: number) => rupees * 100; // to paisa
@@ -87,14 +88,27 @@ export async function seedCatalog(prisma: PrismaClient) {
     };
     const l = await prisma.listing.upsert({ where: { slug: s.slug }, update: {}, create: { slug: s.slug, ...data } });
 
-    if (!(await prisma.listingMedia.count({ where: { listingId: l.id } }))) {
-      const catName = CATEGORIES.find((c) => c.slug === s.cat)!.nameEn;
-      const img = await placeholder(s.titleEn, catName);
-      const key = `listing-photos/${createHash("sha256").update(s.slug).digest("hex").slice(0, 8)}-0000-4000-8000-${createHash("sha256").update(s.slug).digest("hex").slice(8, 20)}.webp`;
-      await putObject(key, img.data).catch((e: NodeJS.ErrnoException) => { if (e.code !== "EEXIST") throw e; });
-      await prisma.listingMedia.create({
-        data: { listingId: l.id, objectKey: key, sha256: createHash("sha256").update(img.data).digest("hex"), width: img.info.width, height: img.info.height },
+    const legacyHash = createHash("sha256").update(s.slug).digest("hex");
+    const imageKey = (hash: string) => `listing-photos/${hash.slice(0, 8)}-0000-4000-8000-${hash.slice(8, 20)}.webp`;
+    const legacyKey = imageKey(legacyHash);
+    const existing = await prisma.listingMedia.findMany({ where: { listingId: l.id }, select: { id: true, objectKey: true } });
+    if (!existing.length || (existing.length === 1 && existing[0]?.objectKey === legacyKey)) {
+      const illustrative = await readFile(new URL(`./demo-media/${s.slug}.webp`, import.meta.url)).catch((error: NodeJS.ErrnoException) => {
+        if (error.code !== "ENOENT") throw error;
+        return null;
       });
+      if (illustrative || !existing.length) {
+        const catName = CATEGORIES.find((c) => c.slug === s.cat)!.nameEn;
+        const img = illustrative
+          ? { data: illustrative, info: await sharp(illustrative).metadata() }
+          : await placeholder(s.titleEn, catName);
+        const sha256 = createHash("sha256").update(img.data).digest("hex");
+        const objectKey = illustrative ? imageKey(createHash("sha256").update(s.slug).update(img.data).digest("hex")) : legacyKey;
+        await putObject(objectKey, img.data).catch((e: NodeJS.ErrnoException) => { if (e.code !== "EEXIST") throw e; });
+        const media = { objectKey, sha256, width: img.info.width, height: img.info.height };
+        if (existing[0]) await prisma.listingMedia.update({ where: { id: existing[0].id }, data: media });
+        else await prisma.listingMedia.create({ data: { listingId: l.id, ...media } });
+      }
     }
 
     const prefix = s.slug.split("-").slice(0, 2).join("-").toUpperCase();

@@ -1,18 +1,21 @@
 "use client";
 import Link from "next/link";
+import { ArrowRight, Send, Sparkles } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { cityBySlug, type AskKey, type Recommendation, type RecommendResponse } from "@rentsathi/shared";
 import { api } from "@/lib/api";
 import { fmt, mediaUrl, money, pkDateTime, span, titleOf } from "@/lib/format";
 import { useI18n } from "@/components/i18n-provider";
+import { usePlace } from "@/components/place-provider";
+import { EquipmentImage } from "@/components/equipment-image";
+import { ResultReveal } from "@/components/result-reveal";
 import { methodKey } from "@/components/availability";
 import { Alert, Button, Card } from "@/components/ui";
 import type { MessageKey } from "@/i18n/messages";
 
 type Answers = { depositIncluded?: boolean; skip: AskKey[] };
 type Bubble = { from: "me" | "bot"; text: string };
-type Place = { city?: string; lat?: number; lng?: number };
 
 /** Quick replies send fixed Roman Urdu words the server's reader understands, whatever the UI language. */
 const QUICK: Record<Exclude<AskKey, "item" | "deposit">, { label: MessageKey; send: string }[]> = {
@@ -27,26 +30,20 @@ export default function AssistantPage() {
   const [answers, setAnswers] = useState<Answers>({ skip: [] });
   const [bubbles, setBubbles] = useState<Bubble[]>([]);
   const [text, setText] = useState("");
-  const [place, setPlace] = useState<Place>({});
-  const [feedback, setFeedback] = useState<"sent" | null>(null);
+  const { place } = usePlace();
   const endRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    try {
-      const saved = JSON.parse(localStorage.getItem("rs_last_place") ?? "{}");
-      if (saved && typeof saved === "object") setPlace(saved);
-    } catch { /* ignore */ }
-  }, []);
 
   const ask = useMutation({
     mutationFn: (body: { messages: string[]; answers: Answers }) =>
       api<RecommendResponse>("/recommendations", { method: "POST", body: JSON.stringify({ ...body, ...place }) }),
     onSuccess: (r) => {
       if (r.ask) setBubbles((b) => [...b, { from: "bot", text: t(`asst.ask.${r.ask}` as MessageKey) }]);
-      setFeedback(null);
+      feedback.reset();
     },
   });
-  useEffect(() => endRef.current?.scrollIntoView({ block: "nearest" }), [bubbles, ask.data]);
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ block: "nearest" });
+  }, [bubbles, ask.data]);
 
   const send = (msg: string, shown = msg, nextAnswers = answers) => {
     const next = msg ? [...messages, msg].slice(-8) : messages;
@@ -61,23 +58,22 @@ export default function AssistantPage() {
   const r = ask.data;
   const pending = r?.ask ?? null;
 
-  const rate = (helpful: boolean) => {
-    if (!r?.eventId) return;
-    api(`/recommendations/${r.eventId}/feedback`, { method: "POST", body: JSON.stringify({ helpful }) }).catch(() => {});
-    setFeedback("sent");
-  };
+  const feedback = useMutation({
+    mutationFn: (helpful: boolean) => api(`/recommendations/${r!.eventId}/feedback`, { method: "POST", body: JSON.stringify({ helpful }) }),
+  });
   const clicked = (id: string) => {
     if (r?.eventId) api(`/recommendations/${r.eventId}/feedback`, { method: "POST", body: JSON.stringify({ clickedId: id }), keepalive: true }).catch(() => {});
   };
 
   return (
-    <div className="mx-auto max-w-2xl space-y-4">
-      <header className="flex items-start justify-between gap-3">
+    <div className="mx-auto max-w-3xl space-y-4">
+      <header className="flex flex-wrap items-start justify-between gap-3 rounded-2xl border border-line bg-[#e9f4ee] p-5 sm:p-7">
         <div>
-          <h1 className="text-2xl font-semibold">{t("asst.title")}</h1>
+          <span className="mb-3 grid size-11 place-items-center rounded-xl bg-primary text-white"><Sparkles size={21} aria-hidden /></span>
+          <h1 className="text-3xl font-semibold tracking-tight">{t("asst.title")}</h1>
           <p className="text-muted">{t("asst.intro")}</p>
         </div>
-        {messages.length > 0 && <Button variant="ghost" onClick={reset}>{t("asst.startOver")}</Button>}
+        {messages.length > 0 && <Button variant="ghost" disabled={ask.isPending} onClick={reset}>{t("asst.startOver")}</Button>}
       </header>
 
       {messages.length === 0 && (
@@ -95,8 +91,8 @@ export default function AssistantPage() {
         ))}
       </ol>
 
-      {ask.isPending && <p className="text-sm text-muted">{t("common.loading")}</p>}
-      {ask.isError && <Alert tone="error">{t("asst.error")}</Alert>}
+      {ask.isPending && <p role="status" className="text-sm text-muted">{t("common.loading")}</p>}
+      {ask.isError && <Alert tone="error">{t("asst.error")} <Button variant="ghost" onClick={() => ask.mutate({ messages, answers })}>{t("common.retry")}</Button></Alert>}
 
       {pending && !ask.isPending && (
         <div className="flex flex-wrap gap-2">
@@ -119,16 +115,17 @@ export default function AssistantPage() {
       {r && !r.ask && !ask.isPending && <Results r={r} onClick={clicked} />}
 
       {r && !r.ask && !ask.isPending && r.eventId && (
-        <div className="flex items-center gap-2 text-sm">
-          {feedback ? <p className="text-muted">{t("asst.thanks")}</p> : (
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          {feedback.isSuccess ? <p className="text-muted">{t("asst.thanks")}</p> : (
             <>
               <span>{t("asst.helpful")}</span>
-              <Button variant="ghost" onClick={() => rate(true)}>{t("asst.yes")}</Button>
-              <Button variant="ghost" onClick={() => rate(false)}>{t("asst.no")}</Button>
+              <Button variant="ghost" disabled={feedback.isPending} onClick={() => feedback.mutate(true)}>{t("asst.yes")}</Button>
+              <Button variant="ghost" disabled={feedback.isPending} onClick={() => feedback.mutate(false)}>{t("asst.no")}</Button>
             </>
           )}
         </div>
       )}
+      {feedback.isError && <Alert tone="error">{t("asst.error")}</Alert>}
       {r && !r.ask && <p className="text-xs text-muted">{t("asst.matcher")}</p>}
 
       <form
@@ -144,15 +141,18 @@ export default function AssistantPage() {
         <label htmlFor="asst-input" className="sr-only">{t("asst.placeholder")}</label>
         <input id="asst-input" value={text} onChange={(e) => setText(e.target.value)} maxLength={500} placeholder={t("asst.placeholder")}
           className="min-h-11 min-w-0 flex-1 rounded-md border border-line bg-surface px-3" dir="auto" />
-        <Button type="submit" disabled={!text.trim() || ask.isPending}>{t("asst.send")}</Button>
+        <Button type="submit" disabled={!text.trim() || ask.isPending}><Send size={16} className="rtl:-scale-x-100" aria-hidden />{t("asst.send")}</Button>
       </form>
       <div ref={endRef} />
+      <Link href="/search" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-primary hover:underline">
+        {t("saved.browse")}<ArrowRight size={16} className="rtl:-scale-x-100" aria-hidden />
+      </Link>
     </div>
   );
 }
 
 function Results({ r, onClick }: { r: RecommendResponse; onClick: (id: string) => void }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const f = r.filters;
   const city = f.city ? cityBySlug(f.city) : undefined;
   return (
@@ -161,8 +161,8 @@ function Results({ r, onClick }: { r: RecommendResponse; onClick: (id: string) =
         <h2 className="font-semibold">{t("asst.understood")}</h2>
         <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
           <dt className="text-muted">{t("asst.f.what")}</dt><dd>{f.terms.join(", ")}</dd>
-          {city && <><dt className="text-muted">{t("asst.f.city")}</dt><dd>{city.nameEn}</dd></>}
-          {f.start && <><dt className="text-muted">{t("asst.f.start")}</dt><dd>{pkDateTime(f.start)}</dd></>}
+          {city && <><dt className="text-muted">{t("asst.f.city")}</dt><dd>{locale === "ur" ? city.nameUr : city.nameEn}</dd></>}
+          {f.start && <><dt className="text-muted">{t("asst.f.start")}</dt><dd>{pkDateTime(f.start, locale)}</dd></>}
           {f.durationMinutes && <><dt className="text-muted">{t("asst.f.duration")}</dt><dd>{span(f.durationMinutes, t)}</dd></>}
           {f.budget !== null && (
             <><dt className="text-muted">{t("asst.f.budget")}</dt>
@@ -182,13 +182,13 @@ function Results({ r, onClick }: { r: RecommendResponse; onClick: (id: string) =
       {r.results.length > 0 && (
         <section className="space-y-2">
           <h2 className="font-semibold">{t("asst.results")}</h2>
-          {r.results.map((x) => <Match key={x.id} x={x} onClick={onClick} />)}
+          {r.results.map((x, index) => <ResultReveal key={x.id} index={index} requested><Match x={x} onClick={onClick} /></ResultReveal>)}
         </section>
       )}
       {r.packages.length > 0 && (
         <section className="space-y-2">
           <h2 className="font-semibold">{t("asst.packages")}</h2>
-          {r.packages.map((x) => <Match key={x.id} x={x} onClick={onClick} />)}
+          {r.packages.map((x, index) => <ResultReveal key={x.id} index={index} requested><Match x={x} onClick={onClick} /></ResultReveal>)}
         </section>
       )}
     </div>
@@ -197,7 +197,7 @@ function Results({ r, onClick }: { r: RecommendResponse; onClick: (id: string) =
 
 /** One match with reasons built only from catalog facts the server returned. */
 function Match({ x, onClick }: { x: Recommendation; onClick: (id: string) => void }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const f = x.facts;
   const m = (v: number) => money(v);
   const reasons = [
@@ -213,13 +213,12 @@ function Match({ x, onClick }: { x: Recommendation; onClick: (id: string) => voi
   const href = x.kind === "package" ? `/packages/${x.slug}` : `/equipment/${x.slug}`;
   const photo = mediaUrl(x.photo);
   return (
-    <Link href={href} onClick={() => onClick(x.id)} className="flex gap-3 rounded-lg border border-line bg-surface p-3 hover:border-primary">
-      <div className="size-20 shrink-0 overflow-hidden rounded bg-canvas">
-        {/* eslint-disable-next-line @next/next/no-img-element -- served by the API host */}
-        {photo && <img src={photo} alt="" className="h-full w-full object-cover" />}
+    <Link href={href} onClick={() => onClick(x.id)} className="flex gap-3 rounded-2xl border border-line bg-surface p-3 hover:border-primary">
+      <div className="relative size-20 shrink-0 overflow-hidden rounded-xl bg-canvas">
+        <EquipmentImage src={photo} sizes="80px" />
       </div>
       <div className="min-w-0 flex-1 text-sm">
-        <h3 className="font-semibold">{titleOf(x)}</h3>
+        <h3 className="font-semibold">{titleOf(x, locale)}</h3>
         <ul className="mt-1 space-y-0.5 text-muted">{reasons.map((s) => <li key={s}>• {s}</li>)}</ul>
       </div>
     </Link>

@@ -116,6 +116,7 @@ export const updateUnitSchema = unitSchema.partial().extend({ version: z.number(
 
 // ---------- Public search ----------
 
+const searchTime = z.string().datetime({ offset: true }).transform((value) => new Date(value));
 const boolish = z.enum(["true", "false"]).transform((v) => v === "true");
 
 export const searchQuerySchema = z
@@ -126,6 +127,8 @@ export const searchQuerySchema = z
     radiusKm: z.coerce.number().int().min(1).max(500).default(25),
     category: z.string().max(60).optional(),
     q: z.string().trim().max(120).optional(),
+    start: searchTime.optional(),
+    end: searchTime.optional(),
     maxDailyRate: z.coerce.number().int().positive().optional(),
     maxHourlyRate: z.coerce.number().int().positive().optional(),
     maxDeposit: z.coerce.number().int().nonnegative().optional(),
@@ -135,7 +138,12 @@ export const searchQuerySchema = z
     limit: z.coerce.number().int().min(1).max(50).default(20),
   })
   .strict()
-  .refine((v) => (v.lat === undefined) === (v.lng === undefined), { message: "Send both lat and lng", path: ["lat"] });
+  .refine((v) => (v.lat === undefined) === (v.lng === undefined), { message: "Send both lat and lng", path: ["lat"] })
+  .refine((v) => {
+    if (!v.start || !v.end) return !v.start && !v.end;
+    const duration = v.end.getTime() - v.start.getTime();
+    return duration >= 3_600_000 && duration <= 30 * 86_400_000 && v.start.getTime() % 1_800_000 === 0 && v.end.getTime() % 1_800_000 === 0;
+  }, { message: "Choose a rental window between one hour and 30 days, on half-hour boundaries", path: ["end"] });
 export type SearchQuery = z.infer<typeof searchQuerySchema>;
 
 export interface ListingCard {

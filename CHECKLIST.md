@@ -12,9 +12,9 @@ A feature is marked done only when its success and failure paths work against Po
 - [x] Auth API: register (signs in immediately), login, logout, recover, reset, /me, sessions list/revoke (Argon2id, HttpOnly cookies, rotation, Origin-based CSRF, DB-backed throttling, generic recovery)
 - [x] **No email verification / OTP** (product decision 2026-12-17; spec items "verify email" and "verified contacts" intentionally dropped)
 - [x] Authorization: platform-role guard; membership + branch-scope check with audited 404 denial (U15 groundwork)
-- [x] Interface text in one English dictionary per app (Urdu interface removed on 2026-12-17 at the owner's request)
+- [x] English and Urdu dictionaries for both apps, with a persistent language switch, document-level RTL and a self-hosted Urdu font
 - [x] Renter app: /auth (sign in / register, keeps `next`), /auth/recover, /auth/reset, /account (language, devices, sign out)
-- [x] Dashboard: /login, role-aware sidebar (owner / platform), renter-view switch, admin gate; unbuilt pages shown disabled with "Coming soon"
+- [x] Dashboard: /login, role-aware sidebar and mobile navigation, renter-view switch, admin gate
 - [x] Repeatable seed: 8 users for every role, 2 suppliers, branches in Bahawalpur, Lahore, Karachi
 - [x] Integration tests on isolated `rentsathi_test` DB
 - [ ] MFA (TOTP) for privileged staff — scheduled with the admin workspace (phase 2)
@@ -30,11 +30,11 @@ A feature is marked done only when its success and failure paths work against Po
 - [x] Material changes (title, description, category, specs, photos) on a live listing send it back to review; price changes don't
 - [x] Photos: real-byte check, resize ≤1600px, WebP, EXIF/GPS stripped; draft photos private
 - [x] Units with org-unique asset tags, condition and status; composite FKs enforce same-tenant branch/listing/unit
-- [x] Public search: city (no GPS) or GPS radius (earthdistance + GiST), full-text + trigram + category synonyms, max daily rate, max deposit, delivery, sort by relevance/distance/price, keyset cursor (≤50), rounded distances, no private address
+- [x] Public search: city (no GPS) or GPS radius (earthdistance + GiST), full-text + trigram + category synonyms, optional rental window, max daily rate, max deposit, delivery, sort by relevance/distance/price, keyset cursor (≤50), rounded distances, no private address
 - [x] Listing detail, favorites (synced via DB, unavailable items flagged)
-- [x] Renter app: home (city picker, GPS with decline fallback, categories, nearby), /search (filters in URL, load more, wider radius / other cities on empty), /equipment/[slug] (gallery, specs, terms, save, disabled Reserve with explanation), /saved
+- [x] Renter app: home (task and date search, city picker, GPS fallback, categories, nearby listings, kits, recently viewed), /search (URL filters, load more, wider radius, other cities), /equipment/[slug] (accessible swipe gallery, specs, terms, save), /saved
 - [x] Dashboard: /owner/start, /owner/inventory, /owner/inventory/[id] (editor, photos, units, checklist, actions), /admin (supplier approvals, listing reviews)
-- [x] Seed: 20 published listings across Bahawalpur, Lahore, Karachi with 50 units and placeholder photos
+- [x] Seed: 20 published listings across Bahawalpur, Lahore, Karachi with 50 units and illustrative demo photos
 - [x] Tests: 14 unit + 34 integration (U01, U03, U15, U17 covered)
 
 ### 3b — done
@@ -132,3 +132,10 @@ A feature is marked done only when its success and failure paths work against Po
 - [x] Production integration requirements ([docs/production-integrations.md](docs/production-integrations.md)) and final report ([docs/release-report.md](docs/release-report.md))
 - [x] Totals: 90 integration, 35 shared unit, 7 e2e — all passing
 - [ ] Not run (blocked by the safety review): restore over the live database without `--replace-live`, and restore from a corrupted backup. Run them on a disposable host
+
+## UI and localization refresh
+
+- [x] Shared visual tokens, reusable shadcn controls, keyboard-operable filter and date sheets, reduced-motion behavior and a development-only component preview.
+- [x] PostgreSQL-backed task and date search, favorite rollback and persistence, assistant recommendations, and Urdu checkout with verified simulated payment.
+- [x] Marketplace reflow at 320, 360, 390, 768, 1024 and 1440 px in English and Urdu, including 200% zoom emulation. The owner agenda and order list were verified at 360 px.
+- [x] Typecheck, lint, production builds, 35 unit tests, 90 PostgreSQL integration tests and 12 Playwright journeys passed. The throttled 360 px production home check measured 1.48 seconds LCP and zero CLS in one local lab run.

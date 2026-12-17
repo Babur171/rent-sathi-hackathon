@@ -1,10 +1,11 @@
 "use client";
 import { useState } from "react";
 import Link from "next/link";
+import { CalendarClock, CircleAlert, PackageCheck, Truck } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { Shell } from "@/components/shell";
 import { useI18n } from "@/components/i18n-provider";
-import { Alert, Card } from "@/components/ui";
+import { Alert, Button, Card } from "@/components/ui";
 import { api } from "@/lib/api";
 import { fmt, money, pkTime, useOrg } from "@/lib/owner";
 import { periodRange, pkToday, scopeQuery, type Metrics, type Period, type Task } from "@/lib/ops";
@@ -39,9 +40,9 @@ function Overview() {
   const d = m.data;
 
   return (
-    <div className="max-w-5xl space-y-5">
+    <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <h1 className="text-2xl font-semibold">{t("ov.title")}</h1>
+        <div><h1 className="text-3xl font-semibold tracking-tight">{t("ov.title")}</h1><p dir="auto" className="text-start text-sm text-muted">{org.name}</p></div>
         <div className="flex flex-wrap gap-3 text-sm">
           {org.branches.length > 1 && (
             <label className="space-y-1">
@@ -61,27 +62,35 @@ function Overview() {
         </div>
       </div>
 
-      {m.isError && <Alert tone="error">{m.error.message}</Alert>}
+      {m.isError && <Alert tone="error">{m.error.message} <Button variant="ghost" onClick={() => m.refetch()}>{t("common.retry")}</Button></Alert>}
       {!d && !m.isError && <p className="text-muted">{t("common.loading")}</p>}
       {d && (
         <>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <Stat label={t("ov.pickups")} value={d.today.pickups} />
-            <Stat label={t("ov.returns")} value={d.today.returns} />
-            <Stat label={t("ov.overdue")} value={d.overdue} tone={d.overdue > 0 ? "danger" : undefined} />
-            <Stat label={t("ov.available")} value={`${d.units.availableNow} / ${d.units.total}`} hint={d.units.inRepair ? fmt(t("ov.inRepair"), { n: d.units.inRepair }) : undefined} />
-          </div>
-          <div className="grid gap-3 sm:grid-cols-3">
-            <Stat label={t("ov.utilization")} value={d.utilization === null ? t("ov.na") : `${Math.round(d.utilization * 100)}%`} hint={d.utilization === null ? t("ov.naHint") : t("ov.utilHint")} />
-            <Stat label={t("ov.earnings")} value={money(d.netEarnings)} hint={t("ov.earningsHint")} />
-            <Stat label={t("ov.pending")} value={d.pendingPayouts === null ? "—" : money(d.pendingPayouts)} hint={d.pendingPayouts === null ? t("ov.pendingStaff") : undefined} />
-          </div>
+          <section aria-labelledby="overview-today">
+            <h2 id="overview-today" className="mb-2 text-sm font-semibold text-muted">{t("ov.today")}</h2>
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+              <Stat icon={<Truck size={17} aria-hidden />} label={t("ov.pickups")} value={d.today.pickups} />
+              <Stat icon={<CalendarClock size={17} aria-hidden />} label={t("ov.returns")} value={d.today.returns} />
+              <Stat icon={<CircleAlert size={17} aria-hidden />} label={t("ov.overdue")} value={d.overdue} tone={d.overdue > 0 ? "danger" : undefined} />
+              <Stat icon={<PackageCheck size={17} aria-hidden />} label={t("ov.available")} value={`${d.units.availableNow} / ${d.units.total}`} hint={d.units.inRepair ? fmt(t("ov.inRepair"), { n: d.units.inRepair }) : undefined} />
+            </div>
+          </section>
+          <section aria-labelledby="overview-performance">
+            <h2 id="overview-performance" className="mb-2 text-sm font-semibold text-muted">{t("ov.performance")}</h2>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <Stat label={t("ov.utilization")} value={d.utilization === null ? t("ov.na") : `${Math.round(d.utilization * 100)}%`} hint={d.utilization === null ? t("ov.naHint") : t("ov.utilHint")} ratio={d.utilization} />
+              <Stat label={t("ov.earnings")} value={money(d.netEarnings)} hint={t("ov.earningsHint")} />
+              <Stat label={t("ov.pending")} value={d.pendingPayouts === null ? "—" : money(d.pendingPayouts)} hint={d.pendingPayouts === null ? t("ov.pendingStaff") : undefined} />
+            </div>
+          </section>
           {d.overdue > 0 && <Alert tone="error">{t("ov.overdue")}: {d.overdue}. <Link href="/owner/orders" className="underline">{t("ov.seeOrders")}</Link></Alert>}
         </>
       )}
 
       <Card>
         <h2 className="mb-2 font-semibold">{t("ov.van")}</h2>
+        {van.isError && <Alert tone="error">{van.error.message} <Button variant="ghost" onClick={() => van.refetch()}>{t("common.retry")}</Button></Alert>}
+        {van.isPending && <p role="status" className="text-sm text-muted">{t("common.loading")}</p>}
         {van.data?.items.length === 0 && <p className="text-sm text-muted">{t("ov.noVan")}</p>}
         <ul className="divide-y divide-line text-sm">
           {van.data?.items.map((x) => (
@@ -99,11 +108,14 @@ function Overview() {
   );
 }
 
-function Stat({ label, value, hint, tone }: { label: string; value: string | number; hint?: string; tone?: "danger" }) {
+function Stat({ label, value, hint, tone, icon, ratio }: { label: string; value: string | number; hint?: string; tone?: "danger"; icon?: React.ReactNode; ratio?: number | null }) {
   return (
     <Card className="space-y-1">
-      <p className="text-sm text-muted">{label}</p>
-      <p className={`text-2xl font-semibold ${tone === "danger" ? "text-danger" : ""}`} dir="ltr">{value}</p>
+      <p className="flex items-start justify-between gap-2 text-sm font-medium text-muted">
+        {label}{icon && <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-[#e4f3ec] text-primary">{icon}</span>}
+      </p>
+      <p className={`text-2xl font-semibold ${tone === "danger" ? "text-danger" : ""}`}><bdi>{value}</bdi></p>
+      {ratio != null && <div className="h-1.5 overflow-hidden rounded-full bg-line" aria-hidden><div className="h-full bg-primary" style={{ width: `${Math.min(1, Math.max(0, ratio)) * 100}%` }} /></div>}
       {hint && <p className="text-xs text-muted">{hint}</p>}
     </Card>
   );

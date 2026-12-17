@@ -11,3 +11,4 @@ export * from "./assistant";
 export * from "./schemas/booking";
 export * from "./schemas/custody";
 export * from "./schemas/operations";
+export * from "./locale";
