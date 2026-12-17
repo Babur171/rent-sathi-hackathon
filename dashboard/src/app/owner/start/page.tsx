@@ -1,4 +1,6 @@
 "use client";
+import { Store as HeadingIcon } from "lucide-react";
+import { WorkspaceHeading } from "@/components/workspace-heading";
 import Link from "next/link";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
@@ -30,7 +32,7 @@ function Start() {
   return (
     <div className="max-w-2xl space-y-6">
       <header>
-        <h1 className="text-2xl font-semibold">{t("onb.title")}</h1>
+        <WorkspaceHeading icon={HeadingIcon}>{t("onb.title")}</WorkspaceHeading>
         <p className="text-muted">{t("onb.intro")}</p>
       </header>
       {org ? <Existing org={org} /> : <CreateForm />}

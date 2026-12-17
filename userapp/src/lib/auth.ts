@@ -8,6 +8,8 @@ import { api, ApiRequestError } from "./api";
 export function useMe() {
   return useQuery({
     queryKey: ["me"],
+    retry: false,
+    staleTime: 60_000,
     queryFn: async () => {
       try {
         return await api<MeResponse>("/me");

@@ -1,4 +1,6 @@
 "use client";
+import { Layers as HeadingIcon } from "lucide-react";
+import { WorkspaceHeading } from "@/components/workspace-heading";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -55,7 +57,7 @@ function Packages() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-2xl font-semibold">{t("pk.title")}</h1>
+        <WorkspaceHeading icon={HeadingIcon}>{t("pk.title")}</WorkspaceHeading>
         <Button onClick={() => setCreating((v) => !v)} aria-expanded={creating}>{t("pk.new")}</Button>
       </div>
 
@@ -82,13 +84,13 @@ function Packages() {
 
       {list.isError && <Alert tone="error">{list.error.message} <Button variant="ghost" onClick={() => list.refetch()}>{t("common.retry")}</Button></Alert>}
       {list.isPending && <p className="text-muted">{t("common.loading")}</p>}
-      {list.data?.items.length === 0 && <Card><p className="text-muted">{t("pk.empty")}</p></Card>}
+      {list.data?.items.length === 0 && <Card className="rs-queue-empty"><HeadingIcon size={26} strokeWidth={1.5} aria-hidden /><p>{t("pk.empty")}</p></Card>}
       {list.data && list.data.items.length > 0 && (
-        <ul className="divide-y divide-line rounded-lg border border-line bg-surface">
+        <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {list.data.items.map((p) => (
             <li key={p.id}>
-              <Link href={`/owner/packages/${p.id}`} className="flex min-h-14 flex-wrap items-center gap-3 px-4 py-3 hover:bg-canvas">
-                <span className="flex-1 font-medium">{p.titleEn}</span>
+              <Link href={`/owner/packages/${p.id}`} className="flex h-full min-h-36 flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl border border-line bg-surface px-5 py-4 hover:border-primary">
+                <span className="w-full text-xl font-semibold tracking-tight">{p.titleEn}</span>
                 <span className="text-sm text-muted">{branchName(p.branchId)}</span>
                 <span className="text-sm text-muted">{fmt(t("pk.itemsCount"), { n: p.items.filter((i) => !i.optional).reduce((s, i) => s + i.quantity, 0) })}</span>
                 {p.discountBps > 0 && <span className="text-sm text-primary" dir="ltr">−{p.discountBps / 100}%</span>}

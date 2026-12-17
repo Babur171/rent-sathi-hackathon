@@ -1,4 +1,6 @@
 "use client";
+import { Boxes as HeadingIcon } from "lucide-react";
+import { WorkspaceHeading } from "@/components/workspace-heading";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -66,7 +68,7 @@ function Inventory() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-2xl font-semibold">{t("inv.title")}</h1>
+        <WorkspaceHeading icon={HeadingIcon}>{t("inv.title")}</WorkspaceHeading>
         <div className="flex gap-2">
           <select value={status} onChange={(e) => setStatus(e.target.value)} aria-label={t("common.status")}
             className="min-h-11 rounded-md border border-line bg-surface px-2">
@@ -104,7 +106,7 @@ function Inventory() {
 
       {list.isError && <Alert tone="error">{list.error.message} <Button variant="ghost" onClick={() => list.refetch()}>{t("common.retry")}</Button></Alert>}
       {list.isPending && <p className="text-muted">{t("common.loading")}</p>}
-      {list.data?.items.length === 0 && <Card><p className="text-muted">{t("inv.empty")}</p></Card>}
+      {list.data?.items.length === 0 && <Card className="rs-queue-empty"><HeadingIcon size={26} strokeWidth={1.5} aria-hidden /><p>{t("inv.empty")}</p></Card>}
 
       {!!list.data?.items.length && (
         <div className="overflow-x-auto rounded-lg border border-line bg-surface">

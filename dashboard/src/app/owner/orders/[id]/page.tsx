@@ -1,4 +1,6 @@
 "use client";
+import { ClipboardList as HeadingIcon } from "lucide-react";
+import { WorkspaceHeading } from "@/components/workspace-heading";
 import { useRef, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -73,7 +75,7 @@ function Order() {
     <div className="max-w-4xl space-y-4">
       <Link href="/owner/orders" className="text-sm text-primary underline">← {t("ord.back")}</Link>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-2xl font-semibold" dir="ltr">{o.reference}</h1>
+        <WorkspaceHeading icon={HeadingIcon} dir="ltr">{o.reference}</WorkspaceHeading>
         <span className={`rounded-full px-3 py-1 text-sm font-medium ${BOOKING_STYLE[o.status] ?? ""}`}>{t(`bs.${o.status}` as MessageKey)}</span>
       </div>
       {err && <Alert tone="error">{err}</Alert>}

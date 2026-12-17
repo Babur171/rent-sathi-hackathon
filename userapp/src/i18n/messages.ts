@@ -191,7 +191,7 @@ const en = {
   "compare.item": "Item",
   "asst.title": "Rental assistant",
   "asst.intro": "Tell me what you need, where, when and your budget, in English, Urdu or Roman Urdu.",
-  "asst.example": "Bahawalpur mein kal 4 ghantay ke liye projector chahiye, budget 3000",
+  "asst.example": "I need a projector in Bahawalpur tomorrow for 4 hours, budget 3000",
   "asst.tryExample": "Try an example",
   "asst.placeholder": "Type your request…",
   "asst.send": "Send",

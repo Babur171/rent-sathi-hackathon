@@ -66,18 +66,19 @@ export default function AssistantPage() {
   };
 
   return (
-    <div className="mx-auto max-w-3xl space-y-4">
-      <header className="flex flex-wrap items-start justify-between gap-3 rounded-2xl border border-line bg-accent p-5 sm:p-7">
+    <div className="rs-assistant">
+      <header className="rs-assistant-intro">
         <div>
           <span className="mb-3 grid size-11 place-items-center rounded-xl bg-primary text-primary-fg"><Sparkles size={21} aria-hidden /></span>
-          <h1 className="text-3xl font-semibold tracking-tight">{t("asst.title")}</h1>
+          <h1 className="rs-title text-3xl font-semibold tracking-tight">{t("asst.title")}</h1>
           <p className="text-muted">{t("asst.intro")}</p>
         </div>
         {messages.length > 0 && <Button variant="ghost" disabled={ask.isPending} onClick={reset}>{t("asst.startOver")}</Button>}
       </header>
 
+      <div className="rs-conversation space-y-4">
       {messages.length === 0 && (
-        <button onClick={() => send(t("asst.example"))} className="min-h-11 rounded-lg border border-dashed border-line bg-surface p-3 text-start text-sm hover:border-primary">
+        <button onClick={() => send(t("asst.example"))} className="min-h-11 rounded-2xl border border-line bg-accent px-5 py-4 text-start text-sm hover:border-primary">
           <span className="block text-xs text-muted">{t("asst.tryExample")}</span>
           {t("asst.example")}
         </button>
@@ -147,6 +148,7 @@ export default function AssistantPage() {
       <Link href="/search" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-primary hover:underline">
         {t("saved.browse")}<ArrowRight size={16} className="rtl:-scale-x-100" aria-hidden />
       </Link>
+      </div>
     </div>
   );
 }
@@ -211,7 +213,7 @@ function Match({ x, onClick }: { x: Recommendation; onClick: (id: string) => voi
     f.deliveryFee !== null ? fmt(t("why.delivery"), { fee: m(f.deliveryFee) }) : null,
   ].filter((s): s is string => !!s);
   const href = x.kind === "package" ? `/packages/${x.slug}` : `/equipment/${x.slug}`;
-  const photo = mediaUrl(x.photo);
+  const photo = mediaUrl(x.photo, x.slug);
   return (
     <Link href={href} onClick={() => onClick(x.id)} className="flex gap-3 rounded-2xl border border-line bg-surface p-3 hover:border-primary">
       <div className="relative size-20 shrink-0 overflow-hidden rounded-xl bg-canvas">

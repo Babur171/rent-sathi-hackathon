@@ -42,7 +42,7 @@ export default function AccountPage() {
   if (!me.data)
     return (
       <Card className="mx-auto max-w-md space-y-4">
-        <h1 className="text-2xl font-semibold">{t("account.title")}</h1>
+        <h1 className="rs-title text-2xl font-semibold">{t("account.title")}</h1>
         <p>{t("account.signedOut")}</p>
         <Link href="/auth?next=/account" className="inline-flex min-h-11 items-center rounded-md bg-primary px-4 font-medium text-primary-fg">{t("common.signIn")}</Link>
       </Card>
@@ -52,11 +52,12 @@ export default function AccountPage() {
   const fmt = new Intl.DateTimeFormat(locale === "ur" ? "ur-PK" : "en-PK", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Karachi" });
   return (
     <div className="mx-auto max-w-2xl space-y-4">
-      <h1 className="text-2xl font-semibold">{t("account.title")}</h1>
+      <h1 className="rs-title text-2xl font-semibold">{t("account.title")}</h1>
 
-      <Card className="space-y-2">
-        <p className="text-lg font-medium">{u.name}</p>
-        <p className="break-all text-muted"><bdi>{u.email}</bdi></p>
+      <Card className="flex flex-wrap items-center gap-4">
+        <span aria-hidden className="grid size-14 place-items-center rounded-2xl bg-accent text-2xl font-semibold text-primary">{Array.from(u.name)[0]?.toUpperCase()}</span>
+        <div className="min-w-0"><p className="text-xl font-semibold">{u.name}</p>
+        <p className="break-all text-muted"><bdi>{u.email}</bdi></p></div>
       </Card>
 
       <Card>

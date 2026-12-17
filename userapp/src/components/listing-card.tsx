@@ -18,16 +18,16 @@ export function ListingCard({ item, window, eager }: { item: Listing; window?: s
   const href = `/equipment/${item.slug}${window ? `?${window}` : ""}`;
   const rate = item.dailyRate ?? item.hourlyRate;
   return (
-    <article className="group relative h-full min-w-0 rounded-2xl border border-line bg-surface shadow-[0_2px_4px_#142a2505] motion-safe:transition-[transform,box-shadow] motion-safe:duration-150 [@media(hover:hover)]:hover:shadow-md motion-safe:[@media(hover:hover)]:hover:-translate-y-0.5">
+    <article className="group relative h-full min-w-0 rounded-3xl border border-line bg-surface p-1.5 shadow-sm motion-safe:transition-[transform,box-shadow] motion-safe:duration-150 [@media(hover:hover)]:hover:shadow-md motion-safe:[@media(hover:hover)]:hover:-translate-y-0.5">
       <Link href={href} className="block h-full overflow-hidden rounded-2xl">
-        <div className="relative aspect-[4/3] overflow-hidden bg-accent">
-          <EquipmentImage src={mediaUrl(item.photo)} sizes="(min-width: 1024px) 24vw, (min-width: 640px) 45vw, 92vw" eager={eager}
+        <div className="relative aspect-[4/3] overflow-hidden rounded-[1.15rem] bg-accent">
+          <EquipmentImage src={mediaUrl(item.photo, item.slug)} sizes="(min-width: 1024px) 24vw, (min-width: 640px) 45vw, 92vw" eager={eager}
             className="motion-safe:transition-transform motion-safe:duration-150 motion-safe:[@media(hover:hover)]:group-hover:scale-[1.025]" />
           {window && <span className="absolute bottom-3 start-3 rounded-full bg-surface px-3 py-1 text-xs font-semibold text-primary">{t("card.available")}</span>}
         </div>
         <div className="space-y-2 p-3.5 sm:p-4">
           <div className="flex items-start gap-2">
-            <h3 dir="auto" className="line-clamp-2 min-w-0 flex-1 text-start font-semibold leading-snug group-hover:text-primary">{name}</h3>
+            <h3 dir="auto" className="line-clamp-2 min-w-0 flex-1 text-start text-lg font-semibold tracking-tight leading-snug group-hover:text-primary">{name}</h3>
             {item.rating && <span className="flex shrink-0 items-center gap-1 text-xs text-muted"><Star size={13} aria-hidden /><bdi>{item.rating.average} ({item.rating.count})</bdi></span>}
           </div>
           <p className="flex items-center gap-1.5 text-xs text-muted">

@@ -1,4 +1,6 @@
 "use client";
+import { Boxes as HeadingIcon } from "lucide-react";
+import { WorkspaceHeading } from "@/components/workspace-heading";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -160,7 +162,7 @@ function Editor() {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <Link href="/owner/inventory" className="text-sm text-primary underline">← {t("inv.title")}</Link>
-          <h1 className="text-2xl font-semibold">{l.titleEn}</h1>
+          <WorkspaceHeading icon={HeadingIcon}>{l.titleEn}</WorkspaceHeading>
         </div>
         <StatusBadge status={l.status} />
       </div>
@@ -188,9 +190,14 @@ function Editor() {
         {org?.approvalStatus !== "APPROVED" && <p className="w-full text-sm text-pending">{t("inv.notApproved")}</p>}
       </Card>
 
+      <nav aria-label={t("ed.details")} className="rs-section-nav">
+        {(["checklist", "details", "pricing", "rules", "fulfillment", "photos", "units"] as const).map((section) =>
+          <a key={section} href={`#inventory-${section}`}>{t(`ed.${section}`)}</a>)}
+      </nav>
+
       {/* Publication checklist */}
       <Card>
-        <h2 className="mb-2 font-semibold">{t("ed.checklist")}</h2>
+        <h2 id="inventory-checklist" className="mb-2 font-semibold">{t("ed.checklist")}</h2>
         {l.publicationIssues.length === 0 ? (
           <p className="text-success">✓ {t("ed.ready")}</p>
         ) : (
@@ -201,7 +208,7 @@ function Editor() {
 
       <form onSubmit={(e) => { e.preventDefault(); setMessage(null); save.mutate(); }} className="space-y-4">
         <Card className="space-y-4">
-          <h2 className="font-semibold">{t("ed.details")}</h2>
+          <h2 id="inventory-details" className="font-semibold">{t("ed.details")}</h2>
           {text("titleEn", "ed.titleEn", { maxLength: 100 })}
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="block space-y-1 text-sm">
@@ -236,19 +243,19 @@ function Editor() {
         </Card>
 
         <Card className="space-y-4">
-          <h2 className="font-semibold">{t("ed.pricing")}</h2>
+          <h2 id="inventory-pricing" className="font-semibold">{t("ed.pricing")}</h2>
           <div className="grid gap-4 sm:grid-cols-3">
             {text("hourlyRate", "ed.hourly", { type: "number", min: 1, dir: "ltr", inputMode: "numeric" })}
             {text("dailyRate", "ed.daily", { type: "number", min: 1, dir: "ltr", inputMode: "numeric" })}
             {text("deposit", "ed.deposit", { type: "number", min: 0, dir: "ltr", inputMode: "numeric" })}
           </div>
-          <h2 className="font-semibold">{t("ed.rules")}</h2>
+          <h2 id="inventory-rules" className="font-semibold">{t("ed.rules")}</h2>
           <div className="grid gap-4 sm:grid-cols-3">
             {text("minDurationMinutes", "ed.minDuration", { type: "number", min: 30, step: 30, dir: "ltr" })}
             {text("prepBufferMinutes", "ed.prep", { type: "number", min: 0, dir: "ltr" })}
             {text("turnaroundMinutes", "ed.turnaround", { type: "number", min: 0, dir: "ltr" })}
           </div>
-          <h2 className="font-semibold">{t("ed.fulfillment")}</h2>
+          <h2 id="inventory-fulfillment" className="font-semibold">{t("ed.fulfillment")}</h2>
           <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" className="size-5" checked={!!form.selfPickup} onChange={set("selfPickup")} disabled={archived} /> {t("ed.selfPickup")}</label>
           <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" className="size-5" checked={!!form.delivery} onChange={set("delivery")} disabled={archived} /> {t("ed.delivery")}</label>
           {form.delivery && <div className="max-w-xs">{text("deliveryFee", "ed.deliveryFee", { type: "number", min: 0, dir: "ltr" })}</div>}
@@ -259,7 +266,7 @@ function Editor() {
 
       {/* Photos */}
       <Card className="space-y-3">
-        <h2 className="font-semibold">{t("ed.photos")} <span className="text-sm font-normal text-muted" dir="ltr">({l.media.length}/10)</span></h2>
+        <h2 id="inventory-photos" className="font-semibold">{t("ed.photos")} <span className="text-sm font-normal text-muted" dir="ltr">({l.media.length}/10)</span></h2>
         <p className="text-sm text-muted">{t("ed.photosHint")}</p>
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           {l.media.map((m, i) => (
@@ -287,7 +294,7 @@ function Editor() {
 
       {/* Units */}
       <Card className="space-y-3">
-        <h2 className="font-semibold">{t("ed.units")}</h2>
+        <h2 id="inventory-units" className="font-semibold">{t("ed.units")}</h2>
         <p className="text-sm text-muted">{t("ed.unitsHint")}</p>
         {l.units.length > 0 && (
           <table className="w-full text-sm">

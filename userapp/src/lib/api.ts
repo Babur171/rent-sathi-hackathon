@@ -19,7 +19,10 @@ export class ApiRequestError extends Error {
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const headers = new Headers(init?.headers);
   if (init?.body && !headers.has("content-type")) headers.set("content-type", "application/json");
+  const timeout = init?.method && init.method !== "GET" ? undefined : AbortSignal.timeout(10000);
+  const signal = timeout && init?.signal ? AbortSignal.any([init.signal, timeout]) : timeout ?? init?.signal;
   const res = await fetch(`${API_URL}${path}`, {
+    signal,
     ...init,
     credentials: "include",
     headers,

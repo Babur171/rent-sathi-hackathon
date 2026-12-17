@@ -38,7 +38,7 @@ function ResetInner() {
   });
   return (
     <Card className="mx-auto max-w-md space-y-4">
-      <h1 className="text-xl font-semibold">{t("auth.resetTitle")}</h1>
+      <h1 className="rs-title text-xl font-semibold">{t("auth.resetTitle")}</h1>
       {done ? (
         <>
           <Alert tone="success">{t("auth.resetDone")}</Alert>

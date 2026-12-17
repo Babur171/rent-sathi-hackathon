@@ -28,7 +28,7 @@ function AuthInner() {
   return (
     <div className="mx-auto max-w-md space-y-4">
       <Card>
-        <h1 className="mb-4 text-xl font-semibold">{mode === "login" ? t("auth.signInTitle") : t("auth.registerTitle")}</h1>
+        <h1 className="rs-title mb-4 text-xl font-semibold">{mode === "login" ? t("auth.signInTitle") : t("auth.registerTitle")}</h1>
         {mode === "login" ? <LoginForm next={next} /> : <RegisterForm next={next} />}
       </Card>
       <p className="text-center text-sm">

@@ -66,7 +66,7 @@ function Equipment() {
   }
 
   const l = q.data;
-  const photos = l.photos.map((p) => mediaUrl(p)!);
+  const photos = l.photos.map((p) => mediaUrl(p, l.slug)!);
   const toggleSave = () => {
     if (!me.data) return router.push(`/auth?next=${encodeURIComponent(params.size ? `${path}?${params}` : path)}`);
     save.mutate(!l.saved);
@@ -82,12 +82,12 @@ function Equipment() {
         <section className="min-w-0 space-y-4 md:sticky md:top-5 md:self-start">
           <div>
             {l.category && <p className="text-sm text-primary">{locale === "ur" ? l.category.nameUr : l.category.nameEn}</p>}
-            <h1 dir="auto" className="text-start text-3xl font-semibold tracking-tight sm:text-4xl">{titleOf(l, locale)}</h1>
+            <h1 dir="auto" className="rs-title text-start text-3xl font-semibold tracking-tight sm:text-4xl">{titleOf(l, locale)}</h1>
             <p className="text-muted"><bdi>{l.area}</bdi>, {cityLabel(l.city, locale)}</p>
             <p className="text-xs text-muted">{t("detail.location")}</p>
           </div>
 
-          <Card className="space-y-1">
+          <Card className="rs-rates">
             {l.hourlyRate && <p className="text-lg"><strong ><bdi>{money(l.hourlyRate)}</bdi></strong> {t("card.perHour")}</p>}
             {l.dailyRate && <p className="text-lg"><strong ><bdi>{money(l.dailyRate)}</bdi></strong> {t("card.perDay")}</p>}
             <p>{t("card.deposit")}: <span dir="ltr">{money(l.deposit)}</span></p>

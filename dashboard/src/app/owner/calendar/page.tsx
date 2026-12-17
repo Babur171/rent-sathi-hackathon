@@ -1,4 +1,6 @@
 "use client";
+import { CalendarDays as HeadingIcon } from "lucide-react";
+import { WorkspaceHeading } from "@/components/workspace-heading";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Shell } from "@/components/shell";
@@ -116,7 +118,7 @@ function Calendar() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-2xl font-semibold">{t("cal.title")}</h1>
+        <WorkspaceHeading icon={HeadingIcon}>{t("cal.title")}</WorkspaceHeading>
         <Button onClick={() => setBlocking((v) => !v)} aria-expanded={blocking}>{t("cal.block")}</Button>
       </div>
 
@@ -154,12 +156,12 @@ function Calendar() {
 
       {cal.isError && <Alert tone="error">{cal.error.message} <Button variant="ghost" onClick={() => cal.refetch()}>{t("common.retry")}</Button></Alert>}
       {cal.isPending && <p className="text-muted">{t("common.loading")}</p>}
-      {cal.data && units.length === 0 && <Card><p className="text-muted">{t("cal.empty")}</p></Card>}
+      {cal.data && units.length === 0 && <Card className="rs-queue-empty"><HeadingIcon size={26} strokeWidth={1.5} aria-hidden /><p>{t("cal.empty")}</p></Card>}
 
       {units.length > 0 && (
         <div className="hidden overflow-x-auto rounded-2xl border border-line bg-surface md:block" aria-hidden="true">
           <div style={{ minWidth: view === "month" ? 900 : 700 }}>
-            <div className="flex border-b border-line text-xs text-muted">
+            <div className="flex border-b border-line bg-accent text-xs font-semibold text-ink">
               <div className="w-48 shrink-0 p-2">{t("cal.unit")}</div>
               <div className="grid flex-1" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
                 {Array.from({ length: cols }, (_, i) => <div key={i} className="truncate border-s border-line p-1 text-center">{view === "day" && i % 2 ? "" : colLabel(i)}</div>)}

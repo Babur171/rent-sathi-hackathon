@@ -1,4 +1,6 @@
 "use client";
+import { Layers as HeadingIcon } from "lucide-react";
+import { WorkspaceHeading } from "@/components/workspace-heading";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
@@ -119,7 +121,7 @@ function Editor() {
     <div className="max-w-4xl space-y-4">
       <Link href="/owner/packages" className="inline-block min-h-11 py-2.5 text-sm text-primary underline">← {t("pk.back")}</Link>
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="flex-1 text-2xl font-semibold">{p.titleEn}</h1>
+        <WorkspaceHeading icon={HeadingIcon} className="flex-1">{p.titleEn}</WorkspaceHeading>
         <StatusBadge status={p.status} />
         {p.status === "PUBLISHED" && <a href={`${USERAPP}/packages/${p.slug}`} target="_blank" rel="noreferrer" className="text-sm text-primary underline">{t("pk.view")}</a>}
       </div>

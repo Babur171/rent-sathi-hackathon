@@ -1,4 +1,6 @@
 "use client";
+import { ShieldCheck as HeadingIcon } from "lucide-react";
+import { WorkspaceHeading } from "@/components/workspace-heading";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Shell } from "@/components/shell";
@@ -38,7 +40,7 @@ function AdminInner() {
   if (!u.platformRoles.includes("ADMIN")) return <Alert tone="error">{t("admin.denied")}</Alert>;
   return (
     <div className="max-w-4xl space-y-4">
-      <h1 className="text-2xl font-semibold">{t("admin.title")}</h1>
+      <WorkspaceHeading icon={HeadingIcon}>{t("admin.title")}</WorkspaceHeading>
       <OpsStatus />
       <div role="tablist" className="flex gap-2 border-b border-line">
         {(["suppliers", "listings"] as const).map((k) => (

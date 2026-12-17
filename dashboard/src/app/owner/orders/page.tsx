@@ -1,4 +1,6 @@
 "use client";
+import { ClipboardList as HeadingIcon } from "lucide-react";
+import { WorkspaceHeading } from "@/components/workspace-heading";
 import { useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
@@ -42,7 +44,7 @@ function Orders() {
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="text-2xl font-semibold">{t("ord.title")}</h1>
+        <WorkspaceHeading icon={HeadingIcon}>{t("ord.title")}</WorkspaceHeading>
         <p className="text-sm text-muted">{t("ord.subtitle")}</p>
       </div>
       <div className="flex flex-wrap gap-3">

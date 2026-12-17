@@ -156,7 +156,9 @@ test("reserve and complete a simulated payment in Urdu at 360 px", async ({ page
   const w = window(8);
   const checkout = `/checkout?listing=${SLUG}&start=${encodeURIComponent(w.start)}&end=${encodeURIComponent(w.end)}`;
   await page.goto(`${USERAPP}/auth?mode=register&next=${encodeURIComponent(checkout)}`);
-  await page.getByRole("button", { name: "اردو" }).click();
+  await page.getByRole("button", { name: "Open menu" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "اردو" }).click();
+  await page.keyboard.press("Escape");
   await page.getByLabel("پورا نام").fill("Urdu Renter");
   await page.getByLabel("ای میل").fill(uniqueEmail("urdu"));
   await page.getByLabel("موبائل نمبر (اختیاری)", { exact: true }).fill("03001234567");

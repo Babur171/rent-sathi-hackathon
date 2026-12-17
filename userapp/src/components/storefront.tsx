@@ -18,12 +18,11 @@ import { Alert, Button } from "@/components/ui";
 import { Sheet } from "@/components/ui/sheet";
 import { SearchDates } from "@/components/search-dates";
 import { winQuery, type Win } from "@/components/window-picker";
-import { EquipmentImage } from "@/components/equipment-image";
 import { useCategories, useSearch, type Category, type SearchPage } from "@/lib/catalog";
 import { api, catalogSignal } from "@/lib/api";
 import { useRecentListings } from "@/lib/recent";
 import { useCompare } from "@/lib/compare";
-import { cityLabel, fmt, mediaUrl, money, titleOf } from "@/lib/format";
+import { cityLabel, fmt, money, titleOf } from "@/lib/format";
 
 export type Kit = { id: string; slug: string; titleEn: string; titleUr: string | null; discountBps: number; city: string; area: string; itemCount: number; fromPrice: number; photos: string[] };
 
@@ -48,7 +47,7 @@ export default function Storefront({ categoriesSeed, listingsSeed, kitsSeed }: S
   const city = place.city ? cityBySlug(place.city) : undefined;
   const location = city ? cityLabel(city.nameEn, locale) : t(place.lat === undefined ? "home.everywhere" : "search.nearMe");
   const localParams = placeParams(place);
-  const nearby = useSearch(new URLSearchParams([...localParams, ["limit", "6"], ["withPhoto", "true"]]), true, localParams.size ? undefined : listingsSeed);
+  const nearby = useSearch(new URLSearchParams([...localParams, ["limit", "6"]]), true, localParams.size ? undefined : listingsSeed);
   const href = (extra?: Record<string, string>) => {
     const params = new URLSearchParams(localParams);
     if (extra) for (const [key, value] of Object.entries(extra)) if (value) params.set(key, value);
@@ -61,14 +60,14 @@ export default function Storefront({ categoriesSeed, listingsSeed, kitsSeed }: S
 
   return (
     <div className="space-y-10 sm:space-y-14">
-      <section aria-labelledby="home-title" className="grid min-w-0 gap-5 lg:grid-cols-[1fr_1fr]">
-        <div className="flex min-w-0 flex-col justify-center px-1 py-2 sm:px-3 lg:py-6 lg:pe-10">
-          <p className="mb-4 flex items-center gap-3 text-xs font-semibold tracking-[.12em] text-primary"><span aria-hidden className="h-px w-8 bg-primary" />{t("home.eyebrow")}</p>
+      <section aria-labelledby="home-title" className="rs-discovery grid min-w-0 gap-3 lg:grid-cols-[1.05fr_1fr]">
+        <div className="rs-discovery-intro flex min-w-0 flex-col justify-center">
+          <p className="rs-kicker mb-4 flex items-center gap-3 text-xs font-semibold tracking-[.12em] text-primary"><span aria-hidden className="h-px w-8 bg-primary" />{t("home.eyebrow")}</p>
           <h1 id="home-title" className="text-[clamp(2.75rem,5.2vw,4.75rem)] font-semibold leading-[1.03] tracking-[-.065em] rtl:leading-[1.32] rtl:tracking-normal">
-            {t("home.lead")}<br /><span className="font-serif font-medium italic text-primary rtl:not-italic">{t("home.accent")}</span>
+            {t("home.lead")}<br /><span className="rs-display-accent">{t("home.accent")}</span>
           </h1>
-          <p className="my-5 max-w-md leading-relaxed text-muted">{t("home.subtitle")}</p>
-          <form role="search" className="grid min-w-0 grid-cols-2 gap-px overflow-hidden rounded-2xl border border-line bg-line shadow-sm"
+          <p className="my-5 max-w-md leading-relaxed text-white/85">{t("home.subtitle")}</p>
+          <form role="search" className="grid min-w-0 grid-cols-2 gap-px text-ink overflow-hidden rounded-2xl border border-line bg-line shadow-sm"
             onSubmit={(event) => {
               event.preventDefault();
               const query = String(new FormData(event.currentTarget).get("q") ?? "").trim();
@@ -112,21 +111,31 @@ export default function Storefront({ categoriesSeed, listingsSeed, kitsSeed }: S
             ))}
           </div>
           <Link href="/assistant" className="flex items-center gap-3 rounded-2xl bg-ink px-4 py-3 text-canvas">
-            <Sparkles size={20} aria-hidden className="shrink-0" /><span className="flex-1 text-sm font-semibold">{t("home.assistantHeading")}</span><ArrowRight aria-hidden size={18} className="rtl:-scale-x-100" />
+            <Sparkles size={20} aria-hidden className="min-w-0" /><span className="flex-1 text-sm font-semibold">{t("home.assistantHeading")}</span><ArrowRight aria-hidden size={18} className="rtl:-scale-x-100" />
           </Link>
         </div>
       </section>
-      <div className="grid min-w-0 gap-6 border-t border-line pt-6 lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-8">
-        <section aria-labelledby="categories" className="min-w-0 lg:border-e lg:border-line lg:pe-5">
+      <div className="grid min-w-0 gap-6 border-t border-line pt-7 lg:grid-cols-[minmax(0,1fr)_minmax(16rem,.34fr)] lg:gap-10">
+        <section className="min-w-0" aria-labelledby="nearby" aria-busy={nearby.isFetching}>
+          <SectionHeading id="nearby" title={city ? fmt(t("home.inCity"), { city: cityLabel(city.nameEn, locale) }) : t(place.lat === undefined ? "home.featured" : "home.nearby")}
+            href={searchLink} label={t("home.allEquipment")} extra={<CompareLink />} />
+          {(nearby.isError || nearby.fetchStatus === "paused") && <Alert tone="error">{t(nearby.fetchStatus === "paused" ? "search.offline" : "search.error")} <Button variant="ghost" onClick={() => nearby.refetch()}>{t("common.retry")}</Button></Alert>}
+          {listings.length > 0 && <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            {listings.map((item, index) => <ListingCard key={item.id} item={item} eager={index < 2} />)}
+          </div>}
+          {(nearby.isPending || nearby.isPlaceholderData) && nearby.fetchStatus !== "paused" && <p role="status" className="text-sm text-muted">{t("common.loading")}</p>}
+          {nearby.isSuccess && !nearby.isPlaceholderData && listings.length === 0 && <div className="rs-catalog-empty"><p>{t("home.noPhotos")}</p><Link href={searchLink} className="inline-flex min-h-11 items-center gap-2 font-semibold text-primary">{t("home.allEquipment")} <ArrowRight size={17} aria-hidden /></Link></div>}
+        </section>
+        <section aria-labelledby="categories" className="min-w-0">
           <h2 id="categories" className="mb-3 text-lg font-semibold">{t("home.categories")}</h2>
           {(categories.isError || categories.fetchStatus === "paused") && <Alert tone="error">{t(categories.fetchStatus === "paused" ? "search.offline" : "search.error")} <Button variant="ghost" onClick={() => categories.refetch()}>{t("common.retry")}</Button></Alert>}
           {categories.isPending && categories.fetchStatus !== "paused" && <p role="status" className="text-sm text-muted">{t("common.loading")}</p>}
-          <ul className="flex gap-2 overflow-x-auto pb-2 lg:flex-col lg:gap-1">
+          <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-2">
             {categories.data?.items.map((category) => {
               const Icon = categoryIcons[category.slug] ?? Grid2X2;
               return (
                 <li key={category.slug} className="shrink-0">
-                  <Link href={href({ category: category.slug })} className="flex min-h-11 items-center gap-2 rounded-lg border border-line bg-surface px-3 text-sm font-medium hover:bg-accent lg:border-transparent lg:bg-transparent">
+                  <Link href={href({ category: category.slug })} className="flex min-h-16 items-center gap-2 rounded-2xl border border-line bg-surface px-3 text-sm font-medium shadow-sm transition-colors hover:border-primary hover:bg-accent">
                     <Icon size={17} className="shrink-0 text-primary" aria-hidden />
                     {locale === "ur" ? category.nameUr : category.nameEn}
                   </Link>
@@ -136,16 +145,6 @@ export default function Storefront({ categoriesSeed, listingsSeed, kitsSeed }: S
           </ul>
         </section>
 
-        <section className="min-w-0" aria-labelledby="nearby" aria-busy={nearby.isFetching}>
-          <SectionHeading id="nearby" title={city ? fmt(t("home.inCity"), { city: cityLabel(city.nameEn, locale) }) : t(place.lat === undefined ? "home.featured" : "home.nearby")}
-            href={searchLink} label={t("home.allEquipment")} extra={<CompareLink />} />
-          {(nearby.isError || nearby.fetchStatus === "paused") && <Alert tone="error">{t(nearby.fetchStatus === "paused" ? "search.offline" : "search.error")} <Button variant="ghost" onClick={() => nearby.refetch()}>{t("common.retry")}</Button></Alert>}
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-            {(nearby.isPending || nearby.isPlaceholderData) && nearby.fetchStatus !== "paused" && Array.from({ length: 2 }, (_, index) => <CardSkeleton key={index} />)}
-            {listings.map((item, index) => <ListingCard key={item.id} item={item} eager={index < 2} />)}
-          </div>
-          {nearby.isSuccess && !nearby.isPlaceholderData && listings.length === 0 && <p className="rounded-2xl border border-line bg-surface p-5 text-muted">{t("home.noPhotos")}</p>}
-        </section>
       </div>
       <Kits city={place.city} initialData={place.city ? undefined : kitsSeed} />
       <RecentlyViewed />
@@ -204,14 +203,10 @@ function Kits({ city, initialData }: { city?: string; initialData?: { items: Kit
       {(kits.isError || kits.fetchStatus === "paused") && <Alert tone="error">{t(kits.fetchStatus === "paused" ? "search.offline" : "search.error")} <Button variant="ghost" onClick={() => kits.refetch()}>{t("common.retry")}</Button></Alert>}
       <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {kits.isPending && kits.fetchStatus !== "paused" && Array.from({ length: 3 }, (_, index) => <li key={index}><CardSkeleton /></li>)}
-        {kits.data?.items.map((kit) => (
+        {kits.data?.items.map((kit, index) => (
           <li key={kit.id}>
-            <Link href={`/packages/${kit.slug}`} className="block overflow-hidden rounded-2xl border border-line bg-surface hover:border-primary">
-              <div className="flex h-28 bg-canvas">
-                {(kit.photos.length ? kit.photos.slice(0, 3) : [null]).map((photo, index) => <div key={`${photo}-${index}`} className="relative min-w-0 flex-1">
-                  <EquipmentImage src={mediaUrl(photo)} sizes="25vw" />
-                </div>)}
-              </div>
+            <Link href={`/packages/${kit.slug}`} className="block h-full overflow-hidden rounded-3xl border border-line bg-surface transition-[transform,box-shadow] hover:-translate-y-1 hover:shadow-lg">
+              <div className="rs-kit-art" aria-hidden><span>{String(index + 1).padStart(2, "0")}</span><Grid2X2 size={42} strokeWidth={1} /></div>
               <div className="space-y-1 p-4 text-sm">
                 <h3 dir="auto" className="text-start font-semibold">{titleOf(kit, locale)}</h3>
                 <p className="text-muted"><bdi>{kit.area}</bdi> · {cityLabel(kit.city, locale)} · {fmt(t("pkg.items"), { n: kit.itemCount })}</p>
@@ -237,7 +232,7 @@ function RecentlyViewed() {
       retry: false,
     })),
   });
-  const available = results.flatMap(({ data }) => data ? [data] : []);
+  const available = results.flatMap(({ data }) => data?.photo ? [data] : []);
   if (!available.length) return null;
 
   return (

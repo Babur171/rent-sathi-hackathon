@@ -1,4 +1,6 @@
 "use client";
+import { Receipt as HeadingIcon } from "lucide-react";
+import { WorkspaceHeading } from "@/components/workspace-heading";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Shell } from "@/components/shell";
@@ -40,7 +42,7 @@ function Refunds() {
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="text-2xl font-semibold">{t("rf.title")}</h1>
+        <WorkspaceHeading icon={HeadingIcon}>{t("rf.title")}</WorkspaceHeading>
         <p className="text-sm text-muted">{t("rf.subtitle")}</p>
       </div>
       <div role="tablist" className="flex gap-1 border-b border-line">
@@ -53,7 +55,7 @@ function Refunds() {
       </div>
       {err && <Alert tone="error">{err}</Alert>}
       {q.isError && <Alert tone="error">{q.error.message}</Alert>}
-      {q.data?.items.length === 0 && <Card><p className="text-muted">{t("rf.none")}</p></Card>}
+      {q.data?.items.length === 0 && <Card className="rs-queue-empty"><HeadingIcon size={26} strokeWidth={1.5} aria-hidden /><p>{t("rf.none")}</p></Card>}
       <ul className="space-y-2">
         {q.data?.items.map((r) => (
           <li key={r.id}>

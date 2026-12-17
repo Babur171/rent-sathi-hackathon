@@ -111,7 +111,7 @@ test.describe("marketplace mobile shell", () => {
     await page.getByRole("button", { name: "اردو", exact: true }).click();
     await page.goto("/");
     await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
-    await expect(page.locator("html")).toHaveCSS("background-color", "rgb(15, 23, 42)");
+    await expect(page.locator("html")).toHaveCSS("background-color", "rgb(19, 19, 28)");
     const navigation = page.getByRole("navigation", { name: "مرکزی نیویگیشن" });
     await expect(navigation).toBeVisible();
     expect(await navigation.getByRole("link").count()).toBe(5);

@@ -22,7 +22,7 @@ const iconLink = "grid size-11 shrink-0 place-items-center rounded-full hover:bg
 export function Wordmark() {
   return (
     <span dir="ltr" className="inline-flex shrink-0 items-center gap-2.5 whitespace-nowrap font-sans text-lg font-bold tracking-[-0.055em] sm:text-xl">
-      <span className="grid size-9 place-items-center rounded-[11px] bg-primary text-primary-fg">
+      <span className="rs-mark grid size-9 place-items-center rounded-[11px] bg-primary text-primary-fg">
         <Box size={20} strokeWidth={2.15} aria-hidden />
       </span>
       RentSathi <span className="-ms-1 text-primary">AI</span>
@@ -35,7 +35,7 @@ export function MarketHeader({ compact }: { compact: boolean }) {
   return (
     <>
       <a href="#main" className="skip-link rounded-lg bg-surface p-3 print:hidden">{t("nav.skip")}</a>
-      <header className="border-b border-line bg-surface print:hidden">
+      <header className="rs-masthead border-b border-line bg-surface print:hidden">
         <div className="mx-auto flex min-h-[68px] max-w-[1344px] items-center justify-between gap-2 px-4 sm:px-8">
           <Link href="/" className="inline-flex min-h-11 shrink-0 items-center rounded-lg" aria-label="RentSathi AI"><Wordmark /></Link>
           {compact ? (
@@ -131,7 +131,7 @@ export function MarketFooter() {
   ] as const;
 
   return (
-    <footer className="border-t border-line bg-surface print:hidden">
+    <footer className="rs-footer border-t border-line bg-surface print:hidden">
       <div className="mx-auto max-w-[1344px] px-4 sm:px-8">
         <div className="grid grid-cols-2 gap-x-5 gap-y-5 py-6 sm:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1fr)] sm:gap-8 sm:py-8">
           <div className="col-span-2 min-w-0 sm:col-span-1">

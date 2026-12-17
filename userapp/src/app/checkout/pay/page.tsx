@@ -79,8 +79,8 @@ function Pay() {
   const failed = s.data.status === "FAILED";
 
   return (
-    <div className="mx-auto max-w-md space-y-4">
-      <h1 className="text-2xl font-semibold">{t("pay.title")}</h1>
+    <div className="rs-payment mx-auto max-w-lg space-y-4">
+      <h1 className="rs-title text-2xl font-semibold">{t("pay.title")}</h1>
       <Card className="space-y-3">
         <p className="text-xs font-semibold uppercase tracking-wide text-muted">{t("pay.sim")}</p>
         <p className="text-sm text-muted">{t("pay.simNote")}</p>

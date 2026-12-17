@@ -1,4 +1,6 @@
 "use client";
+import { Gauge as HeadingIcon } from "lucide-react";
+import { WorkspaceHeading } from "@/components/workspace-heading";
 import { useState } from "react";
 import Link from "next/link";
 import { CalendarClock, CircleAlert, PackageCheck, Truck } from "lucide-react";
@@ -42,7 +44,7 @@ function Overview() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div><h1 className="text-3xl font-semibold tracking-tight">{t("ov.title")}</h1><p dir="auto" className="text-start text-sm text-muted">{org.name}</p></div>
+        <div><WorkspaceHeading icon={HeadingIcon}>{t("ov.title")}</WorkspaceHeading><p dir="auto" className="text-start text-sm text-muted">{org.name}</p></div>
         <div className="flex flex-wrap gap-3 text-sm">
           {org.branches.length > 1 && (
             <label className="space-y-1">
@@ -110,11 +112,11 @@ function Overview() {
 
 function Stat({ label, value, hint, tone, icon, ratio }: { label: string; value: string | number; hint?: string; tone?: "danger"; icon?: React.ReactNode; ratio?: number | null }) {
   return (
-    <Card className="space-y-1">
+    <Card className="rs-stat space-y-1">
       <p className="flex items-start justify-between gap-2 text-sm font-medium text-muted">
         {label}{icon && <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-accent text-primary">{icon}</span>}
       </p>
-      <p className={`text-2xl font-semibold ${tone === "danger" ? "text-danger" : ""}`}><bdi>{value}</bdi></p>
+      <p className={`text-3xl font-semibold tracking-tight tabular-nums ${tone === "danger" ? "text-danger" : ""}`}><bdi>{value}</bdi></p>
       {ratio != null && <div className="h-1.5 overflow-hidden rounded-full bg-line" aria-hidden><div className="h-full bg-primary" style={{ width: `${Math.min(1, Math.max(0, ratio)) * 100}%` }} /></div>}
       {hint && <p className="text-xs text-muted">{hint}</p>}
     </Card>

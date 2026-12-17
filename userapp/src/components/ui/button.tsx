@@ -5,7 +5,7 @@ import type { ComponentProps } from "react";
 import { cn } from "@/lib/cn";
 
 export const buttonStyles = cva(
-  "inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-[10px] text-sm font-semibold disabled:pointer-events-none disabled:opacity-60 motion-safe:transition-[background-color,color,transform] motion-safe:duration-150 motion-safe:active:scale-[.98]",
+  "inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-full text-sm font-semibold disabled:pointer-events-none disabled:opacity-60 motion-safe:transition-[background-color,color,transform] motion-safe:duration-150 motion-safe:active:scale-[.98]",
   {
     variants: {
       variant: {

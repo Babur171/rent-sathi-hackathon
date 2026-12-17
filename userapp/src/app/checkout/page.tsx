@@ -193,7 +193,7 @@ function Checkout() {
   return (
     <div className="mx-auto grid max-w-5xl gap-6 pb-28 md:grid-cols-[minmax(0,1fr)_minmax(18rem,22rem)] md:pb-0">
       <section className="min-w-0 space-y-4">
-        <h1 className="text-3xl font-semibold tracking-tight">{t("co.title")}</h1>
+        <h1 className="rs-title text-3xl font-semibold tracking-tight">{t("co.title")}</h1>
         <fieldset disabled={holding} className="min-w-0 space-y-4">
         <Card className="space-y-2">
           <h2 className="font-semibold">{title}</h2>

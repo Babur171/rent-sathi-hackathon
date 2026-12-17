@@ -1,4 +1,6 @@
 "use client";
+import { Wallet as HeadingIcon } from "lucide-react";
+import { WorkspaceHeading } from "@/components/workspace-heading";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Shell } from "@/components/shell";
@@ -44,15 +46,16 @@ function Payouts() {
   };
 
   return (
-    <div className="max-w-4xl space-y-5">
+    <div className="max-w-6xl space-y-5">
       <div>
-        <h1 className="text-2xl font-semibold">{t("po.title")}</h1>
+        <WorkspaceHeading icon={HeadingIcon}>{t("po.title")}</WorkspaceHeading>
         <p className="text-sm text-muted">{t("po.subtitle")}</p>
       </div>
       <OpsStatus />
       {err && <Alert tone="error">{err}</Alert>}
       {eligible.isError && <Alert tone="error">{eligible.error.message}</Alert>}
 
+      <div className="grid items-start gap-4 xl:grid-cols-2">
       <Card className="space-y-2">
         <h2 className="font-semibold">{t("po.eligible")}</h2>
         {eligible.data?.items.length === 0 && <p className="text-sm text-muted">{t("po.none")}</p>}
@@ -91,7 +94,7 @@ function Payouts() {
         </ul>
       </Card>
 
-      <Card className="space-y-2">
+      <Card className="space-y-2 xl:col-span-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="font-semibold">{t("po.recon")}</h2>
@@ -108,6 +111,7 @@ function Payouts() {
           ))}
         </ul>
       </Card>
+      </div>
     </div>
   );
 }

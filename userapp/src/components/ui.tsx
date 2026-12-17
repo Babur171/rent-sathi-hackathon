@@ -16,7 +16,7 @@ export const Field = forwardRef<HTMLInputElement, FieldProps>(function Field({ l
         id={fid}
         aria-invalid={!!error}
         aria-describedby={desc}
-        className={`min-h-11 w-full rounded-[10px] border bg-surface px-3 ${error ? "border-danger" : "border-line"}`}
+        className={`min-h-11 w-full rounded-xl border bg-canvas px-3 ${error ? "border-danger" : "border-line"}`}
         {...p}
       />
       {hint && <p id={`${fid}-hint`} className="text-xs text-muted">{hint}</p>}
@@ -36,5 +36,5 @@ export const Alert = ({ tone = "info", children }: { tone?: "info" | "error" | "
 };
 
 export const Card = ({ children, className = "" }: { children: ReactNode; className?: string }) => (
-  <div className={`rounded-2xl border border-line bg-surface p-5 ${className}`}>{children}</div>
+  <div className={`rs-panel rounded-2xl border border-line bg-surface p-5 ${className}`}>{children}</div>
 );

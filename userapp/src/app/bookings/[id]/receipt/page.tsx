@@ -33,11 +33,11 @@ export default function ReceiptPage() {
         <Link href={`/bookings/${id}`} className="text-sm text-primary underline">← {r.reference}</Link>
         <Button variant="ghost" onClick={() => window.print()}>{t("rc.print")}</Button>
       </div>
-      <article className="space-y-4 rounded-lg border border-line bg-surface p-6 print:border-0">
-        <header className="flex justify-between gap-4">
+      <article className="rs-receipt space-y-5 border border-line bg-surface p-5 sm:p-8 print:border-0">
+        <header className="flex flex-wrap justify-between gap-3 border-b border-dashed border-line pb-5">
           <div>
             <p className="text-lg font-semibold">RentSathi</p>
-            <h1 className="text-2xl font-semibold">{t("rc.title")}</h1>
+            <h1 className="rs-title text-2xl font-semibold">{t("rc.title")}</h1>
           </div>
           <div className="text-end text-sm">
             <p dir="ltr" className="font-medium">{r.reference}</p>

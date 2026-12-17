@@ -22,6 +22,7 @@ export default function SavedPage() {
   if (!me.data)
     return (
       <Card className="mx-auto max-w-md space-y-3">
+        <h1 className="rs-title">{t("saved.title")}</h1>
         <p>{t("account.signedOut")}</p>
         <Link href="/auth?next=/saved" className="inline-flex min-h-11 items-center rounded-md bg-primary px-4 font-medium text-primary-fg">{t("common.signIn")}</Link>
       </Card>
@@ -29,7 +30,7 @@ export default function SavedPage() {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-semibold">{t("saved.title")}</h1>
+      <h1 className="rs-title text-2xl font-semibold">{t("saved.title")}</h1>
       {favs.isPending && <p className="text-muted">{t("common.loading")}</p>}
       {favs.isError && <Alert tone="error">{t("search.error")} <Button variant="ghost" onClick={() => favs.refetch()}>{t("common.retry")}</Button></Alert>}
       {favs.data?.items.length === 0 && (
@@ -38,12 +39,12 @@ export default function SavedPage() {
           <Link href="/" className="text-primary underline">{t("saved.browse")}</Link>
         </Card>
       )}
-      <ul className="space-y-3">
+      <ul className="grid gap-3 xl:grid-cols-2">
         {favs.data?.items.map((f) => (
           <li key={f.listingId} className="flex flex-wrap gap-3 rounded-lg border border-line bg-surface p-3">
             <div className="aspect-[4/3] w-20 sm:w-28 shrink-0 overflow-hidden rounded bg-canvas">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              {f.photo && <img src={mediaUrl(f.photo)!} alt="" className="h-full w-full object-cover" />}
+              {f.photo && <img src={mediaUrl(f.photo, f.slug)!} alt="" className="h-full w-full object-cover" />}
             </div>
             <div className="min-w-0 flex-1 space-y-0.5 text-sm">
               {f.available ? (

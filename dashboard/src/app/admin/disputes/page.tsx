@@ -1,4 +1,6 @@
 "use client";
+import { MessagesSquare as HeadingIcon } from "lucide-react";
+import { WorkspaceHeading } from "@/components/workspace-heading";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Shell } from "@/components/shell";
@@ -30,7 +32,7 @@ function Disputes() {
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="text-2xl font-semibold">{t("dsp.title")}</h1>
+        <WorkspaceHeading icon={HeadingIcon}>{t("dsp.title")}</WorkspaceHeading>
         <p className="text-sm text-muted">{t("dsp.subtitle")}</p>
       </div>
       <div role="tablist" className="flex gap-1 border-b border-line">
@@ -40,7 +42,7 @@ function Disputes() {
         ))}
       </div>
       {q.isError && <Alert tone="error">{q.error.message}</Alert>}
-      {q.data?.items.length === 0 && <Card><p className="text-muted">{t("dsp.none")}</p></Card>}
+      {q.data?.items.length === 0 && <Card className="rs-queue-empty"><HeadingIcon size={26} strokeWidth={1.5} aria-hidden /><p>{t("dsp.none")}</p></Card>}
       {q.data?.items.map((d) => <DisputeItem key={d.id} d={d} />)}
     </div>
   );

@@ -7,8 +7,13 @@ export function money(paisa: number) {
   return `Rs ${v}`;
 }
 
+const demoPhotos = new Set(["air-cooler-large-bwp", "aluminium-ladder-16ft-lhr", "angle-grinder-lhr", "benq-4k-projector-lhr", "bosch-hammer-drill-lhr", "chairs-50-bwp", "dj-sound-system-lhr", "epson-3500-projector-bwp", "epson-projector-khi", "honda-generator-3kva-bwp", "jbl-partybox-pair-bwp", "led-par-lights-8-bwp", "pedestal-fans-khi", "shamiana-tent-lhr", "smd-led-screen-lhr", "sony-a7iii-kit-lhr", "tripod-manfrotto-lhr", "tripod-screen-100in-bwp", "ups-inverter-khi", "wireless-mic-set-khi"]);
+
 /** API media paths ("/media/…") → absolute URL on the API host. */
-export const mediaUrl = (path: string | null) => (path ? `${API_URL}${path}` : null);
+export const mediaUrl = (path: string | null, slug?: string) => {
+  if (slug && path?.includes("-0000-4000-8000-") && demoPhotos.has(slug)) return `/marketplace/items/${slug}.webp`;
+  return path ? `${API_URL}${path}` : null;
+};
 
 export function duration(minutes: number, t: (k: "common.hours" | "common.minutes") => string) {
   if (minutes % 60 === 0) return `${minutes / 60} ${t("common.hours")}`;

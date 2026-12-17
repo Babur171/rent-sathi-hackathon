@@ -25,7 +25,7 @@ export default function RecoverPage() {
   });
   return (
     <Card className="mx-auto max-w-md space-y-4">
-      <h1 className="text-xl font-semibold">{t("auth.recoverTitle")}</h1>
+      <h1 className="rs-title text-xl font-semibold">{t("auth.recoverTitle")}</h1>
       {done ? (
         <Alert tone="success">{done}</Alert>
       ) : (

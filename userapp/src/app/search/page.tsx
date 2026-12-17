@@ -126,13 +126,32 @@ function SearchInner() {
 
   return (
     <div className="space-y-5">
-      <div className="rounded-2xl border border-line bg-surface p-4 sm:p-5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h1 className="rs-title text-3xl font-semibold tracking-tight">{t("search.results")}</h1>
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="flex min-w-0 items-center gap-2 text-sm">
+            <span className="text-muted">{t("search.sort")}</span>
+            <select value={params.get("sort") ?? "relevance"} onChange={(event) => update({ sort: event.target.value === "relevance" ? undefined : event.target.value })}
+              className="min-h-11 min-w-0 rounded-lg border border-line bg-surface px-2">
+              <option value="relevance">{t("search.sortRelevance")}</option>
+              <option value="distance">{t("search.sortDistance")}</option>
+              <option value="price">{t("search.sortPrice")}</option>
+            </select>
+          </label>
+          <Sheet title={t("search.filters")} closeLabel={t("common.close")} open={showFilters} onOpenChange={setShowFilters}
+            trigger={<Button variant="ghost" className="lg:hidden"><SlidersHorizontal size={16} aria-hidden />{t("search.filters")}</Button>}>
+            {filters()}
+          </Sheet>
+        </div>
+      </div>
+
+      <div className="rs-search-toolbar rounded-2xl p-4 sm:p-5">
         <div className="grid min-w-0 gap-3 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)_auto] lg:items-end">
           <form role="search" className="flex min-w-0 gap-2" onSubmit={(event) => {
             event.preventDefault();
             update({ q: textInput.current?.value.trim() || undefined });
           }}>
-            <label className="flex min-w-0 flex-1 items-center gap-2 rounded-[10px] border border-line px-3">
+            <label className="flex min-w-0 flex-1 items-center gap-2 rounded-[10px] border border-line bg-surface px-3">
               <Search size={17} className="shrink-0 text-primary" aria-hidden />
               <span className="sr-only">{t("home.what")}</span>
               <input name="q" ref={textInput} dir="auto" defaultValue={params.get("q") ?? ""} placeholder={t("home.example")} maxLength={120}
@@ -159,24 +178,6 @@ function SearchInner() {
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-3xl font-semibold tracking-tight">{t("search.results")}</h1>
-        <div className="flex flex-wrap items-center gap-2">
-          <label className="flex min-w-0 items-center gap-2 text-sm">
-            <span className="text-muted">{t("search.sort")}</span>
-            <select value={params.get("sort") ?? "relevance"} onChange={(event) => update({ sort: event.target.value === "relevance" ? undefined : event.target.value })}
-              className="min-h-11 min-w-0 rounded-lg border border-line bg-surface px-2">
-              <option value="relevance">{t("search.sortRelevance")}</option>
-              <option value="distance">{t("search.sortDistance")}</option>
-              <option value="price">{t("search.sortPrice")}</option>
-            </select>
-          </label>
-          <Sheet title={t("search.filters")} closeLabel={t("common.close")} open={showFilters} onOpenChange={setShowFilters}
-            trigger={<Button variant="ghost" className="lg:hidden"><SlidersHorizontal size={16} aria-hidden />{t("search.filters")}</Button>}>
-            {filters()}
-          </Sheet>
-        </div>
-      </div>
 
       <div className="grid min-w-0 items-start gap-5 lg:grid-cols-[14rem_minmax(0,1fr)] xl:grid-cols-[15rem_minmax(0,1fr)]">
         <aside className="hidden rounded-2xl border border-line bg-surface p-4 lg:block" aria-label={t("search.filters")}>

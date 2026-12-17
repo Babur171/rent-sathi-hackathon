@@ -1,4 +1,6 @@
 "use client";
+import { SlidersHorizontal as HeadingIcon } from "lucide-react";
+import { WorkspaceHeading } from "@/components/workspace-heading";
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Shell } from "@/components/shell";
@@ -28,7 +30,7 @@ function Settings() {
 
   return (
     <div className="max-w-4xl space-y-5">
-      <h1 className="text-2xl font-semibold">{t("set.title")}</h1>
+      <WorkspaceHeading icon={HeadingIcon}>{t("set.title")}</WorkspaceHeading>
       {!isOwner && <Alert>{t("set.ownerOnly")}</Alert>}
       {org.branches.length > 1 && (
         <label className="block space-y-1 text-sm">
@@ -94,38 +96,36 @@ function BranchPanel({ branchId, canEdit }: { branchId: string; canEdit: boolean
             {t("set.alwaysOpen")}
           </label>
           {!alwaysOpen && (
-            <table className="text-sm">
-              <tbody>
-                {WEEKDAYS.map((d) => {
+            <ul className="divide-y divide-line text-sm">
+              {WEEKDAYS.map((d) => {
                   const h = hours[d] ?? null;
                   return (
-                    <tr key={d}>
-                      <td className="py-1 pe-4 font-medium">{t(`day.${d}` as MessageKey)}</td>
-                      <td className="pe-4">
+                    <li key={d} className="grid grid-cols-2 items-center gap-2 py-2 sm:grid-cols-4">
+                      <span className="font-medium">{t(`day.${d}` as MessageKey)}</span>
+                      <div>
                         <label className="flex items-center gap-2">
                           <input type="checkbox" className="size-5" checked={!h} onChange={(e) => setDayHours(d, e.target.checked ? null : { open: "09:00", close: "20:00" })} />
                           {t("set.closed")}
                         </label>
-                      </td>
+                      </div>
                       {h && (
                         <>
-                          <td className="pe-2">
+                          <div>
                             <select aria-label={`${t(`day.${d}` as MessageKey)} ${t("set.opens")}`} className="min-h-11 rounded-md border border-line bg-surface px-2" value={h.open} onChange={(e) => setDayHours(d, { ...h, open: e.target.value })}>
                               {HALF_HOURS.map((x) => <option key={x}>{x}</option>)}
                             </select>
-                          </td>
-                          <td>
+                          </div>
+                          <div>
                             <select aria-label={`${t(`day.${d}` as MessageKey)} ${t("set.closes")}`} className="min-h-11 rounded-md border border-line bg-surface px-2" value={h.close} onChange={(e) => setDayHours(d, { ...h, close: e.target.value })}>
                               {HALF_HOURS.map((x) => <option key={x}>{x}</option>)}
                             </select>
-                          </td>
+                          </div>
                         </>
                       )}
-                    </tr>
+                    </li>
                   );
-                })}
-              </tbody>
-            </table>
+              })}
+            </ul>
           )}
           <div className="max-w-48">
             <Field label={t("set.radius")} name="radius" type="number" min={1} max={100} value={radius} onChange={(e) => setRadius(Number(e.target.value))} />

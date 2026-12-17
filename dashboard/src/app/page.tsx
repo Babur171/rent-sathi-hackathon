@@ -1,4 +1,6 @@
 "use client";
+import { PanelsTopLeft as HeadingIcon } from "lucide-react";
+import { WorkspaceHeading } from "@/components/workspace-heading";
 import Link from "next/link";
 import { Shell } from "@/components/shell";
 import { ApiStatus } from "@/components/api-status";
@@ -21,7 +23,7 @@ function Overview() {
   return (
     <div className="max-w-3xl space-y-6">
       <header>
-        <h1 className="text-2xl font-semibold">{t("home.title")}</h1>
+        <WorkspaceHeading icon={HeadingIcon}>{t("home.title")}</WorkspaceHeading>
         <p className="text-muted">
           {t("home.welcome")} {u.name} (<span dir="ltr">{u.email}</span>)
         </p>

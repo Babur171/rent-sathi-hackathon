@@ -44,7 +44,7 @@ function Compare() {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-semibold">{t("compare.title")}</h1>
+      <h1 className="rs-title text-2xl font-semibold">{t("compare.title")}</h1>
       {!ids.length && (
         <Card className="space-y-3">
           <p>{t("compare.empty")}</p>
@@ -72,7 +72,7 @@ function Compare() {
                   <th key={it.id} scope="col" className="p-2 text-start align-top font-normal">
                     <div className="mb-2 aspect-[4/3] overflow-hidden rounded bg-canvas">
                       {/* eslint-disable-next-line @next/next/no-img-element -- served by the API host */}
-                      {it.photo && <img src={mediaUrl(it.photo)!} alt="" className="h-full w-full object-cover" />}
+                      {it.photo && <img src={mediaUrl(it.photo, it.slug)!} alt="" className="h-full w-full object-cover" />}
                     </div>
                     {it.available
                       ? <Link href={`/equipment/${it.slug}`} className="font-semibold hover:text-primary">{titleOf(it, locale)}</Link>

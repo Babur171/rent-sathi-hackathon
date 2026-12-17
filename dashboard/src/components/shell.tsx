@@ -41,7 +41,7 @@ const platformItems: (Item & { roles?: string[] })[] = [
 export function DashboardWordmark() {
   return (
     <span dir="ltr" className="inline-flex items-center gap-2.5 whitespace-nowrap font-sans text-lg font-semibold tracking-tight">
-      <span className="grid size-9 place-items-center rounded-[10px] bg-primary text-primary-fg"><Box size={19} aria-hidden /></span>
+      <span className="rs-mark grid size-9 place-items-center rounded-[10px] bg-primary text-primary-fg"><Box size={19} aria-hidden /></span>
       RentSathi <span className="-ms-1 text-primary">AI</span>
     </span>
   );
@@ -91,7 +91,7 @@ export function Shell({ children }: { children: ReactNode }) {
         </div>
       </header>
 
-      <aside id="dashboard-menu" className={`${menuOpen ? "flex" : "hidden"} flex-col gap-4 border-b border-line bg-surface p-3 md:sticky md:top-0 md:flex md:h-dvh md:overflow-y-auto md:border-b-0 md:border-e ${compact ? "md:w-[76px]" : "md:w-56 lg:w-[242px]"}`}>
+      <aside id="dashboard-menu" className={`rs-workspace-nav ${menuOpen ? "flex" : "hidden"} flex-col gap-4 border-b border-line bg-surface p-3 md:sticky md:top-0 md:flex md:h-dvh md:overflow-y-auto md:border-b-0 md:border-e ${compact ? "md:w-[76px]" : "md:w-56 lg:w-[242px]"}`}>
         <Link href="/" title="RentSathi AI" className="hidden min-h-11 items-center overflow-hidden rounded-lg px-2 md:flex"><DashboardWordmark /></Link>
         {owner && <div className={`rounded-xl border border-line bg-canvas px-3 py-2.5 ${compact ? "md:hidden" : ""}`}>
           <p className="truncate text-sm font-semibold" title={owner.organizationName}>{owner.organizationName}</p>
@@ -140,7 +140,7 @@ export function Shell({ children }: { children: ReactNode }) {
             <span className="grid size-9 shrink-0 place-items-center rounded-full bg-accent text-sm font-semibold text-primary" aria-hidden>{Array.from(user.name)[0]?.toUpperCase()}</span>
           </div>
         </header>
-        <main id="dashboard-main" tabIndex={-1} className="mx-auto min-w-0 max-w-[1440px] px-4 py-5 sm:px-6 lg:px-8 lg:py-7">{children}</main>
+        <main data-workspace={path.startsWith("/admin") ? "admin" : "owner"} id="dashboard-main" tabIndex={-1} className="mx-auto min-w-0 max-w-[1440px] px-4 py-5 sm:px-6 lg:px-8 lg:py-7">{children}</main>
       </div>
     </div>
   );

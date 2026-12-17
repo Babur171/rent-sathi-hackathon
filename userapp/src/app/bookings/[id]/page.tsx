@@ -87,7 +87,7 @@ export default function BookingPage() {
     <div className="mx-auto max-w-3xl space-y-4">
       <Link href="/bookings" className="text-sm text-primary underline">← {t("bk.title")}</Link>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-2xl font-semibold" dir="ltr">{b.reference}</h1>
+        <h1 className="rs-title text-2xl font-semibold" dir="ltr">{b.reference}</h1>
         <span className={`rounded-full px-3 py-1 text-sm font-medium ${STATUS_TONE[b.status]}`}>{t(statusKey(b.status))}</span>
       </div>
       {msg && <Alert tone={msg.tone}>{msg.text}</Alert>}
@@ -185,7 +185,7 @@ export default function BookingPage() {
 
       <Card>
         <h2 className="mb-2 font-semibold">{t("bk.timeline")}</h2>
-        <ol className="space-y-1 text-sm">
+        <ol className="rs-timeline text-sm">
           {b.timeline.map((e, i) => (
             <li key={i} className="flex justify-between gap-3">
               <span>{t(`bk.ev.${e.type}` as MessageKey) ?? e.type}</span>

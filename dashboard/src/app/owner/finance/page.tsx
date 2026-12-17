@@ -1,4 +1,6 @@
 "use client";
+import { ChartNoAxesCombined as HeadingIcon } from "lucide-react";
+import { WorkspaceHeading } from "@/components/workspace-heading";
 import { useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
@@ -47,7 +49,7 @@ function Finance() {
   return (
     <div className="max-w-5xl space-y-5">
       <div>
-        <h1 className="text-2xl font-semibold">{t("fin.title")}</h1>
+        <WorkspaceHeading icon={HeadingIcon}>{t("fin.title")}</WorkspaceHeading>
         <p className="text-sm text-muted">{t("fin.subtitle")}</p>
       </div>
 
@@ -77,7 +79,7 @@ function Finance() {
 
       {s.data && (
         <>
-          <Card className="grid gap-2 text-sm sm:grid-cols-2 lg:grid-cols-4">
+          <Card className="rs-finance-totals grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
             {TOTALS.map((k) => (
               <div key={k} className={k === "earnings" ? "font-semibold" : ""}>
                 <p className="text-muted">{t(`fin.t.${k}` as MessageKey)}</p>

@@ -72,7 +72,7 @@ export default function PackagePage() {
       <Link href="/" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-primary hover:underline"><ArrowLeft size={17} className="rtl:-scale-x-100" aria-hidden />{t("nav.explore")}</Link>
       <header className="space-y-1">
         <p className="text-sm font-medium text-primary">{t("pkg.kits")}</p>
-        <h1 dir="auto" className="text-start text-3xl font-semibold tracking-tight">{titleOf(k, locale)}</h1>
+        <h1 dir="auto" className="rs-title text-start text-3xl font-semibold tracking-tight">{titleOf(k, locale)}</h1>
         <p className="text-muted"><bdi>{k.area}</bdi>, {cityLabel(k.city, locale)} · {fmt(t("pkg.byOwner"), { owner: k.ownerName })}</p>
         {k.discountBps > 0 && <p className="inline-block rounded-full bg-primary/10 px-3 py-1 text-sm font-medium text-primary">{fmt(t("pkg.off"), { p: k.discountBps / 100 })}</p>}
       </header>
@@ -153,7 +153,7 @@ export default function PackagePage() {
 
 function Component({ c, short }: { c: PackageView["components"][number]; short?: { ok: boolean } }) {
   const { t, locale } = useI18n();
-  const photo = mediaUrl(c.listing.photo);
+  const photo = mediaUrl(c.listing.photo, c.listing.slug);
   return (
     <li className={`flex items-center gap-3 rounded-2xl border bg-surface p-3 ${short && !short.ok ? "border-pending" : "border-line"}`}>
       <div className="relative size-16 shrink-0 overflow-hidden rounded-xl bg-canvas">

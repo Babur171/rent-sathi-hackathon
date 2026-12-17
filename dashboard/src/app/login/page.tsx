@@ -41,10 +41,10 @@ function LoginInner() {
     }
   });
   return (
-    <main className="mx-auto max-w-md space-y-5 px-4 pb-8 pt-12 sm:pt-20">
+    <main className="rs-workspace-login">
       <div className="flex items-center justify-between gap-2"><DashboardWordmark /><LanguageSwitch /></div>
-      <Card>
-        <h1 className="mb-4 text-xl font-semibold">{t("auth.signInTitle")}</h1>
+      <Card className="rs-login-panel">
+        <h1 className="rs-title mb-4 text-xl font-semibold">{t("auth.signInTitle")}</h1>
         <form onSubmit={onSubmit} noValidate className="space-y-4">
           {error && <Alert tone="error">{error}</Alert>}
           <Field label={t("auth.email")} type="email" autoComplete="email" dir="ltr" {...f.register("email")} error={f.formState.errors.email?.message} />

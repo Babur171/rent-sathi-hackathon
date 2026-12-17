@@ -3,7 +3,7 @@ import { forwardRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type R
 export const Button = ({ className = "", variant = "primary", ...p }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "ghost" }) => (
   <button
     {...p}
-    className={`min-h-11 rounded-[10px] px-4 font-medium disabled:opacity-60 motion-safe:transition-colors ${
+    className={`min-h-11 rounded-xl px-4 font-medium disabled:opacity-60 motion-safe:transition-colors ${
       variant === "primary" ? "bg-primary text-primary-fg hover:bg-primary-hover" : "border border-line bg-surface hover:bg-canvas"
     } ${className}`}
   />
@@ -23,7 +23,7 @@ export const Field = forwardRef<HTMLInputElement, FieldProps>(function Field({ l
         id={fid}
         aria-invalid={!!error}
         aria-describedby={desc}
-        className={`min-h-11 w-full rounded-md border bg-surface px-3 ${error ? "border-danger" : "border-line"}`}
+        className={`min-h-11 w-full rounded-xl border bg-canvas px-3 ${error ? "border-danger" : "border-line"}`}
         {...p}
       />
       {hint && <p id={`${fid}-hint`} className="text-xs text-muted">{hint}</p>}
@@ -43,5 +43,5 @@ export const Alert = ({ tone = "info", children }: { tone?: "info" | "error" | "
 };
 
 export const Card = ({ children, className = "" }: { children: ReactNode; className?: string }) => (
-  <div className={`rounded-2xl border border-line bg-surface p-5 shadow-[0_2px_4px_#142a2506] ${className}`}>{children}</div>
+  <div className={`rs-panel rounded-2xl border border-line bg-surface p-5 ${className}`}>{children}</div>
 );

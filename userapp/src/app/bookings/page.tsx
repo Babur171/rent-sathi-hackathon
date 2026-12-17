@@ -27,6 +27,7 @@ export default function BookingsPage() {
   if (me.data === null) {
     return (
       <Card className="mx-auto max-w-md space-y-3 text-center">
+        <h1 className="rs-title">{t("bk.title")}</h1>
         <p>{t("co.signIn")}</p>
         <Link href="/auth?next=/bookings" className="inline-flex min-h-11 items-center rounded-md bg-primary px-4 font-medium text-primary-fg">{t("common.signIn")}</Link>
       </Card>
@@ -36,7 +37,7 @@ export default function BookingsPage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-4">
-      <h1 className="text-2xl font-semibold">{t("bk.title")}</h1>
+      <h1 className="rs-title text-2xl font-semibold">{t("bk.title")}</h1>
       <div role="tablist" className="flex gap-1 overflow-x-auto border-b border-line">
         {TABS.map((x) => (
           <button key={x} role="tab" aria-selected={tab === x} onClick={() => setTab(x)}
