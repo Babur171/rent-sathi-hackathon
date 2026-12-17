@@ -2,7 +2,6 @@ packages:
   - shared
   - backend
   - userapp
-  - dashboard
 
 allowBuilds:
   "@prisma/client": true

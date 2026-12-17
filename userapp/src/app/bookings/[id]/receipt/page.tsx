@@ -28,9 +28,9 @@ export default function ReceiptPage() {
   const r = q.data;
   const refunded = r.refunds.filter((x) => x.status === "SUCCEEDED").reduce((s, x) => s + x.amount, 0);
   return (
-    <div className="mx-auto max-w-2xl space-y-4">
-      <div className="flex justify-between print:hidden">
-        <Link href={`/bookings/${id}`} className="text-sm text-primary underline">← {r.reference}</Link>
+    <div className="mx-auto max-w-3xl space-y-4">
+      <div className="flex items-center justify-between print:hidden">
+        <Link href={`/bookings/${id}`} className="inline-flex min-h-11 items-center text-sm text-primary underline">← {r.reference}</Link>
         <Button variant="ghost" onClick={() => window.print()}>{t("rc.print")}</Button>
       </div>
       <article className="rs-receipt space-y-5 border border-line bg-surface p-5 sm:p-8 print:border-0">
@@ -39,18 +39,18 @@ export default function ReceiptPage() {
             <p className="text-lg font-semibold">RentSathi</p>
             <h1 className="rs-title text-2xl font-semibold">{t("rc.title")}</h1>
           </div>
-          <div className="text-end text-sm">
+          <div className="text-sm sm:text-end">
             <p dir="ltr" className="font-medium">{r.reference}</p>
             <p className="text-muted">{t("rc.issued")}: {pkDateTime(r.issuedAt)}</p>
             <p className="text-muted">{t(`bk.status.${r.status}` as MessageKey)}</p>
           </div>
         </header>
-        <div className="grid gap-4 text-sm sm:grid-cols-3">
+        <div className="rs-receipt-parties">
           <div><p className="text-muted">{t("bk.supplier")}</p><p>{r.supplier.name}</p><p>{r.supplier.area}, {r.supplier.city}</p></div>
           <div><p className="text-muted">{t("rc.renter")}</p><p>{r.renter.name}</p></div>
           <div><p className="text-muted">{t("rc.period")}</p><p>{pkDateTime(r.period.start)}</p><p>→ {pkDateTime(r.period.end)}</p></div>
         </div>
-        <dl className="space-y-1 text-sm">
+        <dl className="rs-receipt-lines">
           {r.lines.map((l) => <Row key={l.listingId} label={`${l.quantity} × ${l.title}`} value={money(l.rent)} />)}
           {r.money.discount > 0 && <Row label={t("price.discount")} value={`− ${money(r.money.discount)}`} />}
           {r.money.deliveryFee > 0 && <Row label={t("co.deliveryFee")} value={money(r.money.deliveryFee)} />}

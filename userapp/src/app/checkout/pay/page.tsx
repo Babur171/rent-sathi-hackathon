@@ -79,15 +79,19 @@ function Pay() {
   const failed = s.data.status === "FAILED";
 
   return (
-    <div className="rs-payment mx-auto max-w-lg space-y-4">
-      <h1 className="rs-title text-2xl font-semibold">{t("pay.title")}</h1>
-      <Card className="space-y-3">
-        <p className="text-xs font-semibold uppercase tracking-wide text-muted">{t("pay.sim")}</p>
-        <p className="text-sm text-muted">{t("pay.simNote")}</p>
-        <dl className="space-y-1 text-sm">
-          <div className="flex justify-between"><dt dir="ltr">{b.data.reference}</dt><dd>{ext ? fmt(t("ext.payFor"), { when: pkDateTime(ext.newEnd, locale) }) : null}</dd></div>
-          <div className="flex justify-between font-semibold"><dt>{t("pay.amount")}</dt><dd><bdi>{money(s.data.amount)}</bdi></dd></div>
+    <div className="rs-payment">
+      <section className="rs-payment-summary">
+        <h1 className="rs-title">{t("pay.title")}</h1>
+        <dl>
+          <dt>{t("pay.amount")}</dt>
+          <dd className="rs-payment-amount"><bdi>{money(s.data.amount)}</bdi></dd>
         </dl>
+        <p dir="ltr" className="rs-payment-reference">{b.data.reference}</p>
+        {ext && <p>{fmt(t("ext.payFor"), { when: pkDateTime(ext.newEnd, locale) })}</p>}
+      </section>
+      <Card className="space-y-4">
+        <p className="font-semibold">{t("pay.sim")}</p>
+        <p className="text-sm text-muted">{t("pay.simNote")}</p>
 
         {done ? (
           <Alert tone="success">
@@ -99,7 +103,7 @@ function Pay() {
               </LazyMotion>
               <p>{ext ? t("ext.paid") : t("pay.done")}</p>
             </div>
-            <Link href={`/bookings/${b.data.id}`} className="mt-2 inline-flex min-h-11 items-center rounded-md bg-primary px-4 font-medium text-primary-fg">{t("pay.view")}</Link>
+            <Link href={`/bookings/${b.data.id}`} className="mt-2 inline-flex min-h-11 items-center rounded-full bg-primary px-4 font-medium text-primary-fg">{t("pay.view")}</Link>
           </Alert>
         ) : gone ? (
           <Alert tone="pending">

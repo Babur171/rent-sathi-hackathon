@@ -21,6 +21,11 @@ test("browse without an account: home, search and equipment are usable and acces
   await expect(page.getByText("Demo street 4")).toHaveCount(0);
   await expectAccessible(page, "equipment");
   await expectNoHorizontalScroll(page);
+  await page.getByRole("button", { name: "Add to compare" }).click();
+  await page.getByRole("link", { name: /Compare \(/ }).click();
+  await expect(page.locator(".rs-compare-card")).toHaveCount(1);
+  await expectAccessible(page, "comparison");
+  await expectNoHorizontalScroll(page);
 
   await page.goto(USERAPP);
   await expect(page.getByRole("heading", { name: "Recently viewed" })).toBeVisible();

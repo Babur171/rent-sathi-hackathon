@@ -6,8 +6,7 @@ Equipment rental marketplace for Pakistan. Full product spec: [RentSathi-AI.md](
 
 | Folder | What | Port |
 |---|---|---|
-| `userapp/` | Renter web app (Next.js App Router, mobile-first, English and Urdu) | 3000 |
-| `dashboard/` | Owner + admin workspace (Next.js, English and Urdu) | 3001 |
+| `userapp/` | The web app (Next.js App Router, English and Urdu): renter pages, `/owner` and `/admin` | 3000 |
 | `backend/` | Express API (`/api/v1`), background worker, Prisma, migrations, seed | 4000 |
 | `shared/` | Zod schemas, money/phone helpers, shared types | — |
 
@@ -23,13 +22,13 @@ pnpm install
 pnpm db:start       # terminal 1: local PostgreSQL (leave running)
 pnpm db:migrate     # apply migrations
 pnpm db:seed        # demo data (local only, safe to re-run)
-pnpm dev            # terminal 2: API + renter app + dashboard
+pnpm dev            # terminal 2: API + web app
 pnpm worker         # terminal 3: background jobs
 ```
 
-Open http://localhost:3000 (renter) and http://localhost:3001 (dashboard).
+Open http://localhost:3000. Everyone signs in at `/auth`: owners and branch staff land on `/owner`, platform staff on `/admin`, renters on the home page.
 
-Use the language switch in either app to toggle English and Urdu. The renter app has a development-only component preview at `/ui-preview`. For an existing demo database, rerun `pnpm db:seed` to update the original seeded placeholders to illustrative equipment photos. Supplier-uploaded photos are preserved.
+Use the language switch to toggle English and Urdu. There is a development-only component preview at `/ui-preview`. For an existing demo database, rerun `pnpm db:seed` to update the original seeded placeholders to illustrative equipment photos. Supplier-uploaded photos are preserved.
 
 ### Demo accounts
 
@@ -49,9 +48,9 @@ All use the password `rentsathi-demo-123` (local seed only):
 - Renter app: **/assistant** (try "Bahawalpur mein kal 4 ghantay ke liye projector chahiye, budget 3000"), the kits on the home page, **/packages/seminar-kit-bwp**, the availability check on any equipment page, and **/compare**.
 - Book something: on any equipment page choose a time, press **Reserve this time**, review the price, accept the policy and continue to the **payment simulator** (no real money). Try **Simulate a failed payment** too, or wait 10 minutes to see the hold expire (run `pnpm worker`). Your bookings are under **Rentals**, with cancel and a printable receipt.
 - After paying, the full rental: as the owner open the order in **Orders** → *Mark ready*; the renter's booking page now shows a 6-digit pickup code. Back in the order, photograph each unit and enter the code to hand over. Later record the return (units can come back one at a time), then either release the deposit or raise a claim. The renter can reply or accept on their booking page; otherwise sign in as admin and decide it under **Disputes**. The renter can also **extend** an active rental from the booking page.
-- Dashboard (as an owner): **Orders** shows paid bookings with the assigned units; mark one ready or cancel it with a full refund. As admin, **Refunds** lists refunds that need a manual retry.
+- `/owner` (as an owner): **Orders** shows paid bookings with the assigned units; mark one ready or cancel it with a full refund. As admin, **Refunds** lists refunds that need a manual retry.
 - Operations (phase 4b), signed in as `owner.bwp@demo.rentsathi.pk`: **Overview** shows the seeded overdue rental, **Finance** the statement with **Download CSV**, **Settings** the opening hours, closed days, staff and payout account (needs your password). As `finance@demo.rentsathi.pk`, **Payouts** pays the seeded completed rental and runs reconciliation; as admin, **Failed jobs** replays failed emails. Book with delivery to see the van panel on the order (dispatch, arrive, fail) and **Change time** on the renter's booking page.
-- Dashboard (as an owner): **Packages** to build a kit with a live price preview, **Calendar** to see units and block time for repairs. The seed adds 3 kits, a repair block on one Bahawalpur projector and a blocked chair set.
+- `/owner` (as an owner): **Packages** to build a kit with a live price preview, **Calendar** to see units and block time for repairs. The seed adds 3 kits, a repair block on one Bahawalpur projector and a blocked chair set.
 
 ## Scripts
 
@@ -59,7 +58,7 @@ All use the password `rentsathi-demo-123` (local seed only):
 
 `test:integration` runs against the separate `rentsathi_test` database (needs `pnpm db:start`).
 
-`test:e2e` runs Playwright journeys against its own stack: it recreates and seeds the `rentsathi_e2e` database, then starts the API on 4100, the renter app on 3100 and the dashboard on 3101 (Next builds go to `.next-e2e`). It never touches `pnpm dev` or your dev data; only `pnpm db:start` must be running. First time only: `npx playwright install chromium`. Failed runs leave traces in `test-results/`; `npx playwright show-report` opens the report.
+`test:e2e` runs Playwright journeys against its own stack: it recreates and seeds the `rentsathi_e2e` database, then starts the API on 4100, the web app on 3100 (Next builds go to `.next-e2e`). It never touches `pnpm dev` or your dev data; only `pnpm db:start` must be running. First time only: `npx playwright install chromium`. Failed runs leave traces in `test-results/`; `npx playwright show-report` opens the report.
 
 Payments run on a **simulator** locally. The API refuses to start with the simulator when `NODE_ENV=production`.
 
@@ -67,8 +66,8 @@ Payments run on a **simulator** locally. The API refuses to start with the simul
 
 | Command | Does |
 |---|---|
-| `NODE_ENV=production pnpm build` | Bundles the API and worker into `backend/dist/` and builds both Next apps. |
-| `pnpm start:api` / `start:worker` / `start:userapp` / `start:dashboard` | Runs the production builds. All stop gracefully on `SIGTERM`. |
+| `NODE_ENV=production pnpm build` | Bundles the API and worker into `backend/dist/` and builds the web app. |
+| `pnpm start:api` / `start:worker` / `start:userapp` | Runs the production builds. All stop gracefully on `SIGTERM`. |
 | `pnpm db:deploy` | Applies pending migrations (`migrate deploy`, never resets). |
 | `pnpm db:backup` | Database dump + uploads + checksummed manifest in `backend/.data/backups/<time>/`. |
 | `pnpm db:restore <dir> <url>` | Restores a backup into a **new** database and verifies it (refuses the live database). |
@@ -81,3 +80,4 @@ New optional settings: `OPS_TOKEN` (enables `GET /api/v1/health/ops` for uptime 
 CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs typecheck, lint, the OpenAPI check, unit, integration and e2e tests, and the production build on every push.
 
 Before going live read [docs/deployment.md](docs/deployment.md), [docs/operations.md](docs/operations.md) and [docs/production-integrations.md](docs/production-integrations.md): a real payment provider and an email transport still have to be connected.
+# rent-sathi-hackathon

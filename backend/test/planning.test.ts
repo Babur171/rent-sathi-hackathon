@@ -252,7 +252,8 @@ describe("assistant", () => {
     const owner = await approvedOwner();
     const admin = await adminClient();
     // A made-up noun keeps other tests' listings out of the results.
-    const noun = `zent${uid().replace(/\d/g, "x")}`;
+    // Each digit gets its own letter: one shared letter made nouns alike enough to fuzzy-match older runs' listings.
+    const noun = `zent${uid().replace(/\d/g, (d) => "ghijklmnop"[Number(d)]!)}`;
     const stand = await publishedListing(owner, admin, { titleEn: `Tripod ${noun} stand`, hourlyRate: 15_000, dailyRate: 80_000 });
     const item = await publishedListing(owner, admin, { titleEn: `Epson HD ${noun}` });
     const r = await client().post("/recommendations", { messages: [noun], answers: { skip: ["day", "time", "duration"] } });

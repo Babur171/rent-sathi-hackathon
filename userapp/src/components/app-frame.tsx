@@ -13,6 +13,8 @@ export function AppFrame({ children }: { children: ReactNode }) {
   const path = usePathname();
   const { t } = useI18n();
   const personal = ["/account", "/bookings", "/saved"].includes(path);
+  // Owner and admin pages have their own frame (components/workspace/shell.tsx).
+  if (/^\/(owner|admin)(\/|$)/.test(path)) return children;
   if (path === "/ui-preview") return <main id="main" className="mx-auto max-w-[1440px] px-3 pb-12 pt-5 sm:px-8">{children}</main>;
 
   const checkout = path === "/checkout" || path.startsWith("/checkout/");
@@ -31,7 +33,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
               ))}
             </nav>
             <div className="min-w-0">{children}</div>
-          </div> : path.startsWith("/auth") ? <div className="rs-auth-layout"><div className="rs-auth-photo" aria-hidden="true" /><div className="rs-auth-form">{children}</div></div> : children}
+          </div> : path.startsWith("/auth") ? <div className="rs-auth-layout"><div className="rs-auth-photo"><p>{t("home.title")}</p><span>{t("home.subtitle")}</span></div><div className="rs-auth-form">{children}</div></div> : children}
         </main>
         {fullNavigation && <><MarketFooter /><BottomNav /></>}
       </div>

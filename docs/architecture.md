@@ -1,6 +1,6 @@
 # Architecture notes
 
-- **Apps are separate deployables.** `userapp` and `dashboard` talk to `backend` over `/api/v1` with an HttpOnly session cookie. The same API will serve a future React Native client.
+- **One web app, one API.** `userapp` holds the renter pages, the owner workspace (`/owner`) and the admin workspace (`/admin`), with one sign-in. It talks to `backend` over `/api/v1` with an HttpOnly session cookie. The same API will serve a future React Native client.
 - **Shared contracts.** Request schemas live in `shared/` and are used for form validation in the apps and repeated on the server (`.strict()` rejects unexpected fields such as client-supplied roles).
 - **Database is the source of truth** for sessions, bookings, stock, permissions and money. Concurrency is guarded by a PostgreSQL exclusion constraint on `allocations` (phase 3).
 - **Jobs** use the `outbox` table as a PostgreSQL job queue; outbox rows are written in the same transaction as the state change.

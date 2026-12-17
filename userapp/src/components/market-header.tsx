@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { ArrowUpRight, Box, ChevronDown, Heart, MapPin, Menu, Plus, UserRound } from "lucide-react";
+import { ArrowUpRight, Box, ChevronDown, Heart, LayoutDashboard, MapPin, Menu, Plus, UserRound } from "lucide-react";
 import { cityBySlug } from "@rentsathi/shared";
 import { useState } from "react";
 import { useI18n } from "./i18n-provider";
@@ -13,11 +13,16 @@ import { placeParams, usePlace } from "./place-provider";
 import { marketNav, marketSection } from "./market-nav";
 import { Sheet } from "./ui/sheet";
 import { Button } from "./ui";
-import { useMe } from "@/lib/auth";
+import { useMe, workspaceHome } from "@/lib/auth";
 
-const DASHBOARD = process.env.NEXT_PUBLIC_DASHBOARD_URL ?? "http://localhost:3001";
-const listEquipment = `${DASHBOARD}/owner/start`;
 const iconLink = "grid size-11 shrink-0 place-items-center rounded-full hover:bg-accent hover:text-primary";
+
+/** "Dashboard" for suppliers and staff, "List equipment" for everyone else. */
+function useWorkspaceLink() {
+  const { t } = useI18n();
+  const home = workspaceHome(useMe().data);
+  return home ? { href: home, label: t("nav.dashboard"), Icon: LayoutDashboard } : { href: "/owner/start", label: t("nav.list"), Icon: Plus };
+}
 
 export function Wordmark() {
   return (
@@ -51,6 +56,7 @@ function HeaderNavigation() {
   const { t, locale } = useI18n();
   const { place, choosePlace } = usePlace();
   const me = useMe();
+  const workspace = useWorkspaceLink();
   const [cityOpen, setCityOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const path = usePathname();
@@ -99,7 +105,7 @@ function HeaderNavigation() {
             className={`${iconLink} ${active === "/saved" ? "bg-accent text-primary" : "text-muted"}`}><Heart size={18} aria-hidden /></Link>
           <Link href={accountHref} aria-label={accountLabel} aria-current={active === "/account" ? "page" : undefined}
             className={`${iconLink} border border-line ${active === "/account" ? "bg-accent text-primary" : "text-muted"}`}><UserRound size={18} aria-hidden /></Link>
-          <Button asChild className="ms-1 rounded-full px-3.5"><a href={listEquipment}><Plus size={16} aria-hidden />{t("nav.list")}</a></Button>
+          <Button asChild className="ms-1 rounded-full px-3.5"><Link href={workspace.href}><workspace.Icon size={16} aria-hidden />{workspace.label}</Link></Button>
         </div>
         <div className="lg:hidden">
           <Sheet open={menuOpen} onOpenChange={setMenuOpen} title={t("nav.menu")} closeLabel={t("common.close")}
@@ -114,7 +120,7 @@ function HeaderNavigation() {
               ))}
             </nav>
             <div className="mt-4 flex items-center gap-2 border-t border-line pt-4"><ThemeSwitch /><LanguageSwitch /></div>
-            <Button asChild className="mt-4 w-full"><a href={listEquipment}><Plus size={16} aria-hidden />{t("nav.list")}</a></Button>
+            <Button asChild className="mt-4 w-full"><Link href={workspace.href} onClick={() => setMenuOpen(false)}><workspace.Icon size={16} aria-hidden />{workspace.label}</Link></Button>
           </Sheet>
         </div>
       </div>
@@ -124,6 +130,7 @@ function HeaderNavigation() {
 
 export function MarketFooter() {
   const { t } = useI18n();
+  const workspace = useWorkspaceLink();
   const active = marketSection(usePathname());
   const groups = [
     { label: "footer.marketplace", links: marketNav.filter(({ href }) => href === "/" || href === "/assistant") },
@@ -156,9 +163,9 @@ export function MarketFooter() {
         </div>
         <div className="flex flex-wrap items-center justify-between gap-x-6 border-t border-line py-2">
           <p className="py-2 text-xs text-muted" dir="ltr">© RentSathi AI</p>
-          <a href={listEquipment} className="inline-flex min-h-11 items-center gap-2 rounded-lg text-sm font-semibold text-primary hover:underline">
-            {t("nav.list")}<ArrowUpRight size={16} className="rtl:-scale-x-100" aria-hidden />
-          </a>
+          <Link href={workspace.href} className="inline-flex min-h-11 items-center gap-2 rounded-lg text-sm font-semibold text-primary hover:underline">
+            {workspace.label}<ArrowUpRight size={16} className="rtl:-scale-x-100" aria-hidden />
+          </Link>
         </div>
       </div>
     </footer>

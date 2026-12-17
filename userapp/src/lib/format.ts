@@ -15,8 +15,8 @@ export const mediaUrl = (path: string | null, slug?: string) => {
   return path ? `${API_URL}${path}` : null;
 };
 
-export function duration(minutes: number, t: (k: "common.hours" | "common.minutes") => string) {
-  if (minutes % 60 === 0) return `${minutes / 60} ${t("common.hours")}`;
+export function duration(minutes: number, t: (k: "common.hour" | "common.hours" | "common.minutes") => string) {
+  if (minutes % 60 === 0) return `${minutes / 60} ${t(minutes === 60 ? "common.hour" : "common.hours")}`;
   return `${minutes} ${t("common.minutes")}`;
 }
 
@@ -51,6 +51,6 @@ export function pkToday(days = 0) {
 }
 
 /** Minutes → "4 hours" / "2 days". */
-export function span(minutes: number, t: (k: "common.hours" | "common.days") => string) {
-  return minutes % 1440 === 0 ? `${minutes / 1440} ${t("common.days")}` : `${Math.round(minutes / 6) / 10} ${t("common.hours")}`;
+export function span(minutes: number, t: (k: "common.hour" | "common.hours" | "common.day" | "common.days") => string) {
+  return minutes % 1440 === 0 ? `${minutes / 1440} ${t(minutes === 1440 ? "common.day" : "common.days")}` : `${Math.round(minutes / 6) / 10} ${t(minutes === 60 ? "common.hour" : "common.hours")}`;
 }

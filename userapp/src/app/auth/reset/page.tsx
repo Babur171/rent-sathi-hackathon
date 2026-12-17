@@ -37,12 +37,12 @@ function ResetInner() {
     }
   });
   return (
-    <Card className="mx-auto max-w-md space-y-4">
+    <Card className="rs-auth-single mx-auto max-w-md space-y-4">
       <h1 className="rs-title text-xl font-semibold">{t("auth.resetTitle")}</h1>
       {done ? (
         <>
           <Alert tone="success">{t("auth.resetDone")}</Alert>
-          <Link href="/auth" className="inline-flex min-h-11 items-center rounded-md bg-primary px-4 font-medium text-primary-fg">{t("common.signIn")}</Link>
+          <Link href="/auth" className="inline-flex min-h-11 items-center rounded-full bg-primary px-4 font-medium text-primary-fg">{t("common.signIn")}</Link>
         </>
       ) : (
         <form onSubmit={onSubmit} noValidate className="space-y-4">
@@ -50,6 +50,7 @@ function ResetInner() {
           <input type="hidden" {...f.register("token")} />
           <Field label={t("auth.newPassword")} type="password" autoComplete="new-password" hint={t("auth.passwordHint")} {...f.register("password")} error={f.formState.errors.password?.message} />
           <Button type="submit" className="w-full" disabled={f.formState.isSubmitting}>{t("auth.resetSave")}</Button>
+          <Link href="/auth/recover" className="block text-center text-sm text-primary underline">{t("auth.recoverSend")}</Link>
         </form>
       )}
     </Card>

@@ -4,10 +4,9 @@
   "packageManager": "pnpm@11.13.1",
   "scripts": {
     "db:start": "pnpm --filter @rentsathi/backend db:start",
-    "dev": "pnpm -r --parallel --filter ./backend --filter ./userapp --filter ./dashboard dev",
+    "dev": "pnpm -r --parallel --filter ./backend --filter ./userapp dev",
     "dev:backend": "pnpm --filter @rentsathi/backend dev",
     "dev:userapp": "pnpm --filter @rentsathi/userapp dev",
-    "dev:dashboard": "pnpm --filter @rentsathi/dashboard dev",
     "worker": "pnpm --filter @rentsathi/backend worker",
     "db:migrate": "pnpm --filter @rentsathi/backend db:migrate",
     "db:seed": "pnpm --filter @rentsathi/backend db:seed",
@@ -26,7 +25,6 @@
     "start:api": "pnpm --filter @rentsathi/backend start",
     "start:worker": "pnpm --filter @rentsathi/backend start:worker",
     "start:userapp": "pnpm --filter @rentsathi/userapp start",
-    "start:dashboard": "pnpm --filter @rentsathi/dashboard start",
     "install-check": "backend/node_modules/.bin/dotenv -e .env -- scripts/install-check.sh",
     "test:ui": "playwright test --config playwright.ui.config.ts"
   },

@@ -1,10 +1,11 @@
 // Shared helpers for the e2e journeys.
+import { createRequire } from "node:module";
+import { resolve } from "node:path";
 import { expect, request, type APIRequestContext, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
 export const API = "http://localhost:4100/api/v1";
 export const USERAPP = "http://localhost:3100";
-export const DASHBOARD = "http://localhost:3101";
 export const DEMO_PASSWORD = "rentsathi-demo-123";
 
 /** A start/end a few days ahead, 14:00–17:00 Pakistan time: inside every demo branch's opening hours. */
@@ -31,12 +32,23 @@ export async function expectNoHorizontalScroll(page: Page) {
   expect(overflow).toBeLessThanOrEqual(1);
 }
 
-export async function dashboardLogin(page: Page, email: string, password = DEMO_PASSWORD) {
-  await page.goto(`${DASHBOARD}/login`);
+/** The API allows 10 sign-ins per address in 15 minutes. The suite needs more, so it clears the counters in its own database. */
+export async function resetSignInLimit() {
+  const url = process.env.E2E_DATABASE_URL ?? "";
+  if (!new URL(url).pathname.endsWith("_e2e")) throw new Error("Refusing to touch a database that is not the e2e one");
+  const { PrismaClient } = createRequire(resolve(__dirname, "../backend/package.json"))("@prisma/client");
+  const db = new PrismaClient({ datasources: { db: { url } } });
+  await db.$executeRawUnsafe("DELETE FROM rate_limit_buckets");
+  await db.$disconnect();
+}
+
+/** Signs in on the one sign-in page; owners and staff land in their workspace. */
+export async function workspaceLogin(page: Page, email: string, password = DEMO_PASSWORD) {
+  await page.goto(`${USERAPP}/auth`);
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill(password);
   await page.getByRole("button", { name: "Sign in" }).click();
-  await page.waitForURL((u) => !u.pathname.startsWith("/login"));
+  await page.waitForURL((u) => !u.pathname.startsWith("/auth"));
 }
 
 /** An API session as a browser would have it (cookie + allowed Origin), for setting up data quickly. */

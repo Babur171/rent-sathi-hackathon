@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Fresh install + restart drill (release checklist):
 #   1. copy the source (no node_modules, builds, data or .env) to a temporary folder
-#   2. pnpm install --frozen-lockfile, then build everything (API bundle + both Next apps)
+#   2. pnpm install --frozen-lockfile, then build everything (API bundle + the web app)
 #   3. migrate and seed a scratch database (<db>_install_check)
 #   4. start the production API + worker, book and pay a rental
 #   5. stop both with SIGTERM, start them again, and check the booking, ledger and outbox survived unchanged
@@ -41,7 +41,7 @@ log "install (frozen lockfile)"
 log "build"
 # Next.js must build with NODE_ENV=production (a development value breaks prerendering).
 (cd "$work" && NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 pnpm -s build > "$work/build.log" 2>&1) || { tail -40 "$work/build.log"; exit 1; }
-ls "$work/backend/dist/server.js" "$work/backend/dist/worker.js" "$work/userapp/.next/BUILD_ID" "$work/dashboard/.next/BUILD_ID" > /dev/null
+ls "$work/backend/dist/server.js" "$work/backend/dist/worker.js" "$work/userapp/.next/BUILD_ID" > /dev/null
 
 log "database $(basename "$db_url"): create, migrate, seed"
 "$psql_bin" "${base%/*}/postgres" -qc "DROP DATABASE IF EXISTS \"$(basename "$db_url")\" WITH (FORCE)"

@@ -1,12 +1,14 @@
 "use client";
 import Link from "next/link";
+import { Heart } from "lucide-react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useFavorites } from "@/lib/favorites";
 import { api } from "@/lib/api";
 import { useMe } from "@/lib/auth";
 import { mediaUrl, money, titleOf } from "@/lib/format";
 import { useI18n } from "@/components/i18n-provider";
-import { Alert, Button, Card } from "@/components/ui";
+import { EmptyState, PageHead, SignInPrompt } from "@/components/page-head";
+import { Alert, Button } from "@/components/ui";
 
 export default function SavedPage() {
   const { t, locale } = useI18n();
@@ -19,30 +21,18 @@ export default function SavedPage() {
   });
 
   if (me.isPending) return <p className="text-muted">{t("common.loading")}</p>;
-  if (!me.data)
-    return (
-      <Card className="mx-auto max-w-md space-y-3">
-        <h1 className="rs-title">{t("saved.title")}</h1>
-        <p>{t("account.signedOut")}</p>
-        <Link href="/auth?next=/saved" className="inline-flex min-h-11 items-center rounded-md bg-primary px-4 font-medium text-primary-fg">{t("common.signIn")}</Link>
-      </Card>
-    );
+  if (!me.data) return <SignInPrompt icon={Heart} title={t("saved.title")} text={t("account.signedOut")} next="/saved" />;
 
   return (
-    <div className="space-y-4">
-      <h1 className="rs-title text-2xl font-semibold">{t("saved.title")}</h1>
+    <div className="space-y-5">
+      <PageHead icon={Heart} title={t("saved.title")}>{!!favs.data?.items.length && <span className="rs-view-count">{favs.data.items.length}</span>}</PageHead>
       {favs.isPending && <p className="text-muted">{t("common.loading")}</p>}
       {favs.isError && <Alert tone="error">{t("search.error")} <Button variant="ghost" onClick={() => favs.refetch()}>{t("common.retry")}</Button></Alert>}
-      {favs.data?.items.length === 0 && (
-        <Card className="space-y-3">
-          <p>{t("saved.empty")}</p>
-          <Link href="/" className="text-primary underline">{t("saved.browse")}</Link>
-        </Card>
-      )}
-      <ul className="grid gap-3 xl:grid-cols-2">
+      {favs.data?.items.length === 0 && <EmptyState icon={Heart} text={t("saved.empty")} href="/search" action={t("saved.browse")} />}
+      <ul className="rs-saved-grid grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {favs.data?.items.map((f) => (
-          <li key={f.listingId} className="flex flex-wrap gap-3 rounded-lg border border-line bg-surface p-3">
-            <div className="aspect-[4/3] w-20 sm:w-28 shrink-0 overflow-hidden rounded bg-canvas">
+          <li key={f.listingId} className="rs-saved-card grid gap-3 rounded-2xl border border-line bg-surface p-3">
+            <div className="relative aspect-[16/9] w-full overflow-hidden rounded-xl bg-canvas">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               {f.photo && <img src={mediaUrl(f.photo, f.slug)!} alt="" className="h-full w-full object-cover" />}
             </div>

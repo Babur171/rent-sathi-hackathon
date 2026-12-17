@@ -65,11 +65,11 @@ export const statusKey = (s: BookingStatus) => `bk.status.${s}` as MessageKey;
 
 export const STATUS_TONE: Record<BookingStatus, string> = {
   HELD: "bg-pending-bg text-pending",
-  CONFIRMED: "bg-green-50 text-success",
-  READY: "bg-green-50 text-success",
+  CONFIRMED: "bg-success-bg text-success",
+  READY: "bg-success-bg text-success",
   ACTIVE: "bg-primary/10 text-primary",
   INSPECTION: "bg-pending-bg text-pending",
-  DISPUTED: "bg-red-50 text-danger",
+  DISPUTED: "bg-danger-bg text-danger",
   SETTLING: "bg-pending-bg text-pending",
   COMPLETED: "bg-canvas text-muted",
   CANCELLED: "bg-canvas text-muted",

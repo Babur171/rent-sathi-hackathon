@@ -139,3 +139,8 @@ A feature is marked done only when its success and failure paths work against Po
 - [x] PostgreSQL-backed task and date search, favorite rollback and persistence, assistant recommendations, and Urdu checkout with verified simulated payment.
 - [x] Marketplace reflow at 320, 360, 390, 768, 1024 and 1440 px in English and Urdu, including 200% zoom emulation. The owner agenda and order list were verified at 360 px.
 - [x] Typecheck, lint, production builds, 35 unit tests, 90 PostgreSQL integration tests and 12 Playwright journeys passed. The throttled 360 px production home check measured 1.48 seconds LCP and zero CLS in one local lab run.
+
+## One web app
+- [x] Moved the dashboard into `userapp/` under the same `/owner` and `/admin` addresses; `dashboard/` is no longer a project
+- [x] One sign-in at `/auth` that opens the right place for each role; `/login` redirects to it
+- [x] Renter page layouts updated to one shared page frame

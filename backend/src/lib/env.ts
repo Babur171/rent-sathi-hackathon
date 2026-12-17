@@ -20,7 +20,8 @@ const envSchema = z.object({
   DATABASE_URL: z.string().url(),
   API_PORT: z.coerce.number().default(4000),
   USERAPP_ORIGIN: z.string().url(),
-  DASHBOARD_ORIGIN: z.string().url(),
+  // Only for a second web origin. The owner and admin workspace is part of the user app.
+  DASHBOARD_ORIGIN: z.string().url().optional(),
   SESSION_SECRET: z.string().min(16),
   UPLOAD_DIR: z.string().default("./backend/uploads"),
   MAIL_DIR: z.string().default("./backend/.data/mail"),
@@ -40,7 +41,7 @@ export const env = {
   ...parsed,
   UPLOAD_DIR: resolve(repoRoot, parsed.UPLOAD_DIR),
   MAIL_DIR: resolve(repoRoot, parsed.MAIL_DIR),
-  allowedOrigins: [parsed.USERAPP_ORIGIN, parsed.DASHBOARD_ORIGIN],
+  allowedOrigins: [parsed.USERAPP_ORIGIN, parsed.DASHBOARD_ORIGIN].filter((o): o is string => !!o),
   isProd: parsed.NODE_ENV === "production",
 };
 

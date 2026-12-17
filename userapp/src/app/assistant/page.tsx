@@ -66,19 +66,18 @@ export default function AssistantPage() {
   };
 
   return (
-    <div className="rs-assistant">
+    <div className="rs-assistant rs-assistant-v2">
       <header className="rs-assistant-intro">
-        <div>
-          <span className="mb-3 grid size-11 place-items-center rounded-xl bg-primary text-primary-fg"><Sparkles size={21} aria-hidden /></span>
-          <h1 className="rs-title text-3xl font-semibold tracking-tight">{t("asst.title")}</h1>
-          <p className="text-muted">{t("asst.intro")}</p>
+        <div className="rs-assistant-title">
+          <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-primary text-primary-fg"><Sparkles size={23} aria-hidden /></span>
+          <div><h1 className="rs-title">{t("asst.title")}</h1><p>{t("asst.intro")}</p></div>
         </div>
         {messages.length > 0 && <Button variant="ghost" disabled={ask.isPending} onClick={reset}>{t("asst.startOver")}</Button>}
       </header>
 
-      <div className="rs-conversation space-y-4">
+      <div className="rs-conversation rs-conversation-v2 space-y-4">
       {messages.length === 0 && (
-        <button onClick={() => send(t("asst.example"))} className="min-h-11 rounded-2xl border border-line bg-accent px-5 py-4 text-start text-sm hover:border-primary">
+        <button onClick={() => send(t("asst.example"))} className="rs-assistant-example min-h-11 rounded-2xl border border-line bg-accent px-5 py-4 text-start text-sm hover:border-primary">
           <span className="block text-xs text-muted">{t("asst.tryExample")}</span>
           {t("asst.example")}
         </button>

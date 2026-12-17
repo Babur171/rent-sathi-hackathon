@@ -87,7 +87,8 @@ custody.get("/evidence/:id", async (req, res) => {
   if (platform && e.booking.renterId !== u.id) {
     await audit({ actorId: u.id, action: "evidence.viewed", targetType: "evidence", targetId: e.id, correlationId: rid(req) });
   }
-  res.set({ "content-type": e.mimeType, "cache-control": "private, max-age=300", "x-content-sha256": e.sha256, "content-disposition": "inline" });
+  // Our apps show these in <img> from sibling origins; Helmet's same-origin default would block them.
+  res.set({ "cross-origin-resource-policy": "same-site", "content-type": e.mimeType, "cache-control": "private, max-age=300", "x-content-sha256": e.sha256, "content-disposition": "inline" });
   res.send(await getObject(e.objectKey));
 });
 

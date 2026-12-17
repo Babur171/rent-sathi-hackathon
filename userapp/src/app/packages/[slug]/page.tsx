@@ -70,18 +70,17 @@ export default function PackagePage() {
   return (
     <div className="space-y-6">
       <Link href="/" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-primary hover:underline"><ArrowLeft size={17} className="rtl:-scale-x-100" aria-hidden />{t("nav.explore")}</Link>
-      <header className="space-y-1">
+      <header className="rs-package-heading">
         <p className="text-sm font-medium text-primary">{t("pkg.kits")}</p>
         <h1 dir="auto" className="rs-title text-start text-3xl font-semibold tracking-tight">{titleOf(k, locale)}</h1>
         <p className="text-muted"><bdi>{k.area}</bdi>, {cityLabel(k.city, locale)} · {fmt(t("pkg.byOwner"), { owner: k.ownerName })}</p>
         {k.discountBps > 0 && <p className="inline-block rounded-full bg-primary/10 px-3 py-1 text-sm font-medium text-primary">{fmt(t("pkg.off"), { p: k.discountBps / 100 })}</p>}
       </header>
-      {k.description && <p className="max-w-3xl">{k.description}</p>}
-
-      <div className="grid min-w-0 gap-6 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+      <div className="rs-package-layout grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,.4fr)]">
+        {k.description && <p className="rs-package-description">{k.description}</p>}
         <section aria-labelledby="included" className="space-y-4">
           <h2 id="included" className="font-semibold">{t("pkg.included")}</h2>
-          <ul className="space-y-2">
+          <ul className="grid gap-3 sm:grid-cols-2">
             {required.map((c) => <Component key={c.listing.id} c={c} short={a.data?.components.find((x) => x.listingId === c.listing.id)} />)}
           </ul>
           {optional.length > 0 && (
@@ -103,7 +102,7 @@ export default function PackagePage() {
           )}
         </section>
 
-        <aside className="space-y-3 md:sticky md:top-5 md:self-start">
+        <aside className="rs-package-booking space-y-3 lg:sticky lg:top-5 lg:self-start">
           <Card className="space-y-3">
             <WindowPicker value={win} onChange={(w) => { setWin(w); setAsked(null); }} />
             <Button className="w-full" onClick={() => check()}>{t("when.check")}</Button>
@@ -141,7 +140,7 @@ export default function PackagePage() {
           </Card>
           {a.data?.ok && !a.isFetching ? (
             <Link href={checkoutHref({ pkg: k.slug, extras, ...winRange(win) })}
-              className="flex min-h-11 w-full items-center justify-center rounded-md bg-primary px-4 font-medium text-primary-fg hover:bg-primary-hover">
+              className="flex min-h-11 w-full items-center justify-center rounded-full bg-primary px-4 font-medium text-primary-fg hover:bg-primary-hover">
               {t("detail.reserve")}
             </Link>
           ) : <p className="text-xs text-muted">{t("detail.reserveHint")}</p>}
@@ -155,9 +154,9 @@ function Component({ c, short }: { c: PackageView["components"][number]; short?:
   const { t, locale } = useI18n();
   const photo = mediaUrl(c.listing.photo, c.listing.slug);
   return (
-    <li className={`flex items-center gap-3 rounded-2xl border bg-surface p-3 ${short && !short.ok ? "border-pending" : "border-line"}`}>
-      <div className="relative size-16 shrink-0 overflow-hidden rounded-xl bg-canvas">
-        <EquipmentImage src={photo} sizes="64px" />
+    <li className={`rs-package-item flex items-center gap-3 rounded-2xl border bg-surface p-3 ${short && !short.ok ? "border-pending" : "border-line"}`}>
+      <div className="relative size-20 shrink-0 overflow-hidden rounded-xl bg-canvas">
+        <EquipmentImage src={photo} sizes="80px" />
       </div>
       <div className="flex-1 text-sm">
         <Link href={`/equipment/${c.listing.slug}`} className="font-medium hover:text-primary">

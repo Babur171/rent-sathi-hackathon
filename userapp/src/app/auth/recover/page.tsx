@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import Link from "next/link";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import type { z } from "zod";
@@ -24,7 +25,7 @@ export default function RecoverPage() {
     }
   });
   return (
-    <Card className="mx-auto max-w-md space-y-4">
+    <Card className="rs-auth-single mx-auto max-w-md space-y-4">
       <h1 className="rs-title text-xl font-semibold">{t("auth.recoverTitle")}</h1>
       {done ? (
         <Alert tone="success">{done}</Alert>
@@ -35,6 +36,7 @@ export default function RecoverPage() {
           <Button type="submit" className="w-full" disabled={f.formState.isSubmitting}>{t("auth.recoverSend")}</Button>
         </form>
       )}
+      <Link href="/auth" className="flex min-h-11 items-center justify-center text-sm text-primary underline">{t("common.signIn")}</Link>
     </Card>
   );
 }

@@ -11,16 +11,15 @@ yet, so the API refuses to start in production mode until they are.** Everything
 |---|---|---|---|
 | API | `pnpm start:api` (`node backend/dist/server.js`) | `API_PORT` (4000) | 1 or more, stateless |
 | Worker | `pnpm start:worker` (`node backend/dist/worker.js`) | none | 1 or more; jobs use `SKIP LOCKED` and are idempotent |
-| Renter app | `pnpm start:userapp` (`next start -p 3000`) | 3000 | 1 or more |
-| Dashboard | `pnpm start:dashboard` (`next start -p 3001`) | 3001 | 1 or more |
+| Web app (renter, `/owner`, `/admin`) | `pnpm start:userapp` (`next start -p 3000`) | 3000 | 1 or more |
 | PostgreSQL 17 | managed service recommended | 5432 | primary, plus a standby if available |
 
 Uploaded files (listing photos, verification documents, evidence) live in `UPLOAD_DIR` on local disk. With more
 than one API instance, that folder must be shared storage (an NFS or EFS mount, for example) or the API must run on
 a single host. See [production-integrations.md](production-integrations.md#file-storage).
 
-Put all three web origins under **one registrable domain**, for example `rentsathi.pk`, `owner.rentsathi.pk` and
-`api.rentsathi.pk`. The session cookie is `SameSite=Lax`, so the apps only send it to the API when it is the same
+Put both web origins under **one registrable domain**, for example `rentsathi.pk` and `api.rentsathi.pk`. The
+session cookie is `SameSite=Lax`, so the web app only sends it to the API when it is the same
 site.
 
 ## Requirements
@@ -30,7 +29,7 @@ site.
   (all standard contrib modules). Migrations create them, so the
   migration user needs permission to `CREATE EXTENSION`.
 - PostgreSQL client tools of the same or a newer major version, for backups.
-- A TLS-terminating reverse proxy (nginx, Caddy, or a load balancer) in front of all three web processes.
+- A TLS-terminating reverse proxy (nginx, Caddy, or a load balancer) in front of both web processes.
 
 ## Configuration
 
@@ -38,10 +37,11 @@ Set these as real environment variables. In production, do not ship a `.env` fil
 
 | Variable | Required | Notes |
 |---|---|---|
-| `NODE_ENV` | yes | `production` for the API, worker and both apps, **at build time and at run time**. A `development` value breaks the Next.js build. |
+| `NODE_ENV` | yes | `production` for the API, worker and web app, **at build time and at run time**. A `development` value breaks the Next.js build. |
 | `DATABASE_URL` | yes | Application user. Must not be the local demo credentials (the API refuses). |
 | `SESSION_SECRET` | yes | At least 32 random characters. **This is also the master key** for encrypted fields (delivery addresses, IBANs, pickup codes) and webhook signatures. Keep it in a secrets manager, separate from backups. Losing it makes that data unreadable, and rotating it requires re-encrypting the data first. |
-| `USERAPP_ORIGIN`, `DASHBOARD_ORIGIN` | yes | Exact `https://` origins. Used for CORS and for the CSRF Origin check. |
+| `USERAPP_ORIGIN` | yes | Exact `https://` origin of the web app. Used for CORS and for the CSRF Origin check. |
+| `DASHBOARD_ORIGIN` | no | A second allowed web origin. Leave it unset: the workspace is part of the web app. |
 | `API_PORT` | no | Default 4000. |
 | `UPLOAD_DIR` | yes | An absolute path on persistent (and, with several API hosts, shared) storage. |
 | `PAYMENT_PROVIDER` | yes | `simulator` is refused in production, and `live` is refused until an adapter exists. |
@@ -50,8 +50,7 @@ Set these as real environment variables. In production, do not ship a `.env` fil
 | `LOG_LEVEL` | no | Default `info`. |
 | `OPS_TOKEN` | recommended | At least 24 characters. Enables `GET /api/v1/health/ops` for monitors. |
 | `ERROR_WEBHOOK_URL` | recommended | Receives a JSON report for every unexpected error. |
-| `NEXT_PUBLIC_API_URL` | yes, **at build time** | For example `https://api.rentsathi.pk/api/v1`. It is baked into both Next builds. |
-| `NEXT_PUBLIC_USERAPP_URL` | yes, at build time | The dashboard links to the renter app with it. |
+| `NEXT_PUBLIC_API_URL` | yes, **at build time** | For example `https://api.rentsathi.pk/api/v1`. It is baked into the Next build. |
 
 The API validates its configuration at start-up. In production it refuses short secrets, non-https origins, the
 demo database credentials, the payment simulator and `PAYMENT_PROVIDER=live` without an adapter.
@@ -60,7 +59,7 @@ demo database credentials, the payment simulator and `PAYMENT_PROVIDER=live` wit
 
 ```bash
 pnpm install --frozen-lockfile
-NODE_ENV=production pnpm build          # backend/dist/{server,worker}.js + userapp/.next + dashboard/.next
+NODE_ENV=production pnpm build          # backend/dist/{server,worker}.js + userapp/.next
 ```
 
 The backend build bundles the API and worker with esbuild, compiles `@rentsathi/shared` in, and leaves npm packages
@@ -82,7 +81,7 @@ in a clean checkout.
    - `GET /api/v1/health` returns 200.
    - `GET /api/v1/health/ops` with the ops token returns `"status": "ok"`, and `worker.version` shows the new
      `RELEASE`.
-   - Sign in to the dashboard and open an order.
+   - Sign in as an owner and open an order.
 
 Example systemd unit for the API (the worker and apps follow the same pattern):
 

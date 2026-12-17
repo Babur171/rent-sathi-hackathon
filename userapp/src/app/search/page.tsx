@@ -8,6 +8,7 @@ import { CITIES } from "@rentsathi/shared";
 import { useI18n } from "@/components/i18n-provider";
 import { LocationPicker, type Place } from "@/components/location-picker";
 import { CardSkeleton, ListingCard } from "@/components/listing-card";
+import { PageHead } from "@/components/page-head";
 import { Alert, Button } from "@/components/ui";
 import { Sheet } from "@/components/ui/sheet";
 import { SearchDates, selectedWindow } from "@/components/search-dates";
@@ -126,9 +127,7 @@ function SearchInner() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="rs-title text-3xl font-semibold tracking-tight">{t("search.results")}</h1>
-        <div className="flex flex-wrap items-center gap-2">
+      <PageHead icon={Search} title={t("search.results")}>
           <label className="flex min-w-0 items-center gap-2 text-sm">
             <span className="text-muted">{t("search.sort")}</span>
             <select value={params.get("sort") ?? "relevance"} onChange={(event) => update({ sort: event.target.value === "relevance" ? undefined : event.target.value })}
@@ -139,11 +138,10 @@ function SearchInner() {
             </select>
           </label>
           <Sheet title={t("search.filters")} closeLabel={t("common.close")} open={showFilters} onOpenChange={setShowFilters}
-            trigger={<Button variant="ghost" className="lg:hidden"><SlidersHorizontal size={16} aria-hidden />{t("search.filters")}</Button>}>
+            trigger={<Button variant="ghost"><SlidersHorizontal size={16} aria-hidden />{t("search.filters")}</Button>}>
             {filters()}
           </Sheet>
-        </div>
-      </div>
+      </PageHead>
 
       <div className="rs-search-toolbar rounded-2xl p-4 sm:p-5">
         <div className="grid min-w-0 gap-3 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)_auto] lg:items-end">
@@ -179,18 +177,17 @@ function SearchInner() {
       </div>
 
 
-      <div className="grid min-w-0 items-start gap-5 lg:grid-cols-[14rem_minmax(0,1fr)] xl:grid-cols-[15rem_minmax(0,1fr)]">
-        <aside className="hidden rounded-2xl border border-line bg-surface p-4 lg:block" aria-label={t("search.filters")}>
-          <h2 className="mb-4 flex items-center gap-2 font-semibold"><SlidersHorizontal size={16} aria-hidden />{t("search.filters")}</h2>
-          {filters()}
-        </aside>
-        <section className="min-w-0" aria-busy={results.isFetching} aria-label={t("search.results")}>
+      <nav aria-label={t("search.categories")} className="rs-search-categories">
+        <button type="button" aria-pressed={!params.get("category")} onClick={() => update({ category: undefined })}>{t("search.allCategories")}</button>
+        {categories.data?.items.map((category) => <button key={category.slug} type="button" aria-pressed={params.get("category") === category.slug} onClick={() => update({ category: category.slug })}>{locale === "ur" ? category.nameUr : category.nameEn}</button>)}
+      </nav>
+      <section className="min-w-0" aria-busy={results.isFetching} aria-label={t("search.results")}>
           {results.isPlaceholderData && <p role="status" className="mb-3 text-sm text-muted">{t("search.refreshing")}</p>}
           {(results.isError || results.fetchStatus === "paused") && (
             <Alert tone="error">{t(results.fetchStatus === "paused" ? "search.offline" : "search.error")} <Button variant="ghost" onClick={() => results.refetch()}>{t("common.retry")}</Button></Alert>
           )}
           <div className="@container">
-            <div className="grid gap-4 @min-[31rem]:grid-cols-2 @min-[48rem]:grid-cols-3">
+            <div className="grid gap-4 @min-[31rem]:grid-cols-2 @min-[56rem]:grid-cols-3 @min-[78rem]:grid-cols-4">
               {results.isPending && results.fetchStatus !== "paused" && Array.from({ length: 6 }, (_, index) => <CardSkeleton key={index} />)}
               {items.map((item, index) => (
                 <ResultReveal key={`${results.isPlaceholderData ? "stale" : query.toString()}/${item.id}`} index={index} requested={requested && !results.isPlaceholderData}>
@@ -200,7 +197,7 @@ function SearchInner() {
             </div>
           </div>
           {results.isSuccess && !results.isPlaceholderData && items.length === 0 && (
-            <div className="space-y-3 rounded-2xl border border-line bg-surface p-6">
+            <div className="rs-search-empty space-y-3 rounded-2xl border border-line bg-surface p-6">
               <SearchX className="text-primary" aria-hidden />
               <h2 className="font-semibold">{t("search.empty")}</h2>
               {window && <Button variant="ghost" onClick={() => update({ start: undefined, end: undefined })}>{t("home.clearDates")}</Button>}
@@ -219,8 +216,7 @@ function SearchInner() {
           {results.hasNextPage && !results.isPlaceholderData && <div className="mt-5 text-center">
             <Button variant="ghost" onClick={() => results.fetchNextPage()} disabled={results.isFetchingNextPage}>{t(results.isFetchingNextPage ? "common.loading" : "search.loadMore")}</Button>
           </div>}
-        </section>
-      </div>
+      </section>
     </div>
   );
 }

@@ -7,7 +7,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import type { z } from "zod";
 import { loginSchema, registerSchema } from "@rentsathi/shared";
 import { api } from "@/lib/api";
-import { applyServerErrors, safeNext, useRefreshMe } from "@/lib/auth";
+import { applyServerErrors, safeNext, useRefreshMe, useSignIn } from "@/lib/auth";
 import { useI18n } from "@/components/i18n-provider";
 import { Alert, Button, Card, Field } from "@/components/ui";
 
@@ -24,36 +24,32 @@ function AuthInner() {
   const mode = params.get("mode") === "register" ? "register" : "login";
   const next = safeNext(params.get("next"));
   const { t } = useI18n();
+  const requested = params.get("next");
   const nextQs = next !== "/" ? `&next=${encodeURIComponent(next)}` : "";
   return (
     <div className="mx-auto max-w-md space-y-4">
+      <nav className="rs-auth-switch" aria-label={t("nav.account")}>
+        <Link href={`/auth?mode=login${nextQs}`} aria-current={mode === "login" ? "page" : undefined}>{t("common.signIn")}</Link>
+        <Link href={`/auth?mode=register${nextQs}`} aria-current={mode === "register" ? "page" : undefined}>{t("auth.createAccount")}</Link>
+      </nav>
       <Card>
         <h1 className="rs-title mb-4 text-xl font-semibold">{mode === "login" ? t("auth.signInTitle") : t("auth.registerTitle")}</h1>
-        {mode === "login" ? <LoginForm next={next} /> : <RegisterForm next={next} />}
+        {mode === "login" ? <LoginForm next={requested} /> : <RegisterForm next={next} />}
       </Card>
-      <p className="text-center text-sm">
-        {mode === "login" ? (
-          <>{t("auth.noAccount")} <Link className="text-primary underline" href={`/auth?mode=register${nextQs}`}>{t("auth.createAccount")}</Link></>
-        ) : (
-          <>{t("auth.haveAccount")} <Link className="text-primary underline" href={`/auth?mode=login${nextQs}`}>{t("common.signIn")}</Link></>
-        )}
-      </p>
     </div>
   );
 }
 
-function LoginForm({ next }: { next: string }) {
+function LoginForm({ next }: { next: string | null }) {
   const { t } = useI18n();
   const router = useRouter();
-  const refresh = useRefreshMe();
+  const signIn = useSignIn();
   const [error, setErr] = useState<string | null>(null);
   const f = useForm<z.input<typeof loginSchema>>({ resolver: zodResolver(loginSchema) });
   const onSubmit = f.handleSubmit(async (v) => {
     setErr(null);
     try {
-      await api("/auth/login", { method: "POST", body: JSON.stringify(v) });
-      await refresh();
-      router.push(next);
+      router.push(await signIn(v, next));
     } catch (e) {
       setErr(applyServerErrors(e, f.setError));
     }

@@ -77,16 +77,17 @@ function Equipment() {
     <div className="space-y-6 pb-24 md:pb-0">
       <Link href={params.size ? `/search?${params}` : "/search"} className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-primary hover:underline"><ArrowLeft size={17} className="rtl:-scale-x-100" aria-hidden />{t("detail.back")}</Link>
 
-      <div className="grid min-w-0 gap-6 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-9">
-        <EquipmentGallery photos={photos} title={titleOf(l, locale)} />
-        <section className="min-w-0 space-y-4 md:sticky md:top-5 md:self-start">
-          <div>
+      <header className="rs-detail-heading">
             {l.category && <p className="text-sm text-primary">{locale === "ur" ? l.category.nameUr : l.category.nameEn}</p>}
             <h1 dir="auto" className="rs-title text-start text-3xl font-semibold tracking-tight sm:text-4xl">{titleOf(l, locale)}</h1>
             <p className="text-muted"><bdi>{l.area}</bdi>, {cityLabel(l.city, locale)}</p>
             <p className="text-xs text-muted">{t("detail.location")}</p>
-          </div>
+      </header>
 
+
+      <div className="rs-detail-layout grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1.3fr)_minmax(19rem,.7fr)] lg:gap-9">
+        <EquipmentGallery photos={photos} title={titleOf(l, locale)} />
+        <section className="rs-detail-booking min-w-0 space-y-4 lg:sticky lg:top-5 lg:self-start">
           <Card className="rs-rates">
             {l.hourlyRate && <p className="text-lg"><strong ><bdi>{money(l.hourlyRate)}</bdi></strong> {t("card.perHour")}</p>}
             {l.dailyRate && <p className="text-lg"><strong ><bdi>{money(l.dailyRate)}</bdi></strong> {t("card.perDay")}</p>}
@@ -163,7 +164,7 @@ function ReserveButton({ slug, window }: { slug: string; window: Win | null }) {
   return (
     <div className="flex-1">
       <Link href={checkoutHref({ listing: slug, ...(window ? winRange(window) : {}) })} aria-describedby={noteId}
-        className="flex min-h-11 w-full items-center justify-center rounded-md bg-primary px-4 font-medium text-primary-fg hover:bg-primary-hover">
+        className="flex min-h-11 w-full items-center justify-center rounded-full bg-primary px-4 font-medium text-primary-fg hover:bg-primary-hover">
         {t("detail.reserve")}
       </Link>
       <p id={noteId} className="mt-1 text-xs text-muted">{t("detail.reserveHint")}</p>

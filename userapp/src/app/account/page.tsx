@@ -1,10 +1,13 @@
 "use client";
 import Link from "next/link";
+import { ArrowRight, UserRound } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
-import { useMe } from "@/lib/auth";
+import { useMe, workspaceHome } from "@/lib/auth";
+import type { MessageKey } from "@/i18n/messages";
 import { useI18n } from "@/components/i18n-provider";
+import { PageHead, SignInPrompt } from "@/components/page-head";
 import { Alert, Button, Card } from "@/components/ui";
 
 type SessionRow = { id: string; userAgent: string | null; ip: string | null; lastSeenAt: string; current: boolean };
@@ -39,28 +42,43 @@ export default function AccountPage() {
         {me.error.message} <Button variant="ghost" onClick={() => me.refetch()}>{t("common.retry")}</Button>
       </Alert>
     );
-  if (!me.data)
-    return (
-      <Card className="mx-auto max-w-md space-y-4">
-        <h1 className="rs-title text-2xl font-semibold">{t("account.title")}</h1>
-        <p>{t("account.signedOut")}</p>
-        <Link href="/auth?next=/account" className="inline-flex min-h-11 items-center rounded-md bg-primary px-4 font-medium text-primary-fg">{t("common.signIn")}</Link>
-      </Card>
-    );
+  if (!me.data) return <SignInPrompt icon={UserRound} title={t("account.title")} text={t("account.signedOut")} next="/account" />;
 
   const u = me.data;
+  const workspace = workspaceHome(u);
   const fmt = new Intl.DateTimeFormat(locale === "ur" ? "ur-PK" : "en-PK", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Karachi" });
   return (
-    <div className="mx-auto max-w-2xl space-y-4">
-      <h1 className="rs-title text-2xl font-semibold">{t("account.title")}</h1>
+    <div className="rs-account-page space-y-5">
+      <PageHead icon={UserRound} title={t("account.title")}>
+        <Button variant="ghost" onClick={() => logout.mutate()} disabled={logout.isPending}>{t("common.signOut")}</Button>
+      </PageHead>
+      {logout.isError && <Alert tone="error">{logout.error.message}</Alert>}
 
-      <Card className="flex flex-wrap items-center gap-4">
+      <div className="rs-account-grid">
+      <div className="grid min-w-0 gap-4">
+      <Card className="rs-account-profile flex flex-wrap items-center gap-4">
         <span aria-hidden className="grid size-14 place-items-center rounded-2xl bg-accent text-2xl font-semibold text-primary">{Array.from(u.name)[0]?.toUpperCase()}</span>
         <div className="min-w-0"><p className="text-xl font-semibold">{u.name}</p>
         <p className="break-all text-muted"><bdi>{u.email}</bdi></p></div>
       </Card>
 
-      <Card>
+      <Card className="space-y-3">
+        <h2 className="font-semibold">{t("nav.dashboard")}</h2>
+        {u.memberships.map((m) => (
+          <div key={m.organizationId} className="text-sm">
+            <p className="font-medium">{m.organizationName}</p>
+            <p className="text-muted">{t(`role.${m.role}` as MessageKey)} · {t(`approval.${m.approvalStatus}` as MessageKey)}</p>
+          </div>
+        ))}
+        {u.platformRoles.length > 0 && <p className="text-sm text-muted">{t("home.platformRoles")}: {u.platformRoles.join(", ")}</p>}
+        {!workspace && <p className="text-sm text-muted">{t("home.noOrgs")}</p>}
+        <Button asChild variant={workspace ? "primary" : "ghost"}>
+          <Link href={workspace ?? "/owner/start"}>{t(workspace ? "nav.dashboard" : "nav.becomeSupplier")}<ArrowRight size={16} className="rtl:-scale-x-100" aria-hidden /></Link>
+        </Button>
+      </Card>
+      </div>
+
+      <Card className="rs-account-sessions">
         <h2 className="mb-3 font-semibold">{t("account.sessions")}</h2>
         {sessions.isPending && <p className="text-muted">{t("common.loading")}</p>}
         {sessions.isError && <Button variant="ghost" onClick={() => sessions.refetch()}>{t("common.retry")}</Button>}
@@ -82,7 +100,7 @@ export default function AccountPage() {
         </ul>
       </Card>
 
-      <Button variant="ghost" onClick={() => logout.mutate()} disabled={logout.isPending}>{t("common.signOut")}</Button>
+      </div>
     </div>
   );
 }

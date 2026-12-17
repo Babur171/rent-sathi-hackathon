@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import Link from "next/link";
+import { Package } from "lucide-react";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { useMe } from "@/lib/auth";
@@ -8,7 +9,8 @@ import { statusKey, STATUS_TONE, type BookingRow } from "@/lib/booking";
 import { money, pkDateTime } from "@/lib/format";
 import type { MessageKey } from "@/i18n/messages";
 import { useI18n } from "@/components/i18n-provider";
-import { Alert, Button, Card } from "@/components/ui";
+import { EmptyState, PageHead, SignInPrompt } from "@/components/page-head";
+import { Alert, Button } from "@/components/ui";
 
 const TABS = ["upcoming", "active", "past", "cancelled"] as const;
 
@@ -24,40 +26,27 @@ export default function BookingsPage() {
     getNextPageParam: (p) => p.nextCursor,
   });
 
-  if (me.data === null) {
-    return (
-      <Card className="mx-auto max-w-md space-y-3 text-center">
-        <h1 className="rs-title">{t("bk.title")}</h1>
-        <p>{t("co.signIn")}</p>
-        <Link href="/auth?next=/bookings" className="inline-flex min-h-11 items-center rounded-md bg-primary px-4 font-medium text-primary-fg">{t("common.signIn")}</Link>
-      </Card>
-    );
-  }
+  if (me.data === null) return <SignInPrompt icon={Package} title={t("bk.title")} text={t("account.signedOut")} next="/bookings" />;
   const rows = q.data?.pages.flatMap((p) => p.items) ?? [];
 
   return (
-    <div className="mx-auto max-w-3xl space-y-4">
-      <h1 className="rs-title text-2xl font-semibold">{t("bk.title")}</h1>
-      <div role="tablist" className="flex gap-1 overflow-x-auto border-b border-line">
+    <div className="rs-bookings-page space-y-5">
+      <PageHead icon={Package} title={t("bk.title")}>{rows.length > 0 && <span className="rs-view-count">{rows.length}{q.hasNextPage && "+"}</span>}</PageHead>
+      <div role="tablist" className="flex gap-1">
         {TABS.map((x) => (
           <button key={x} role="tab" aria-selected={tab === x} onClick={() => setTab(x)}
-            className={`min-h-11 whitespace-nowrap px-4 ${tab === x ? "border-b-2 border-primary font-semibold text-primary" : "text-muted"}`}>
+            className={`min-h-11 whitespace-nowrap px-4 text-sm ${tab === x ? "font-semibold" : "text-muted"}`}>
             {t(`bk.tab.${x}` as MessageKey)}
           </button>
         ))}
       </div>
       {q.isError && <Alert tone="error">{t("search.error")}</Alert>}
       {q.isLoading && <p className="text-muted">{t("common.loading")}</p>}
-      {q.isSuccess && rows.length === 0 && (
-        <Card className="space-y-3 text-center">
-          <p className="text-muted">{t("bk.empty")}</p>
-          <Link href="/search" className="inline-flex min-h-11 items-center rounded-md border border-line px-4">{t("bk.browse")}</Link>
-        </Card>
-      )}
-      <ul className="space-y-3">
+      {q.isSuccess && rows.length === 0 && <EmptyState icon={Package} text={t("bk.empty")} href="/search" action={t("bk.browse")} />}
+      <ul className="rs-bookings-grid">
         {rows.map((b) => (
           <li key={b.id}>
-            <Link href={`/bookings/${b.id}`} className="block rounded-lg border border-line bg-surface p-4 hover:border-primary">
+            <Link href={`/bookings/${b.id}`} className="rs-booking-card block h-full rounded-2xl border border-line bg-surface p-5 hover:border-primary">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
                   <p className="font-medium">{b.title}</p>

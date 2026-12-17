@@ -112,7 +112,7 @@ function Checkout() {
     return (
       <Card className="mx-auto max-w-md space-y-3 text-center">
         <p>{t("co.signIn")}</p>
-        <Link href={`/auth?next=${encodeURIComponent(`${path}?${sp}`)}`} className="inline-flex min-h-11 items-center rounded-md bg-primary px-4 font-medium text-primary-fg">{t("common.signIn")}</Link>
+        <Link href={`/auth?next=${encodeURIComponent(`${path}?${sp}`)}`} className="inline-flex min-h-11 items-center rounded-full bg-primary px-4 font-medium text-primary-fg">{t("common.signIn")}</Link>
       </Card>
     );
   }
@@ -191,11 +191,15 @@ function Checkout() {
   const fe = (k: string) => err?.fieldErrors?.[k]?.[0] ?? err?.fieldErrors?.[`address.${k}`]?.[0];
 
   return (
-    <div className="mx-auto grid max-w-5xl gap-6 pb-28 md:grid-cols-[minmax(0,1fr)_minmax(18rem,22rem)] md:pb-0">
-      <section className="min-w-0 space-y-4">
-        <h1 className="rs-title text-3xl font-semibold tracking-tight">{t("co.title")}</h1>
+    <div className="rs-checkout-layout pb-28 md:pb-0">
+      <header className="rs-checkout-header">
+        <span className="rs-checkout-eyebrow">RentSathi / {t("co.title")}</span>
+        <h1 className="rs-title">{t("co.title")}</h1>
+        <p>{title}</p>
+      </header>
+      <section className="rs-checkout-steps min-w-0 space-y-4">
         <fieldset disabled={holding} className="min-w-0 space-y-4">
-        <Card className="space-y-2">
+        <Card className="rs-checkout-step space-y-2">
           <h2 className="font-semibold">{title}</h2>
           <ul className="text-sm text-muted">{lines.map((l) => <li key={l}>{l}</li>)}</ul>
           {listing.data && (
@@ -207,14 +211,14 @@ function Checkout() {
           )}
         </Card>
 
-        <Card className="space-y-2">
+        <Card className="rs-checkout-step space-y-2">
           <WindowPicker value={win} onChange={(w) => { setWin(w); setOutSlot(""); setRetSlot(""); changed(); }} />
           <p className="text-xs text-muted">{t("when.returns")}: {pkDateTime(end, locale)}</p>
           {fe("start") && <p className="text-sm text-danger">{fe("start")}</p>}
           {fe("end") && <p className="text-sm text-danger">{fe("end")}</p>}
         </Card>
 
-        <Card className="space-y-3">
+        <Card className="rs-checkout-step space-y-3">
           <fieldset className="space-y-2">
             <legend className="mb-1 font-semibold">{t("co.how")}</legend>
             <Radio name="out" checked={outbound === "PICKUP"} onChange={() => { setOutbound("PICKUP"); changed(); }} label={t("co.pickup")} disabled={f && !f.selfPickup} />
@@ -229,7 +233,7 @@ function Checkout() {
         </Card>
 
         {needsVan && (
-          <Card className="space-y-3">
+          <Card className="rs-checkout-step space-y-3">
             <h2 className="font-semibold">{t("co.address")}</h2>
             <Field label={t("co.addrLine")} name="line" value={addr.line} error={fe("line")} onChange={(e) => { setAddr({ ...addr, line: e.target.value }); changed(); }} />
             <div className="grid gap-3 sm:grid-cols-2">
@@ -267,8 +271,8 @@ function Checkout() {
         </fieldset>
       </section>
 
-      <aside className="space-y-3 md:sticky md:top-4 md:self-start">
-        <Card className="space-y-3">
+      <aside className="rs-checkout-sidebar space-y-3 md:sticky md:top-4 md:self-start">
+        <Card className="rs-checkout-summary space-y-3">
           {!quote && <h2 className="font-semibold">{t("co.summary")}</h2>}
           {err && !fe("address") && (
             <Alert tone={err.requote || err.unavailable ? "pending" : "error"}>

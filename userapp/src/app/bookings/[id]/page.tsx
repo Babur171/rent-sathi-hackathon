@@ -84,10 +84,10 @@ export default function BookingPage() {
   };
 
   return (
-    <div className="mx-auto max-w-3xl space-y-4">
-      <Link href="/bookings" className="text-sm text-primary underline">← {t("bk.title")}</Link>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="rs-title text-2xl font-semibold" dir="ltr">{b.reference}</h1>
+    <div className="rs-booking-page space-y-5">
+      <Link href="/bookings" className="mb-2 inline-flex min-h-11 items-center text-sm text-primary underline">← {t("bk.title")}</Link>
+      <div className="rs-booking-head">
+        <div><span className="rs-booking-eyebrow">RentSathi / {t("bk.title")}</span><h1 className="rs-title" dir="ltr">{b.reference}</h1></div>
         <span className={`rounded-full px-3 py-1 text-sm font-medium ${STATUS_TONE[b.status]}`}>{t(statusKey(b.status))}</span>
       </div>
       {msg && <Alert tone={msg.tone}>{msg.text}</Alert>}
@@ -102,6 +102,8 @@ export default function BookingPage() {
       {b.custody.handoverCode && <PickupCode code={b.custody.handoverCode} />}
       <Disputes b={b} />
 
+      <div className="rs-booking-layout">
+      <div className="rs-booking-main">
       <div className="grid gap-4 md:grid-cols-2">
         <Card className="space-y-2 text-sm">
           <h2 className="font-semibold">{t("bk.when")}</h2>
@@ -137,8 +139,10 @@ export default function BookingPage() {
       <Van b={b} />
       <Checklists b={b} />
       <Extend b={b} />
+      </div>
 
-      <Card className="space-y-2">
+      <aside className="rs-booking-aside">
+      <Card className="rs-booking-summary space-y-2">
         <h2 className="font-semibold">{t("co.summary")}</h2>
         <dl className="space-y-1 text-sm">
           {b.lines.map((l) => <Row key={l.listingId} label={`${l.quantity} × ${l.title}`} value={money(l.rent)} />)}
@@ -194,6 +198,8 @@ export default function BookingPage() {
           ))}
         </ol>
       </Card>
+      </aside>
+      </div>
     </div>
   );
 }
