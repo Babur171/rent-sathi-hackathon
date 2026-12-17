@@ -133,6 +133,7 @@ export const searchQuerySchema = z
     maxHourlyRate: z.coerce.number().int().positive().optional(),
     maxDeposit: z.coerce.number().int().nonnegative().optional(),
     delivery: boolish.optional(),
+    withPhoto: boolish.optional(),
     sort: z.enum(["relevance", "distance", "price"]).default("relevance"),
     cursor: z.string().max(400).optional(),
     limit: z.coerce.number().int().min(1).max(50).default(20),

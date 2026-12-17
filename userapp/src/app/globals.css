@@ -1,28 +1,5 @@
 @import "tailwindcss";
-
-/* RentSathi design tokens — warm off-white canvas, dark ink, deep teal primary, amber pending */
-@theme {
-  --color-canvas: #f7f8f5;
-  --color-surface: #ffffff;
-  --color-ink: #142a25;
-  --color-muted: #4d615a;
-  --color-line: #dce5df;
-  --color-primary: #09665c;
-  --color-primary-hover: #064e47;
-  --color-primary-fg: #ffffff;
-  --color-pending: #854d0e;
-  --color-pending-bg: #fef3c7;
-  --color-danger: #b91c1c;
-  --color-success: #15803d;
-  --font-sans: var(--font-geist-sans), system-ui, sans-serif;
-}
-
-html { background: var(--color-canvas); color: var(--color-ink); }
-:focus-visible { outline: 3px solid var(--color-primary); outline-offset: 2px; }
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
-}
-
+@import "../../../shared/styles/theme.css";
 @keyframes overlay-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes overlay-out { from { opacity: 1; } to { opacity: 0; } }
 @keyframes sheet-in { from { transform: translate(var(--sheet-x, 0), var(--sheet-y, 100%)); } to { transform: translate(0, 0); } }
@@ -34,29 +11,4 @@ html { background: var(--color-canvas); color: var(--color-ink); }
   [dir="rtl"] .market-sheet { --sheet-x: -100%; }
 }
 
-html[lang="ur"] body { font-family: var(--font-urdu), var(--font-geist-sans), system-ui, sans-serif; line-height: 1.8; }
-html[lang="ur"] :is(h1, h2, h3, p, button, a) { letter-spacing: normal; }
-bdi, input[type="tel"], input[type="email"], input[type="date"], input[type="time"] { direction: ltr; }
-::selection { background: #c8eddb; color: #142a25; }
-
 @keyframes heart-tap { 45% { transform: scale(1.12); } }
-.hero-image { object-position: center 55%; }
-.hero-shade { background: linear-gradient(90deg, #092c26 0%, #092c26ef 26%, #092c2655 58%, transparent 84%); }
-[dir="rtl"] .hero-image { transform: scaleX(-1); }
-[dir="rtl"] .hero-shade { background: linear-gradient(270deg, #092c26 0%, #092c26ef 26%, #092c2655 58%, transparent 84%); }
-@media (max-width: 639px) {
-  .hero-image { object-position: 69% center; }
-  .hero-shade, [dir="rtl"] .hero-shade { background: linear-gradient(180deg, #092c26 4%, #092c26ed 23%, #092c266e 58%, transparent 100%); }
-}
-
-.skip-link {
-  position: fixed;
-  z-index: 60;
-  inset-block-start: 0.5rem;
-  inset-inline-start: 1rem;
-  transform: translateY(calc(-100% - 1rem));
-}
-.skip-link:focus { transform: none; }
-
-/* Keep Next's clipped live region inside the viewport in both directions. */
-next-route-announcer { inset-block-start: 0; inset-inline-start: 4px; }

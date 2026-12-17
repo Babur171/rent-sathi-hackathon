@@ -12,7 +12,7 @@ export function EquipmentGallery({ photos, title }: { photos: string[]; title: s
   const firstX = useRef<number | null>(null);
   const active = Math.min(index, Math.max(photos.length - 1, 0));
   const step = (direction: number) => setIndex((active + direction + photos.length) % photos.length);
-  const arrowClass = "absolute top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-full bg-white text-ink shadow hover:text-primary";
+  const arrowClass = "absolute top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-full bg-surface text-ink shadow hover:text-primary";
 
   return (
     <section aria-label={t("search.photos")} className="min-w-0 space-y-3">
@@ -28,7 +28,7 @@ export function EquipmentGallery({ photos, title }: { photos: string[]; title: s
         {photos.length > 1 && <>
           <button type="button" onClick={() => step(-1)} aria-label={t("search.prevPhoto")} className={`${arrowClass} start-3`}><ChevronLeft size={20} className="rtl:-scale-x-100" aria-hidden /></button>
           <button type="button" onClick={() => step(1)} aria-label={t("search.nextPhoto")} className={`${arrowClass} end-3`}><ChevronRight size={20} className="rtl:-scale-x-100" aria-hidden /></button>
-          <p className="absolute bottom-3 end-3 rounded-full bg-white px-3 py-1 text-xs" aria-live="polite"><bdi>{active + 1} / {photos.length}</bdi></p>
+          <p className="absolute bottom-3 end-3 rounded-full bg-surface px-3 py-1 text-xs" aria-live="polite"><bdi>{active + 1} / {photos.length}</bdi></p>
         </>}
       </div>
       {photos.length > 1 && <div className="flex gap-2 overflow-x-auto p-1">

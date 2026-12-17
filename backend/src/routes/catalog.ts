@@ -102,7 +102,13 @@ catalog.get("/listings", async (req, res) => {
     : origin ? dist
     : Prisma.sql`(-1 * extract(epoch from l.published_at))::float8`;
 
+  // Original demo artwork was keyed by the listing slug. New photos use distinct keys.
+  const legacyHash = Prisma.sql`encode(sha256(convert_to(l.slug, 'UTF8')), 'hex')`;
+  const photoFilter = q.withPhoto
+    ? Prisma.sql`AND m.object_key <> concat('listing-photos/', left(${legacyHash}, 8), '-0000-4000-8000-', substr(${legacyHash}, 9, 12), '.webp')`
+    : Prisma.empty;
   const page: Prisma.Sql[] = [];
+  if (q.withPhoto) page.push(Prisma.sql`photo IS NOT NULL`);
   if (q.cursor) {
     const [k, id] = decodeCursor(q.cursor);
     page.push(Prisma.sql`(sort_key, id) > (${k}::float8, ${id}::uuid)`);
@@ -112,7 +118,7 @@ catalog.get("/listings", async (req, res) => {
     WITH hits AS (
       SELECT l.id, l.slug, l.title_en, l.title_ur, l.hourly_rate, l.daily_rate, l.deposit, l.delivery, l.self_pickup,
              b.city, b.area, o.name AS owner_name, c.slug AS cat_slug, c.name_en AS cat_en, c.name_ur AS cat_ur,
-             (SELECT m.object_key FROM listing_media m WHERE m.listing_id = l.id ORDER BY m.sort_order, m.created_at LIMIT 1) AS photo,
+             (SELECT m.object_key FROM listing_media m WHERE m.listing_id = l.id ${photoFilter} ORDER BY m.sort_order, m.created_at LIMIT 1) AS photo,
              ${dist} AS dist_m,
              coalesce(${sortKey}, 0)::float8 AS sort_key
       FROM listings l
@@ -122,7 +128,7 @@ catalog.get("/listings", async (req, res) => {
       WHERE ${Prisma.join(where, " AND ")}
     )
     SELECT * FROM hits
-    ${page.length ? Prisma.sql`WHERE ${page[0]}` : Prisma.empty}
+    ${page.length ? Prisma.sql`WHERE ${Prisma.join(page, " AND ")}` : Prisma.empty}
     ORDER BY sort_key, id
     LIMIT ${q.limit + 1}`;
 

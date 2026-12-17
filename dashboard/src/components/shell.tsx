@@ -11,6 +11,7 @@ import {
 import { api } from "@/lib/api";
 import { useMe } from "@/lib/auth";
 import { useI18n } from "./i18n-provider";
+import { ThemeSwitch } from "./theme-switch";
 import { LanguageSwitch } from "./language-switch";
 import { Alert, Button } from "./ui";
 import type { MessageKey } from "@/i18n/messages";
@@ -40,7 +41,7 @@ const platformItems: (Item & { roles?: string[] })[] = [
 export function DashboardWordmark() {
   return (
     <span dir="ltr" className="inline-flex items-center gap-2.5 whitespace-nowrap font-sans text-lg font-semibold tracking-tight">
-      <span className="grid size-9 place-items-center rounded-[10px] bg-primary text-white"><Box size={19} aria-hidden /></span>
+      <span className="grid size-9 place-items-center rounded-[10px] bg-primary text-primary-fg"><Box size={19} aria-hidden /></span>
       RentSathi <span className="-ms-1 text-primary">AI</span>
     </span>
   );
@@ -105,7 +106,7 @@ export function Shell({ children }: { children: ReactNode }) {
                 {group.items.map(({ href, label, Icon }) => {
                   const active = current?.href === href;
                   return <li key={href}><Link href={href} title={compact ? t(label) : undefined} aria-current={active ? "page" : undefined} onClick={() => setMenuOpen(false)}
-                    className={`flex min-h-11 items-center gap-2.5 rounded-lg px-2.5 text-sm motion-safe:transition-colors ${compact ? "md:justify-center" : ""} ${active ? "bg-[#e4f3ec] font-semibold text-primary" : "text-muted hover:bg-canvas hover:text-ink"}`}>
+                    className={`flex min-h-11 items-center gap-2.5 rounded-lg px-2.5 text-sm motion-safe:transition-colors ${compact ? "md:justify-center" : ""} ${active ? "bg-accent font-semibold text-primary" : "text-muted hover:bg-canvas hover:text-ink"}`}>
                     <Icon size={17} strokeWidth={1.8} className="shrink-0" aria-hidden /><span className={compact ? "md:sr-only" : ""}>{t(label)}</span>
                   </Link></li>;
                 })}
@@ -117,6 +118,7 @@ export function Shell({ children }: { children: ReactNode }) {
           <a href={RENTER_APP} title={t("nav.renterView")} className={`flex min-h-11 items-center gap-2 rounded-lg px-2 text-primary hover:bg-canvas ${compact ? "md:justify-center" : ""}`}>
             <ArrowUpRight size={16} className="shrink-0 rtl:-scale-x-100" aria-hidden /><span className={compact ? "md:sr-only" : ""}>{t("nav.renterView")}</span>
           </a>
+          <div className="flex justify-center md:hidden"><ThemeSwitch /></div>
           <Button variant="ghost" className={`w-full ${compact ? "md:px-1 md:text-xs" : ""}`} onClick={() => logout.mutate()} disabled={logout.isPending}>{t("common.signOut")}</Button>
           {logout.isError && <Alert tone="error">{logout.error.message}</Alert>}
         </div>
@@ -133,8 +135,9 @@ export function Shell({ children }: { children: ReactNode }) {
           </div>
           <div className="flex min-w-0 items-center gap-3">
             <LanguageSwitch />
+            <ThemeSwitch />
             <span className="max-w-40 truncate text-sm font-medium" title={user.name}>{user.name}</span>
-            <span className="grid size-9 shrink-0 place-items-center rounded-full bg-[#e4f3ec] text-sm font-semibold text-primary" aria-hidden>{Array.from(user.name)[0]?.toUpperCase()}</span>
+            <span className="grid size-9 shrink-0 place-items-center rounded-full bg-accent text-sm font-semibold text-primary" aria-hidden>{Array.from(user.name)[0]?.toUpperCase()}</span>
           </div>
         </header>
         <main id="dashboard-main" tabIndex={-1} className="mx-auto min-w-0 max-w-[1440px] px-4 py-5 sm:px-6 lg:px-8 lg:py-7">{children}</main>

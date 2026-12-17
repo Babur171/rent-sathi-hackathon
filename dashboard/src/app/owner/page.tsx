@@ -112,7 +112,7 @@ function Stat({ label, value, hint, tone, icon, ratio }: { label: string; value:
   return (
     <Card className="space-y-1">
       <p className="flex items-start justify-between gap-2 text-sm font-medium text-muted">
-        {label}{icon && <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-[#e4f3ec] text-primary">{icon}</span>}
+        {label}{icon && <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-accent text-primary">{icon}</span>}
       </p>
       <p className={`text-2xl font-semibold ${tone === "danger" ? "text-danger" : ""}`}><bdi>{value}</bdi></p>
       {ratio != null && <div className="h-1.5 overflow-hidden rounded-full bg-line" aria-hidden><div className="h-full bg-primary" style={{ width: `${Math.min(1, Math.max(0, ratio)) * 100}%` }} /></div>}

@@ -33,6 +33,7 @@
     "**/*.tsx",
     ".next-e2e/types/**/*.ts",
     ".next/types/**/*.ts",
+    ".next/ui-verification/types/**/*.ts",
     "next-env.d.ts"
   ],
   "exclude": [

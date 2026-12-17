@@ -67,9 +67,9 @@ export default function AssistantPage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-4">
-      <header className="flex flex-wrap items-start justify-between gap-3 rounded-2xl border border-line bg-[#e9f4ee] p-5 sm:p-7">
+      <header className="flex flex-wrap items-start justify-between gap-3 rounded-2xl border border-line bg-accent p-5 sm:p-7">
         <div>
-          <span className="mb-3 grid size-11 place-items-center rounded-xl bg-primary text-white"><Sparkles size={21} aria-hidden /></span>
+          <span className="mb-3 grid size-11 place-items-center rounded-xl bg-primary text-primary-fg"><Sparkles size={21} aria-hidden /></span>
           <h1 className="text-3xl font-semibold tracking-tight">{t("asst.title")}</h1>
           <p className="text-muted">{t("asst.intro")}</p>
         </div>
@@ -129,7 +129,7 @@ export default function AssistantPage() {
       {r && !r.ask && <p className="text-xs text-muted">{t("asst.matcher")}</p>}
 
       <form
-        className="sticky bottom-16 flex gap-2 rounded-lg border border-line bg-surface p-2 md:bottom-2"
+        className="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] flex gap-2 rounded-lg border border-line bg-surface p-2 md:bottom-2"
         onSubmit={(e) => {
           e.preventDefault();
           const v = text.trim();

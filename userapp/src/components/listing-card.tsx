@@ -20,7 +20,7 @@ export function ListingCard({ item, window, eager }: { item: Listing; window?: s
   return (
     <article className="group relative h-full min-w-0 rounded-2xl border border-line bg-surface shadow-[0_2px_4px_#142a2505] motion-safe:transition-[transform,box-shadow] motion-safe:duration-150 [@media(hover:hover)]:hover:shadow-md motion-safe:[@media(hover:hover)]:hover:-translate-y-0.5">
       <Link href={href} className="block h-full overflow-hidden rounded-2xl">
-        <div className="relative aspect-[4/3] overflow-hidden bg-[#e8eee9]">
+        <div className="relative aspect-[4/3] overflow-hidden bg-accent">
           <EquipmentImage src={mediaUrl(item.photo)} sizes="(min-width: 1024px) 24vw, (min-width: 640px) 45vw, 92vw" eager={eager}
             className="motion-safe:transition-transform motion-safe:duration-150 motion-safe:[@media(hover:hover)]:group-hover:scale-[1.025]" />
           {window && <span className="absolute bottom-3 start-3 rounded-full bg-surface px-3 py-1 text-xs font-semibold text-primary">{t("card.available")}</span>}
@@ -81,7 +81,7 @@ function FavoriteAction({ item, name, href }: { item: Listing; name: string; hre
   }, [animate]);
 
   const label = fmt(t(saved ? "card.removeNamed" : "card.saveNamed"), { item: name });
-  const style = "absolute end-3 top-3 grid size-11 place-items-center rounded-full border border-white/60 bg-white/95 text-ink shadow-sm hover:text-primary focus-visible:outline-white";
+  const style = "absolute end-3 top-3 grid size-11 place-items-center rounded-full border border-line bg-surface/95 text-ink shadow-sm hover:text-primary focus-visible:outline-primary";
   if (!me.data) {
     return <Link href={`/auth?next=${encodeURIComponent(href)}`} aria-label={label} className={style}><Heart size={18} aria-hidden /></Link>;
   }
@@ -92,7 +92,7 @@ function FavoriteAction({ item, name, href }: { item: Listing; name: string; hre
         onClick={() => save.mutate(!saved)}>
         <Heart size={18} aria-hidden className={`${saved ? "fill-primary text-primary" : ""} ${animate ? "motion-safe:animate-[heart-tap_140ms_ease-out]" : ""}`} />
       </button>
-      {save.isError && <p role="alert" className="absolute inset-x-3 top-16 rounded-lg border border-danger/30 bg-white p-2 text-xs font-medium text-danger">{t("card.saveError")}</p>}
+      {save.isError && <p role="alert" className="absolute inset-x-3 top-16 rounded-lg border border-danger/30 bg-danger-bg p-2 text-xs font-medium text-danger">{t("card.saveError")}</p>}
     </>
   );
 }

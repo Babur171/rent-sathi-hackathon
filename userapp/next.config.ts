@@ -1,6 +1,9 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  async rewrites() {
+    return [{ source: "/api/v1/:path*", destination: `${process.env.RENTSATHI_API_URL || process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v1"}/:path*` }];
+  },
   devIndicators: false,
   // The e2e stack builds into its own folder so it never disturbs a running `pnpm dev`.
   distDir: process.env.NEXT_DIST_DIR || ".next",

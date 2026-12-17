@@ -28,8 +28,8 @@ export const Field = forwardRef<HTMLInputElement, FieldProps>(function Field({ l
 export const Alert = ({ tone = "info", children }: { tone?: "info" | "error" | "success" | "pending"; children: ReactNode }) => {
   const styles = {
     info: "border-line bg-surface",
-    error: "border-danger/40 bg-red-50 text-danger",
-    success: "border-success/40 bg-green-50 text-success",
+    error: "border-danger/40 bg-danger-bg text-danger",
+    success: "border-success/40 bg-success-bg text-success",
     pending: "border-pending/40 bg-pending-bg text-pending",
   }[tone];
   return <div role={tone === "error" ? "alert" : "status"} className={`rounded-xl border p-3 text-sm ${styles}`}>{children}</div>;

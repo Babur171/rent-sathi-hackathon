@@ -1,6 +1,11 @@
 import type { MessageKey } from "./messages";
 
 export const ur: Record<MessageKey, string> = {
+  "nav.menu": "مینو",
+  "nav.openMenu": "مینو کھولیں",
+  "footer.marketplace": "مارکیٹ پلیس",
+  "footer.renter": "میرے کرائے",
+  "footer.tagline": "پاکستان بھر میں مقامی فراہم کنندگان سے سامان کرائے پر لیں۔",
   "nav.skip": "مرکزی مواد پر جائیں",
   "nav.primary": "مرکزی نیویگیشن",
   "nav.explore": "سامان دیکھیں",
@@ -10,8 +15,12 @@ export const ur: Record<MessageKey, string> = {
   "nav.account": "اکاؤنٹ",
   "nav.assistant": "معاون",
   "nav.list": "سامان درج کریں",
-  "home.lead": "آپ کیا کرائے پر",
-  "home.accent": "لینا چاہتے ہیں؟",
+  "home.cameras": "کیمرے",
+  "home.tools": "بجلی کے اوزار",
+  "home.projection": "پروجیکٹر",
+  "home.noPhotos": "یہاں ابھی تصاویر والا سامان دستیاب نہیں ہے۔",
+  "home.lead": "آپ کے اگلے کام کا",
+  "home.accent": "سامان۔",
   "home.eyebrow": "پاکستان بھر میں کرائے کا سامان",
   "home.what": "سامان یا کام",
   "home.example": "ورکشاپ کے لیے پروجیکٹر",

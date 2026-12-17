@@ -2469,6 +2469,18 @@
             }
           },
           {
+            "name": "withPhoto",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          },
+          {
             "name": "sort",
             "in": "query",
             "required": false,

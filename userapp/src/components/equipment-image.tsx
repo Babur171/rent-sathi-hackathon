@@ -15,7 +15,7 @@ export function EquipmentImage({ src, alt = "", sizes, eager = false, className 
   const { t } = useI18n();
   const [failed, setFailed] = useState<string | null>(null);
   if (!src || failed === src) return (
-    <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-[#e8eee9] text-sm text-muted">
+    <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-accent text-sm text-muted">
       <ImageOff aria-hidden size={23} />
       <span>{t("card.noPhoto")}</span>
     </div>

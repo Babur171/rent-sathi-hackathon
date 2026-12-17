@@ -2,27 +2,18 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Compass, Heart, Package, Sparkles, UserRound } from "lucide-react";
 import { useI18n } from "./i18n-provider";
-
-const items = [
-  { href: "/", label: "nav.explore", Icon: Compass },
-  { href: "/saved", label: "nav.saved", Icon: Heart },
-  { href: "/bookings", label: "nav.rentals", Icon: Package },
-  { href: "/assistant", label: "nav.assistant", Icon: Sparkles },
-  { href: "/account", label: "nav.account", Icon: UserRound },
-] as const;
+import { marketNav, marketSection } from "./market-nav";
 
 export function BottomNav() {
   const { t } = useI18n();
-  const path = usePathname();
-  if (path.startsWith("/checkout") || path.endsWith("/receipt")) return null;
+  const section = marketSection(usePathname());
 
   return (
     <nav aria-label={t("nav.primary")} className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:hidden">
       <ul className="mx-auto flex max-w-md justify-between">
-        {items.map(({ href, label, Icon }) => {
-          const active = href === "/" ? path === "/" || path.startsWith("/search") : path.startsWith(href);
+        {marketNav.map(({ href, label, Icon }) => {
+          const active = section === href;
           return (
             <li key={href} className="min-w-0 flex-1">
               <Link href={href} aria-current={active ? "page" : undefined}

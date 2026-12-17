@@ -1,0 +1,114 @@
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --rs-canvas: #f7f8f5;
+  --rs-surface: #ffffff;
+  --rs-ink: #152825;
+  --rs-muted: #4d615a;
+  --rs-line: #dce5df;
+  --rs-primary: #09665c;
+  --rs-primary-hover: #064e47;
+  --rs-on-primary: #ffffff;
+  --rs-secondary: #152825;
+  --rs-on-secondary: #ffffff;
+  --rs-accent: #e4f3ec;
+  --rs-pending: #854d0e;
+  --rs-pending-bg: #fef3c7;
+  --rs-danger: #b91c1c;
+  --rs-danger-bg: #fef2f2;
+  --rs-success: #166534;
+  --rs-success-bg: #dcfce7;
+  --rs-info: #1d4ed8;
+  --rs-info-bg: #dbeafe;
+  --rs-brand-success: #10b981;
+  --rs-brand-warning: #f59e0b;
+  --rs-brand-error: #ef4444;
+  --rs-brand-info: #3b82f6;
+}
+
+.dark {
+  --rs-canvas: #0f172a;
+  --rs-surface: #172235;
+  --rs-ink: #f0f6f5;
+  --rs-muted: #b0c3c8;
+  --rs-line: #364457;
+  --rs-primary: #68dcc9;
+  --rs-primary-hover: #99efdf;
+  --rs-on-primary: #082b26;
+  --rs-secondary: #d4e8e2;
+  --rs-on-secondary: #152825;
+  --rs-accent: #1d3b40;
+  --rs-pending: #fcd987;
+  --rs-pending-bg: #3b2b18;
+  --rs-danger: #fca5a5;
+  --rs-danger-bg: #421f2a;
+  --rs-success: #8aefb0;
+  --rs-success-bg: #193a31;
+  --rs-info: #a7c8ff;
+  --rs-info-bg: #223557;
+}
+
+@theme inline {
+  --color-canvas: var(--rs-canvas);
+  --color-surface: var(--rs-surface);
+  --color-ink: var(--rs-ink);
+  --color-muted: var(--rs-muted);
+  --color-line: var(--rs-line);
+  --color-primary: var(--rs-primary);
+  --color-primary-hover: var(--rs-primary-hover);
+  --color-primary-fg: var(--rs-on-primary);
+  --color-secondary: var(--rs-secondary);
+  --color-secondary-fg: var(--rs-on-secondary);
+  --color-accent: var(--rs-accent);
+  --color-pending: var(--rs-pending);
+  --color-pending-bg: var(--rs-pending-bg);
+  --color-danger: var(--rs-danger);
+  --color-danger-bg: var(--rs-danger-bg);
+  --color-success: var(--rs-success);
+  --color-success-bg: var(--rs-success-bg);
+  --color-info: var(--rs-info);
+  --color-info-bg: var(--rs-info-bg);
+  --font-sans: var(--font-inter), system-ui, sans-serif;
+  --font-heading: var(--font-jakarta), var(--font-inter), system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), monospace;
+}
+
+html { background: var(--rs-canvas); color: var(--rs-ink); }
+:focus-visible { outline: 3px solid var(--rs-primary); outline-offset: 2px; }
+:where(h1, h2, h3, h4) { font-family: var(--font-heading); }
+
+html[lang="ur"] body,
+html[lang="ur"] :where(h1, h2, h3, h4) {
+  font-family: var(--font-urdu), var(--font-inter), system-ui, sans-serif;
+  line-height: 1.75;
+}
+
+html[lang="ur"] :is(h1, h2, h3, p, button, a) { letter-spacing: normal; }
+bdi, input[type="tel"], input[type="email"], input[type="date"], input[type="time"] { direction: ltr; }
+::selection { background: var(--rs-accent); color: var(--rs-ink); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+.skip-link {
+  position: fixed;
+  z-index: 60;
+  inset-block-start: 0.5rem;
+  inset-inline-start: 1rem;
+  transform: translateY(calc(-100% - 1rem));
+}
+
+.skip-link:focus { transform: none; }
+
+/* Keep Next's clipped live region inside the viewport in both directions. */
+next-route-announcer { inset-block-start: 0; inset-inline-start: 4px; }
+
+[data-sonner-toast].foundation-toast {
+  --normal-bg: var(--rs-surface);
+  --normal-text: var(--rs-ink);
+  --normal-border: var(--rs-line);
+}

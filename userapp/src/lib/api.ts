@@ -1,6 +1,13 @@
 import type { ApiError } from "@rentsathi/shared";
 
-export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000/api/v1";
+const configuredUrl = process.env.NEXT_PUBLIC_API_URL;
+export const API_URL = !configuredUrl || /^https?:\/\/(localhost|127\.0\.0\.1):4000\/api\/v1\/?$/.test(configuredUrl)
+  ? "/api/v1"
+  : configuredUrl;
+
+export function catalogSignal(signal: AbortSignal) {
+  return AbortSignal.any([signal, AbortSignal.timeout(6000)]);
+}
 
 export class ApiRequestError extends Error {
   constructor(public status: number, public body: ApiError | null) {

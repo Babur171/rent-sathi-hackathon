@@ -27,7 +27,7 @@ const STATE_STYLE: Record<State, string> = {
   RESERVED: "bg-primary text-primary-fg",
   OUT: "bg-blue-700 text-white",
   RETURNED: "bg-blue-100 text-blue-900",
-  MAINTENANCE: "border border-danger bg-red-100 text-danger [background-image:repeating-linear-gradient(45deg,transparent_0_6px,rgba(220,38,38,.12)_6px_12px)]",
+  MAINTENANCE: "border border-danger bg-danger-bg text-danger [background-image:repeating-linear-gradient(45deg,transparent_0_6px,rgba(220,38,38,.12)_6px_12px)]",
   BLOCKED: "bg-line text-ink",
 };
 
