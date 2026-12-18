@@ -44,9 +44,9 @@ const STOPWORDS = new Set([
   "mujhe", "mujhay", "muje", "hamein", "humein", "chahiye", "chahye", "chaiye", "chahiay", "chahie", "ke", "ki", "ka", "ko",
   "liye", "liay", "lye", "lie", "hai", "hain", "he", "aur", "ya", "se", "par", "pe", "mein", "main", "mai", "me", "tak", "andar",
   "kam", "zyada", "koi", "kuch", "wala", "wali", "walay", "waly", "kiraye", "kiraya", "rental", "budget", "rs", "pkr", "rupay",
-  "rupees", "rupee", "event", "function", "chahiyen", "dein", "do", "kar", "karna", "hoga", "hogi", "abhi",
+  "rupees", "rupee", "event", "function", "chahiyen", "dein", "do", "kar", "karna", "hoga", "hogi", "abhi", "nahi", "nahin",
   "کے", "کی", "کا", "کو", "لیے", "لئے", "چاہیے", "چاہئے", "مجھے", "ہمیں", "ہے", "ہیں", "اور", "یا", "سے", "پر", "میں", "تک",
-  "کرایہ", "کرائے", "بجٹ", "روپے", "والا", "والی", "کوئی", "کچھ", "اندر", "کم",
+  "کرایہ", "کرائے", "بجٹ", "روپے", "والا", "والی", "کوئی", "کچھ", "اندر", "کم", "نہیں"
 ]);
 
 const urduDigits = (s: string) =>
@@ -85,8 +85,8 @@ export function parseRequest(input: string): ParsedRequest {
 
   // --- Deposit inside or outside the budget ---
   if (/deposit (samait|sameit|samet|including|included|ke sath|ke saath|mila kar|bhi)|including deposit|with deposit|ڈپازٹ (سمیت|ملا کر|کے ساتھ)|سمیت/.test(s)) out.depositIncluded = true;
-  else if (/deposit (alag|ke ilawa|ke baghair|excluded|not included|separate)|without deposit|excluding deposit|ڈپازٹ (الگ|کے علاوہ)/.test(s)) out.depositIncluded = false;
-  s = s.replace(/ (deposit|ڈپازٹ|samait|sameit|samet|including|included|excluding|alag|ilawa|سمیت|الگ)(?= )/g, " ");
+  else if (/(deposit|ڈپازٹ|ڈیپوزٹ).*(alag|ke ilawa|ke baghair|excluded|not included|separate|nahi|nahin|نہیں|نہیں آتا)|(?:nahi|nahin|نہیں).*(deposit|ڈپازٹ|ڈیپوزٹ)|without deposit|excluding deposit/.test(s)) out.depositIncluded = false;
+  s = s.replace(/ (deposit|ڈپازٹ|samait|sameit|samet|including|included|excluding|alag|ilawa|سمیت|الگ|nahi|nahin|نہیں)(?= )/g, " ");
 
   // --- Durations ---
   consume(new RegExp(String.raw` ${NUM} ?(ghante|ghantay|ghantay|ghanta|ghantey|ghnte|hours|hour|hrs|hr|h|گھنٹے|گھنٹہ|گھنٹوں)(?= )`, "g"), (m) => {
@@ -98,6 +98,11 @@ export function parseRequest(input: string): ParsedRequest {
   consume(/ (poora din|pura din|sara din|saara din|full day|whole day|سارا دن|پورا دن)(?= )/g, () => { out.durationMinutes = 24 * 60; });
   consume(/ (adha din|aadha din|half day|آدھا دن)(?= )/g, () => { out.durationMinutes = 12 * 60; });
 
+  consume(/ (\d{1,2}):00 (?:ke liye|کے لیے|کےلئے)(?= )/g, (m) => {
+  const n = Number(m[1]);
+  if (n > 0 && n <= 24) out.durationMinutes = n * 60;
+  });
+
   // --- Day ---
   consume(/ (day after tomorrow|parson|parso|parsoon|parsun|پرسوں)(?= )/g, () => { out.dayOffset = 2; });
   consume(/ (tomorrow|kal|kl|کل)(?= )/g, () => { out.dayOffset = 1; });
@@ -108,7 +113,7 @@ export function parseRequest(input: string): ParsedRequest {
   consume(/ (subah|subha|morning|صبح)(?= )/g, () => { period = "am"; });
   consume(/ (dopahar|dopehar|afternoon|دوپہر)(?= )/g, () => { period = "pm"; });
   consume(/ (sham|shaam|evening|raat|night|شام|رات)(?= )/g, () => { period = "pm"; });
-  consume(/ (\d{1,2})(?::(\d{2}))? ?(am|pm|baje|bajay|bje|bjy|بجے|o'clock)(?= )/g, (m) => {
+  consume(/ (\d{1,2})(?::(\d{2}))? ?(am|pm|baje|bajay|bje|bjy|بجے|o'clock)?(?= )/g, (m) => {
     let h = Number(m[1]); const min = m[2] ? Number(m[2]) : 0;
     if (h > 23 || min > 59) return false;
     const suffix = m[3] === "am" || m[3] === "pm" ? m[3] : period;

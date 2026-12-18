@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { ArrowRight, Check, Send, Sparkles } from "lucide-react";
+import { ArrowRight, Check, Send, Sparkles, Mic, Volume2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { cityBySlug, type AskKey, type Recommendation, type RecommendResponse } from "@rentsathi/shared";
@@ -17,6 +17,17 @@ import type { MessageKey } from "@/i18n/messages";
 type Answers = { depositIncluded?: boolean; skip: AskKey[] };
 type Bubble = { from: "me" | "bot"; text: string };
 
+type SpeechRecognitionResult = { results: ArrayLike<ArrayLike<{ transcript: string }>> };
+type BrowserSpeechRecognition = {
+  lang: string;
+  interimResults: boolean;
+  onresult: ((event: SpeechRecognitionResult) => void) | null;
+  onerror: (() => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+};
+
 /** Quick replies send fixed Roman Urdu words the server's reader understands, whatever the UI language. */
 const QUICK: Record<Exclude<AskKey, "item" | "deposit">, { label: MessageKey; send: string }[]> = {
   day: [{ label: "asst.q.today", send: "aaj" }, { label: "asst.q.tomorrow", send: "kal" }, { label: "asst.q.dayAfter", send: "parson" }],
@@ -30,8 +41,58 @@ export default function AssistantPage() {
   const [answers, setAnswers] = useState<Answers>({ skip: [] });
   const [bubbles, setBubbles] = useState<Bubble[]>([]);
   const [text, setText] = useState("");
+  const [isListening, setIsListening] = useState(false);
+  const [isSpeaking, setIsSpeaking] = useState(false);
   const { place } = usePlace();
   const endRef = useRef<HTMLDivElement>(null);
+  const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
+
+  const startListening = () => {
+  const SpeechRecognitionAPI = (window as Window & {
+    SpeechRecognition?: new () => BrowserSpeechRecognition;
+    webkitSpeechRecognition?: new () => BrowserSpeechRecognition;
+  }).SpeechRecognition ||
+    (window as Window & {
+      webkitSpeechRecognition?: new () => BrowserSpeechRecognition;
+    }).webkitSpeechRecognition;
+
+  if (!SpeechRecognitionAPI) {
+    alert("Voice recognition is not supported in this browser.");
+    return;
+  }
+
+  const recognition = new SpeechRecognitionAPI();
+  recognition.lang = "ur-PK";
+  recognition.interimResults = false;
+
+  recognition.onresult = (event) => {
+    setText(event.results[0][0].transcript);
+  };
+
+  recognition.onerror = () => setIsListening(false);
+  recognition.onend = () => setIsListening(false);
+
+  recognitionRef.current = recognition;
+  setIsListening(true);
+  recognition.start();
+};
+
+const speakText = (value: string) => {
+  if (!("speechSynthesis" in window)) {
+    alert("Voice output is not supported in this browser.");
+    return;
+  }
+
+  window.speechSynthesis.cancel();
+
+  const utterance = new SpeechSynthesisUtterance(value);
+  utterance.lang = "ur-PK";
+  utterance.onstart = () => setIsSpeaking(true);
+  utterance.onend = () => setIsSpeaking(false);
+  utterance.onerror = () => setIsSpeaking(false);
+
+  window.speechSynthesis.speak(utterance);
+};
 
   const ask = useMutation({
     mutationFn: (body: { messages: string[]; answers: Answers }) =>
@@ -86,7 +147,14 @@ export default function AssistantPage() {
       <ol className="space-y-2" aria-live="polite">
         {bubbles.map((b, i) => (
           <li key={i} className={`flex ${b.from === "me" ? "justify-end" : "justify-start"}`}>
-            <p className={`max-w-[85%] rounded-3xl px-4 py-2.5 ${b.from === "me" ? "rounded-ee-md bg-primary text-primary-fg" : "rounded-es-md border border-line bg-surface"}`}>{b.text}</p>
+            <div className={`flex max-w-[85%] items-center gap-2 rounded-3xl px-4 py-2.5 ${b.from === "me" ? "rounded-ee-md bg-primary text-primary-fg" : "rounded-es-md border border-line bg-surface"}`}>
+              <p>{b.text}</p>
+              {b.from === "bot" && (
+                <button type="button" onClick={() => speakText(b.text)} aria-label="Listen to response" className={`shrink-0 ${isSpeaking ? "text-primary" : "text-muted"}`}>                  
+                  <Volume2 size={18} />
+                </button>
+              )}
+            </div>
           </li>
         ))}
       </ol>
@@ -141,6 +209,22 @@ export default function AssistantPage() {
         <label htmlFor="asst-input" className="sr-only">{t("asst.placeholder")}</label>
         <input id="asst-input" value={text} onChange={(e) => setText(e.target.value)} maxLength={500} placeholder={t("asst.placeholder")}
           className="min-h-11 min-w-0 flex-1 rounded-full bg-transparent px-4" dir="auto" />
+        <Button
+          type="button"
+          variant="ghost"
+          onClick={() => {
+            if (isListening) {
+              recognitionRef.current?.stop();
+              setIsListening(false);
+            } else {
+              startListening();
+            }
+          }}
+          disabled={ask.isPending}
+          aria-label="Voice input"
+        >
+          <Mic size={18} className={isListening ? "text-red-500" : ""} />
+        </Button>
         <Button type="submit" disabled={!text.trim() || ask.isPending}><Send size={16} className="rtl:-scale-x-100" aria-hidden />{t("asst.send")}</Button>
       </form>
       <div ref={endRef} />
