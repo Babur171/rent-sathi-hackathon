@@ -7,6 +7,7 @@ import {
   type AskKey, type CompareItem, type ParsedRequest, type Recommendation, type RecommendResponse, type Unmet,
 } from "@rentsathi/shared";
 import { prisma } from "../lib/db";
+import { understandAssistantMessage } from "../lib/assistant-understanding";
 import { AppError } from "../lib/errors";
 import { hit } from "../lib/rate-limit";
 import { CARD_INCLUDE, distanceM, isVisible, publicKm, toCard, VISIBLE_LISTING, type CardListing } from "../lib/cards";
@@ -141,6 +142,30 @@ planning.post("/recommendations", async (req, res) => {
   await hit(`recommend:ip:${req.ip}`, 60, 60);
   const input = recommendRequestSchema.parse(req.body);
   const parsed = mergeParsed(input.messages.map(parseRequest));
+  const understood = await understandAssistantMessage(input.messages).catch(() => null);
+  
+  if (understood) {
+    if (understood.dayOffset !== null && understood.dayOffset >= 0 && understood.dayOffset <= 365)
+      parsed.dayOffset = understood.dayOffset;
+  
+    if (understood.hour !== null && understood.hour >= 0 && understood.hour <= 23)
+      parsed.hour = understood.hour;
+  
+    if (understood.minute !== null && understood.minute >= 0 && understood.minute <= 59)
+      parsed.minute = understood.minute;
+  
+    if (understood.durationMinutes !== null && understood.durationMinutes > 0 && understood.durationMinutes <= 43200)
+      parsed.durationMinutes = understood.durationMinutes;
+  
+    if (understood.budget !== null && understood.budget >= 0)
+      parsed.budget = understood.budget;
+  
+    if (understood.depositIncluded !== null)
+      parsed.depositIncluded = understood.depositIncluded;
+  
+    if (understood.delivery !== null)
+      parsed.delivery = understood.delivery;
+  }
   if (input.answers.depositIncluded !== undefined) parsed.depositIncluded = input.answers.depositIncluded;
   if (input.city && !parsed.city && cityBySlug(input.city)) parsed.city = input.city;
 
