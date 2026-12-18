@@ -7,7 +7,10 @@ import {
   type AskKey, type CompareItem, type ParsedRequest, type Recommendation, type RecommendResponse, type Unmet,
 } from "@rentsathi/shared";
 import { prisma } from "../lib/db";
-import { understandAssistantMessage } from "../lib/assistant-understanding";
+import {
+  understandAssistantMessage,
+  transcribeAssistantAudio,
+} from "../lib/assistant-understanding";
 import { AppError } from "../lib/errors";
 import { hit } from "../lib/rate-limit";
 import { CARD_INCLUDE, distanceM, isVisible, publicKm, toCard, VISIBLE_LISTING, type CardListing } from "../lib/cards";
@@ -15,6 +18,32 @@ import { componentFit, freeUnits, loadBusy, occupiedWindow, readyUnitsByListing 
 import { PUBLIC_INCLUDE, PUBLIC_PACKAGE_WHERE, publicPackage } from "./packages";
 
 export const planning = Router();
+
+
+planning.post("/transcribe", async (req, res) => {
+  await hit(`transcribe:ip:${req.ip}`, 10, 60);
+
+  const input = z.object({
+    audioBase64: z.string().min(1).max(12_000_000),
+    mimeType: z.string().max(100).refine(
+      (value) =>
+        ["audio/webm", "audio/ogg", "audio/mp4", "audio/wav", "audio/mpeg"]
+          .some((type) => value.startsWith(type)),
+      "Unsupported audio format",
+    ),
+  }).strict().parse(req.body);
+
+  const transcript = await transcribeAssistantAudio(
+    input.audioBase64,
+    input.mimeType,
+  );
+
+  if (!transcript) {
+    throw new AppError("INTERNAL", "Audio transcription failed");
+  }
+
+  res.json({ transcript });
+});
 
 // ======================= Listing availability =======================
 
@@ -142,34 +171,68 @@ planning.post("/recommendations", async (req, res) => {
   await hit(`recommend:ip:${req.ip}`, 60, 60);
   const input = recommendRequestSchema.parse(req.body);
   const parsed = mergeParsed(input.messages.map(parseRequest));
-  const understood = await understandAssistantMessage(input.messages).catch(() => null);
-  
+  let selectedCategoryId: string | null = null;
+  const categories = await prisma.category.findMany({
+    where: { active: true },
+    select: { id: true, slug: true, nameEn: true, nameUr: true, synonyms: true },
+  });
+  const understood = await understandAssistantMessage(input.messages, categories).catch(() => null);
+
+  if (understood?.categorySlug) {
+    const category = categories.find(
+      (item) => item.slug === understood.categorySlug,
+    );
+
+    if (category) {
+      selectedCategoryId = category.id;
+    
+      if (parsed.terms.length === 0) {
+        parsed.terms = [category.nameEn];
+      }
+    }
+  }
+
   if (understood) {
+    if (understood.itemQuery) {
+      const aiQuery = understood.itemQuery.trim();
+
+      if (aiQuery.length > 0) {
+        parsed.terms = aiQuery
+          .split(/[^\p{L}\p{N}]+/u)
+          .filter((term) => term.length > 1)
+          .slice(0, 8);
+      }
+    }
+
     if (understood.dayOffset !== null && understood.dayOffset >= 0 && understood.dayOffset <= 365)
       parsed.dayOffset = understood.dayOffset;
-  
+
     if (understood.hour !== null && understood.hour >= 0 && understood.hour <= 23)
       parsed.hour = understood.hour;
-  
+
     if (understood.minute !== null && understood.minute >= 0 && understood.minute <= 59)
       parsed.minute = understood.minute;
-  
+
     if (understood.durationMinutes !== null && understood.durationMinutes > 0 && understood.durationMinutes <= 43200)
       parsed.durationMinutes = understood.durationMinutes;
-  
+
     if (understood.budget !== null && understood.budget >= 0)
       parsed.budget = understood.budget;
-  
+
     if (understood.depositIncluded !== null)
       parsed.depositIncluded = understood.depositIncluded;
-  
+
     if (understood.delivery !== null)
       parsed.delivery = understood.delivery;
+
+    if (understood.city && cityBySlug(understood.city))
+      parsed.city = understood.city;
   }
   if (input.answers.depositIncluded !== undefined) parsed.depositIncluded = input.answers.depositIncluded;
   if (input.city && !parsed.city && cityBySlug(input.city)) parsed.city = input.city;
 
   const ask = nextQuestion(parsed, input.answers.skip);
+  const clarification = understood?.clarification ?? null;
   const now = new Date();
   const start = parsed.dayOffset !== undefined && parsed.hour !== undefined ? pkStart(now, parsed.dayOffset, parsed.hour, parsed.minute) : null;
   const minutes = parsed.durationMinutes ?? DEFAULT_MINUTES;
@@ -182,7 +245,8 @@ planning.post("/recommendations", async (req, res) => {
     depositIncluded: parsed.depositIncluded ?? null, delivery: parsed.delivery ?? null,
     assumedDuration: parsed.durationMinutes === undefined,
   };
-  const reply = (body: Omit<RecommendResponse, "filters" | "matcher">) => res.json({ filters, matcher: "keyword", ...body } satisfies RecommendResponse);
+const reply = (body: Omit<RecommendResponse, "filters" | "matcher">) =>
+  res.json({ filters, matcher: "keyword", clarification: understood?.clarification ?? null, ...body } satisfies RecommendResponse);
 
   // Without knowing what they need there is nothing honest to show yet.
   if (ask === "item" || parsed.terms.length === 0) {
@@ -198,6 +262,13 @@ planning.post("/recommendations", async (req, res) => {
   const city = parsed.city ? cityBySlug(parsed.city) : undefined;
   const origin = input.lat !== undefined && input.lng !== undefined ? { lat: input.lat, lng: input.lng } : city ? { lat: city.lat, lng: city.lng } : null;
   const catHits = await matchCategories(parsed.terms);
+
+  if (selectedCategoryId && !catHits.has(selectedCategoryId)) {
+    catHits.set(selectedCategoryId, {
+      terms: parsed.terms,
+      primary: null,
+    });
+  }
 
   // 1. Task match: dictionary (categories + synonyms) or full text.
   const candidates = await prisma.listing.findMany({

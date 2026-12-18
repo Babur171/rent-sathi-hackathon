@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { ArrowRight, Check, Send, Sparkles, Mic, Volume2 } from "lucide-react";
+import { ArrowRight, Check, Send, Sparkles, Mic, Volume2, LoaderCircle } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { cityBySlug, type AskKey, type Recommendation, type RecommendResponse } from "@rentsathi/shared";
@@ -21,18 +21,12 @@ type SpeechRecognitionResult = { results: ArrayLike<ArrayLike<{ transcript: stri
 type BrowserSpeechRecognition = {
   lang: string;
   interimResults: boolean;
+  continuous: boolean;
   onresult: ((event: SpeechRecognitionResult) => void) | null;
   onerror: (() => void) | null;
   onend: (() => void) | null;
   start: () => void;
   stop: () => void;
-};
-
-/** Quick replies send fixed Roman Urdu words the server's reader understands, whatever the UI language. */
-const QUICK: Record<Exclude<AskKey, "item" | "deposit">, { label: MessageKey; send: string }[]> = {
-  day: [{ label: "asst.q.today", send: "aaj" }, { label: "asst.q.tomorrow", send: "kal" }, { label: "asst.q.dayAfter", send: "parson" }],
-  time: [{ label: "asst.q.morning", send: "subah 10 baje" }, { label: "asst.q.afternoon", send: "dopahar 2 baje" }, { label: "asst.q.evening", send: "shaam 6 baje" }],
-  duration: [{ label: "asst.q.4h", send: "4 ghante" }, { label: "asst.q.1d", send: "1 din" }, { label: "asst.q.2d", send: "2 din" }],
 };
 
 export default function AssistantPage() {
@@ -42,40 +36,213 @@ export default function AssistantPage() {
   const [bubbles, setBubbles] = useState<Bubble[]>([]);
   const [text, setText] = useState("");
   const [isListening, setIsListening] = useState(false);
+  const [isTranscribing, setIsTranscribing] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
+  const [waveformLevels, setWaveformLevels] = useState<number[]>(
+    Array(48).fill(3)
+  );
+
+  const audioContextRef = useRef<AudioContext | null>(null);
+  const analyserRef = useRef<AnalyserNode | null>(null);
+  const mediaStreamRef = useRef<MediaStream | null>(null);
+  const animationFrameRef = useRef<number | null>(null);
   const { place } = usePlace();
   const endRef = useRef<HTMLDivElement>(null);
   const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
+  const silenceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const startListening = () => {
-  const SpeechRecognitionAPI = (window as Window & {
-    SpeechRecognition?: new () => BrowserSpeechRecognition;
-    webkitSpeechRecognition?: new () => BrowserSpeechRecognition;
-  }).SpeechRecognition ||
-    (window as Window & {
-      webkitSpeechRecognition?: new () => BrowserSpeechRecognition;
-    }).webkitSpeechRecognition;
+  const startWaveform = async () => {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    mediaStreamRef.current = stream;
 
-  if (!SpeechRecognitionAPI) {
-    alert("Voice recognition is not supported in this browser.");
-    return;
-  }
+    const audioContext = new AudioContext();
+    audioContextRef.current = audioContext;
 
-  const recognition = new SpeechRecognitionAPI();
-  recognition.lang = "ur-PK";
-  recognition.interimResults = false;
+    const analyser = audioContext.createAnalyser();
+    analyser.fftSize = 2048;
+    analyserRef.current = analyser;
 
-  recognition.onresult = (event) => {
-    setText(event.results[0][0].transcript);
+    const source = audioContext.createMediaStreamSource(stream);
+    source.connect(analyser);
+
+    const data = new Uint8Array(analyser.fftSize);
+
+    const updateWaveform = () => {
+      analyser.getByteTimeDomainData(data);
+
+      const levels = Array.from({ length: 48 }, (_, i) => {
+        const start = Math.floor((i * data.length) / 48);
+        const end = Math.floor(((i + 1) * data.length) / 48);
+      
+        let sum = 0;
+      
+        for (let j = start; j < end; j++) {
+          const normalized = (data[j] - 128) / 128;
+          sum += normalized * normalized;
+        }
+      
+        const rms = Math.sqrt(sum / Math.max(1, end - start));
+      
+        return Math.min(28, 2 + rms * 150);
+      });
+
+      setWaveformLevels(levels);
+      animationFrameRef.current = requestAnimationFrame(updateWaveform);
+    };
+
+    updateWaveform();
   };
 
-  recognition.onerror = () => setIsListening(false);
-  recognition.onend = () => setIsListening(false);
+  const stopWaveform = () => {
+    if (animationFrameRef.current !== null) {
+      cancelAnimationFrame(animationFrameRef.current);
+      animationFrameRef.current = null;
+    }
+  
+    mediaStreamRef.current?.getTracks().forEach((track) => track.stop());
+    mediaStreamRef.current = null;
+  
+    if (audioContextRef.current) {
+      void audioContextRef.current.close();
+      audioContextRef.current = null;
+    }
+  
+    analyserRef.current = null;
+    setWaveformLevels(Array(32).fill(3));
+  };
 
-  recognitionRef.current = recognition;
-  setIsListening(true);
-  recognition.start();
-};
+
+  const startListening = async () => {
+    const SpeechRecognitionAPI =
+      (window as Window & {
+        SpeechRecognition?: new () => BrowserSpeechRecognition;
+        webkitSpeechRecognition?: new () => BrowserSpeechRecognition;
+      }).SpeechRecognition ||
+      (window as Window & {
+        webkitSpeechRecognition?: new () => BrowserSpeechRecognition;
+      }).webkitSpeechRecognition;
+
+    if (!SpeechRecognitionAPI) {
+      alert("Voice recognition is not supported in this browser.");
+      return;
+    }
+
+    let recorder: MediaRecorder | null = null;
+    let chunks: Blob[] = [];
+    let finished = false;
+    const originalText = text.trim();
+    const recognition = new SpeechRecognitionAPI();
+
+    const finishRecording = () => {
+      if (finished) return;
+      finished = true;
+
+      setIsListening(false);
+      setIsTranscribing(true);
+
+      if (silenceTimerRef.current) {
+        clearTimeout(silenceTimerRef.current);
+        silenceTimerRef.current = null;
+      }
+
+      recognitionRef.current = null;
+
+      if (recorder?.state === "recording") {
+        recorder.stop();
+      }
+    };
+
+    try {
+      await startWaveform();
+
+      const stream = mediaStreamRef.current;
+      if (!stream) throw new Error("Microphone unavailable");
+
+      const mimeType = MediaRecorder.isTypeSupported("audio/webm")
+        ? "audio/webm"
+        : "";
+
+      recorder = new MediaRecorder(
+        stream,
+        mimeType ? { mimeType } : undefined,
+      );
+
+      recorder.ondataavailable = (event) => {
+        if (event.data.size > 0) chunks.push(event.data);
+      };
+
+      recorder.onstop = async () => {
+        try {
+          const blob = new Blob(chunks, {
+            type: recorder?.mimeType || "audio/webm",
+          });
+
+          if (!blob.size) return;
+
+          const reader = new FileReader();
+
+          const audioBase64 = await new Promise<string>((resolve, reject) => {
+            reader.onloadend = () => {
+              const result = String(reader.result || "");
+              resolve(result.split(",")[1] || "");
+            };
+            reader.onerror = () => reject(new Error("Audio reading failed"));
+            reader.readAsDataURL(blob);
+          });
+
+          const response = await api<{ transcript: string }>("/transcribe", {
+            method: "POST",
+            body: JSON.stringify({
+              audioBase64,
+              mimeType: blob.type || "audio/webm",
+            }),
+          });
+
+          if (response.transcript?.trim()) {
+            setText(
+              [originalText, response.transcript.trim()]
+                .filter(Boolean)
+                .join(" "),
+            );
+          }
+        } catch (error) {
+          console.error("Audio transcription error:", error);
+          alert("Audio transcription failed. Please try again.");
+        } finally {
+          stopWaveform();
+          setIsTranscribing(false);
+        }
+      };
+
+      recognition.lang = navigator.language || "en-US";
+      recognition.interimResults = true;
+      recognition.continuous = true;
+
+      recognition.onresult = () => {
+        if (silenceTimerRef.current) {
+          clearTimeout(silenceTimerRef.current);
+        }
+
+        silenceTimerRef.current = setTimeout(() => {
+          recognition.stop();
+        }, 2500);
+      };
+
+      recognition.onerror = finishRecording;
+      recognition.onend = finishRecording;
+
+      recognitionRef.current = recognition;
+      recorder.start();
+      setIsListening(true);
+      recognition.start();
+    } catch (error) {
+      console.error("Microphone error:", error);
+      setIsListening(false);
+      recognitionRef.current = null;
+      stopWaveform();
+      alert("Could not start microphone.");
+    }
+  };
 
 const speakText = (value: string) => {
   if (!("speechSynthesis" in window)) {
@@ -86,7 +253,7 @@ const speakText = (value: string) => {
   window.speechSynthesis.cancel();
 
   const utterance = new SpeechSynthesisUtterance(value);
-  utterance.lang = "ur-PK";
+  utterance.lang = navigator.language || "en-US";
   utterance.onstart = () => setIsSpeaking(true);
   utterance.onend = () => setIsSpeaking(false);
   utterance.onerror = () => setIsSpeaking(false);
@@ -98,7 +265,13 @@ const speakText = (value: string) => {
     mutationFn: (body: { messages: string[]; answers: Answers }) =>
       api<RecommendResponse>("/recommendations", { method: "POST", body: JSON.stringify({ ...body, ...place }) }),
     onSuccess: (r) => {
-      if (r.ask) setBubbles((b) => [...b, { from: "bot", text: t(`asst.ask.${r.ask}` as MessageKey) }]);
+      const clarificationText = r.clarification;
+
+      if (typeof clarificationText === "string" && clarificationText.trim().length > 0) {
+        setBubbles((b) => [...b, { from: "bot", text: clarificationText }]);
+      } else if (r.ask) {
+        setBubbles((b) => [...b, { from: "bot", text: t(`asst.ask.${r.ask}` as MessageKey) }]);
+      }
       feedback.reset();
     },
   });
@@ -162,22 +335,14 @@ const speakText = (value: string) => {
       {ask.isPending && <p role="status" className="text-sm text-muted">{t("common.loading")}</p>}
       {ask.isError && <Alert tone="error">{t("asst.error")} <Button variant="ghost" onClick={() => ask.mutate({ messages, answers })}>{t("common.retry")}</Button></Alert>}
 
-      {pending && !ask.isPending && (
-        <div className="flex flex-wrap gap-2">
-          {pending === "deposit" ? (
-            <>
-              <Button variant="ghost" onClick={() => send("", t("asst.q.yes"), { ...answers, depositIncluded: true })}>{t("asst.q.yes")}</Button>
-              <Button variant="ghost" onClick={() => send("", t("asst.q.no"), { ...answers, depositIncluded: false })}>{t("asst.q.no")}</Button>
-            </>
-          ) : pending !== "item" && QUICK[pending].map((q) => (
-            <Button key={q.send} variant="ghost" onClick={() => send(q.send, t(q.label))}>{t(q.label)}</Button>
-          ))}
-          {pending !== "item" && (
-            <Button variant="link" className="px-2" onClick={() => send("", t("asst.skip"), { ...answers, skip: [...answers.skip, pending] })}>
-              {t("asst.skip")}
-            </Button>
-          )}
-        </div>
+      {pending && !ask.isPending && pending !== "item" && (
+        <Button
+          variant="link"
+          className="px-2"
+          onClick={() => send("", t("asst.skip"), { ...answers, skip: [...answers.skip, pending] })}
+        >
+          {t("asst.skip")}
+        </Button>
       )}
 
       {r && !r.ask && !ask.isPending && <Results r={r} onClick={clicked} />}
@@ -207,8 +372,36 @@ const speakText = (value: string) => {
         }}
       >
         <label htmlFor="asst-input" className="sr-only">{t("asst.placeholder")}</label>
-        <input id="asst-input" value={text} onChange={(e) => setText(e.target.value)} maxLength={500} placeholder={t("asst.placeholder")}
-          className="min-h-11 min-w-0 flex-1 rounded-full bg-transparent px-4" dir="auto" />
+        <div className="min-w-0 flex-1">
+          <input
+            id="asst-input"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            maxLength={500}
+            placeholder={t("asst.placeholder")}
+            className="min-h-11 w-full rounded-full bg-transparent px-4"
+            dir="auto"
+          />
+
+          {isListening && (
+            <div className="flex h-8 w-full items-center justify-center gap-[2px] px-3" aria-label="Audio waveform">
+              {waveformLevels.map((height, i) => (
+                <span
+                  key={i}
+                  className="w-[3px] shrink-0 rounded-full bg-primary transition-[height] duration-75"
+                  style={{ height: `${height}px` }}
+                />
+              ))}
+            </div>
+          )}
+
+          {isTranscribing && (
+            <div className="flex h-8 items-center justify-center gap-2 text-sm text-primary">
+              <LoaderCircle size={17} className="animate-spin" />
+              <span>Converting your voice to text...</span>
+            </div>
+          )}          
+        </div>
         <Button
           type="button"
           variant="ghost"
@@ -223,7 +416,11 @@ const speakText = (value: string) => {
           disabled={ask.isPending}
           aria-label="Voice input"
         >
-          <Mic size={18} className={isListening ? "text-red-500" : ""} />
+          <Mic
+            size={18}
+            className={isListening ? "text-red-500" : ""}
+            aria-label={isListening ? "Stop recording" : "Start recording"}
+          />
         </Button>
         <Button type="submit" disabled={!text.trim() || ask.isPending}><Send size={16} className="rtl:-scale-x-100" aria-hidden />{t("asst.send")}</Button>
       </form>

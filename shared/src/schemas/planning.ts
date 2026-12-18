@@ -200,6 +200,7 @@ export interface RecommendResponse {
     assumedDuration: boolean;
   };
   ask: AskKey | null;
+  clarification?: string | null;
   results: Recommendation[];
   packages: Recommendation[];
   unmet: Unmet[];
