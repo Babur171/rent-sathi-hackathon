@@ -9,8 +9,8 @@ test.beforeEach(resetSignInLimit);
 test("overview shows the seeded overdue rental; finance statement downloads as CSV", async ({ page }) => {
   await workspaceLogin(page, OWNER);
   await page.goto(`${USERAPP}/owner`);
-  const overdue = page.locator("div", { has: page.getByText("Overdue returns", { exact: true }) }).last();
-  await expect(overdue).toContainText(/[1-9]/);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page.getByText(/[1-9]\d* late\./)).toBeVisible();
   await expectAccessible(page, "owner overview");
 
   await page.goto(`${USERAPP}/owner/finance`);
@@ -25,6 +25,8 @@ test("overview shows the seeded overdue rental; finance statement downloads as C
 
   await page.goto(`${USERAPP}/owner/settings`);
   await expect(page.getByRole("heading", { name: "Opening hours" })).toBeVisible();
+  await expectAccessible(page, "opening hours");
+  await page.getByRole("button", { name: "Payouts", exact: true }).click();
   await expect(page.getByText(/Payouts go to Demo Bank account ending 6702/)).toBeVisible();
   await expectAccessible(page, "settings");
 });
@@ -35,7 +37,6 @@ test("a paid order is prepared with the checklist and marked ready", async ({ pa
 
   await workspaceLogin(page, OWNER);
   await page.goto(`${USERAPP}/owner/orders/${id}`);
-  await page.getByRole("button", { name: "Mark ready for pickup" }).click();
   const ready = page.getByRole("button", { name: "Mark ready", exact: true });
   await expect(ready).toBeDisabled();
   await page.getByLabel("Every unit checked and working").check();
@@ -63,16 +64,16 @@ test("owner navigation, orders and agenda fit a 360 px Urdu screen", async ({ pa
   await page.setViewportSize({ width: 360, height: 800 });
   await workspaceLogin(page, "owner.bwp@demo.rentsathi.pk");
   await page.goto(`${USERAPP}/owner`);
-  await page.getByRole("button", { name: "اردو" }).click();
+  await page.getByRole("button", { name: "Open navigation" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "اردو" }).click();
+  await page.keyboard.press("Escape");
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
-  await expect(page.getByRole("heading", { name: "جائزہ" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "آج" })).toBeVisible();
   await expectNoHorizontalScroll(page);
   await page.screenshot({ path: info.outputPath("owner-ur-360.png"), fullPage: true });
-  await page.getByRole("button", { name: "مینو کھولیں" }).click();
   await page.getByRole("link", { name: "آرڈرز", exact: true }).click();
   await expect(page.getByRole("heading", { name: "آرڈرز" })).toBeVisible();
   await expectNoHorizontalScroll(page);
-  await page.getByRole("button", { name: "مینو کھولیں" }).click();
   await page.getByRole("link", { name: "کیلنڈر", exact: true }).click();
   await expect(page.getByRole("heading", { name: "کیلنڈر" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "اس مدت کے اندراجات" })).toBeVisible();
@@ -92,15 +93,15 @@ test("inventory, package and profile pages are accessible and fit desktop and 36
   };
 
   await page.goto(`${USERAPP}/owner/inventory`);
-  await page.locator(".rs-inventory-tile a").first().click();
+  await page.locator(".rs-stock a").first().click();
   await expect(page.getByRole("heading", { name: "Units", exact: true })).toBeVisible();
   await expect(page.locator(".rs-unit").first().getByLabel("Condition")).toBeVisible();
   await check("inventory-detail");
 
   await page.goto(`${USERAPP}/owner/packages`);
-  await expect(page.locator("a.rs-inventory-tile").first()).toBeVisible();
+  await expect(page.locator("a.rs-package").first()).toBeVisible();
   await check("packages");
-  await page.locator("a.rs-inventory-tile").first().click();
+  await page.locator("a.rs-package").first().click();
   await expect(page.getByRole("heading", { name: "Price preview" })).toBeVisible();
   await check("package-detail");
 

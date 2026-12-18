@@ -18,7 +18,7 @@ export type BookingView = {
   id: string; reference: string; status: BookingStatus; startAt: string; endAt: string; holdExpiresAt: string | null;
   outbound: "PICKUP" | "DELIVERY"; returnMethod: "SELF_RETURN" | "COLLECTION";
   outboundSlot: { startsAt: string; endsAt: string } | null; returnSlot: { startsAt: string; endsAt: string } | null;
-  lines: { listingId: string; title: string; quantity: number; method: string; rent: number; deposit: number }[];
+  lines: { listingId: string; title: string; quantity: number; method: string; rent: number; deposit: number; slug: string; photo: { path: string; slug: string } | null }[];
   money: Money; policyVersion: string; confirmedAt: string | null; cancelledAt: string | null; cancelledByRole: "RENTER" | "OWNER" | null; cancelReason: string | null;
   supplier: { name: string; city: string; area: string; branchName?: string; addressLine?: string; latitude?: number; longitude?: number; phone?: string };
   deliveryAddress: { line: string; area: string; city: string; contactName: string; contactPhone: string; notes?: string } | null;
@@ -45,7 +45,7 @@ export type Custody = {
   extensions: { id: string; oldEnd: string; newEnd: string; amount: number; status: "HELD" | "PAID" | "EXPIRED" | "CANCELLED"; holdExpiresAt: string }[];
 };
 
-export type BookingRow = { id: string; reference: string; status: BookingStatus; startAt: string; endAt: string; totalDue: number; paymentMethod: PaymentMethod; holdExpiresAt: string | null; title: string; supplier: string; city: string; area: string };
+export type BookingRow = { id: string; reference: string; status: BookingStatus; startAt: string; endAt: string; totalDue: number; paymentMethod: PaymentMethod; holdExpiresAt: string | null; title: string; supplier: string; city: string; area: string; outbound: "PICKUP" | "DELIVERY"; returnMethod: "SELF_RETURN" | "COLLECTION"; photos: { path: string; slug: string }[] };
 
 export type PaymentSession = { sessionId: string; checkoutUrl: string; amount: number; currency: string; holdExpiresAt: string };
 

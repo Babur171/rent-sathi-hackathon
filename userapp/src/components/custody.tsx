@@ -29,8 +29,8 @@ export function Photos({ ids }: { ids: string[] }) {
 export function PickupCode({ code }: { code: string }) {
   const { t } = useI18n();
   return (
-    <section className="space-y-2 rounded-3xl bg-primary p-6 text-center text-primary-fg">
-      <h2 className="font-bold">{t("cu.code")}</h2>
+    <section className="space-y-2 rounded-2xl bg-primary p-6 text-center text-primary-fg">
+      <h3 className="font-bold">{t("cu.code")}</h3>
       <p className="font-mono text-5xl font-bold tracking-[0.25em] ps-[0.25em]" dir="ltr" aria-label={code.split("").join(" ")}>{code}</p>
       <p className="mx-auto max-w-[52ch] text-sm">{t("cu.codeHint")}</p>
     </section>
@@ -114,7 +114,7 @@ export function Extend({ b }: { b: BookingView }) {
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   if (!["CONFIRMED", "READY", "ACTIVE"].includes(b.status)) return null;
-  if (b.returnMethod === "COLLECTION") return <Card><h2 className="mb-1 font-bold">{t("ext.title")}</h2><p className="text-sm text-muted">{t("ext.collection")}</p></Card>;
+  if (b.returnMethod === "COLLECTION") return <p className="text-muted">{t("ext.collection")}</p>;
   const pending = b.custody.extensions.find((e) => e.status === "HELD");
   const newEnd = pkToUtc(date, hour).toISOString();
 
@@ -144,8 +144,7 @@ export function Extend({ b }: { b: BookingView }) {
   };
 
   return (
-    <Card className="space-y-4">
-      <h2 className="font-bold">{t("ext.title")}</h2>
+    <div className="space-y-5">
       {pending ? <Alert tone="pending">{t("ext.st.HELD")} · {pkDateTime(pending.newEnd)}</Alert> : (
         <>
           <fieldset className="flex flex-wrap items-end gap-2">
@@ -171,7 +170,7 @@ export function Extend({ b }: { b: BookingView }) {
           {b.custody.extensions.map((e) => <li key={e.id}>{pkDateTime(e.oldEnd)} → {pkDateTime(e.newEnd)} · <span dir="ltr">{money(e.amount)}</span> · {t(`ext.st.${e.status}` as MessageKey)}</li>)}
         </ul>
       )}
-    </Card>
+    </div>
   );
 }
 

@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { ArrowUpRight, Box, ChevronDown, Heart, LayoutDashboard, MapPin, Menu, Plus, UserRound } from "lucide-react";
+import * as Popover from "@radix-ui/react-popover";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { ArrowUpRight, Box, ChevronDown, Heart, LayoutDashboard, LogIn, LogOut, MapPin, Menu, Plus, Scale, UserPlus, UserRound, type LucideIcon } from "lucide-react";
 import { cityBySlug } from "@rentsathi/shared";
 import { useState } from "react";
 import { useI18n } from "./i18n-provider";
@@ -12,7 +14,7 @@ import { LocationPicker } from "./location-picker";
 import { placeParams, usePlace } from "./place-provider";
 import { marketNav, marketSection } from "./market-nav";
 import { Sheet } from "./ui/sheet";
-import { Button } from "./ui";
+import { api } from "@/lib/api";
 import { useMe, workspaceHome } from "@/lib/auth";
 
 const iconLink = "grid size-11 shrink-0 place-items-center rounded-full hover:bg-accent hover:text-primary";
@@ -55,17 +57,13 @@ export function MarketHeader({ compact }: { compact: boolean }) {
 function HeaderNavigation() {
   const { t, locale } = useI18n();
   const { place, choosePlace } = usePlace();
-  const me = useMe();
   const workspace = useWorkspaceLink();
   const [cityOpen, setCityOpen] = useState(false);
-  const [menuOpen, setMenuOpen] = useState(false);
   const path = usePathname();
   const router = useRouter();
   const active = marketSection(path);
   const city = place.city && cityBySlug(place.city);
   const location = city ? (locale === "ur" ? city.nameUr : city.nameEn) : t(place.lat === undefined ? "search.chooseCity" : "search.nearMe");
-  const accountHref = me.data ? "/account" : "/auth";
-  const accountLabel = t(me.data ? "nav.account" : "common.signIn");
 
   return (
     <>
@@ -98,33 +96,59 @@ function HeaderNavigation() {
             }
           }} />
         </Sheet>
-        <div className="hidden items-center gap-1 lg:flex">
-          <ThemeSwitch />
-          <LanguageSwitch />
-          <Link href="/saved" aria-label={t("nav.saved")} aria-current={active === "/saved" ? "page" : undefined}
-            className={`${iconLink} ${active === "/saved" ? "bg-accent text-primary" : "text-muted"}`}><Heart size={18} aria-hidden /></Link>
-          <Link href={accountHref} aria-label={accountLabel} aria-current={active === "/account" ? "page" : undefined}
-            className={`${iconLink} border border-line ${active === "/account" ? "bg-accent text-primary" : "text-muted"}`}><UserRound size={18} aria-hidden /></Link>
-          <Button asChild variant="secondary" className="ms-1 px-4"><Link href={workspace.href}><workspace.Icon size={16} aria-hidden />{workspace.label}</Link></Button>
-        </div>
-        <div className="lg:hidden">
-          <Sheet open={menuOpen} onOpenChange={setMenuOpen} title={t("nav.menu")} closeLabel={t("common.close")}
-            trigger={<button type="button" aria-label={t("nav.openMenu")} className={`${iconLink} border border-line text-ink`}><Menu size={20} aria-hidden /></button>}>
-            <nav aria-label={t("nav.primary")} className="space-y-1">
-              {marketNav.map(({ href, label, Icon }) => (
-                <Link key={href} href={href === "/account" ? accountHref : href === "/" ? "/search" : href} onClick={() => setMenuOpen(false)}
-                  aria-current={active === href ? "page" : undefined}
-                  className={`flex min-h-12 items-center gap-3 rounded-xl px-3 font-semibold ${active === href ? "bg-accent text-primary" : "hover:bg-canvas"}`}>
-                  <Icon size={18} aria-hidden />{href === "/account" ? accountLabel : t(label)}
-                </Link>
-              ))}
-            </nav>
-            <div className="mt-4 flex items-center gap-2 border-t border-line pt-4"><ThemeSwitch /><LanguageSwitch /></div>
-            <Button asChild className="mt-4 w-full"><Link href={workspace.href} onClick={() => setMenuOpen(false)}><workspace.Icon size={16} aria-hidden />{workspace.label}</Link></Button>
-          </Sheet>
-        </div>
+        <Link href={workspace.href} className="hidden min-h-11 items-center rounded-full px-3 text-sm font-semibold whitespace-nowrap hover:bg-canvas lg:inline-flex">{workspace.label}</Link>
+        <Link href="/saved" aria-label={t("nav.saved")} aria-current={active === "/saved" ? "page" : undefined}
+          className={`${iconLink} hidden lg:grid ${active === "/saved" ? "bg-accent text-primary" : "text-ink"}`}><Heart size={19} aria-hidden /></Link>
+        <UserMenu />
       </div>
     </>
+  );
+}
+
+/** Everything about the person in one place: their pages, language, theme and signing out. */
+function UserMenu() {
+  const { t } = useI18n();
+  const me = useMe();
+  const path = usePathname();
+  const router = useRouter();
+  const qc = useQueryClient();
+  const workspace = useWorkspaceLink();
+  const [open, setOpen] = useState(false);
+  const logout = useMutation({
+    mutationFn: () => api("/auth/logout", { method: "POST" }),
+    onSuccess: () => { qc.clear(); setOpen(false); router.push("/"); },
+  });
+  const item = (href: string, label: string, Icon: LucideIcon) => (
+    <li key={label}><Link href={href} onClick={() => setOpen(false)} aria-current={path === href ? "page" : undefined} className="rs-menu-item"><Icon size={18} aria-hidden />{label}</Link></li>
+  );
+  const user = me.data;
+  return (
+    <Popover.Root open={open} onOpenChange={setOpen}>
+      <Popover.Trigger asChild>
+        <button type="button" aria-label={t("nav.openMenu")} className="ms-1 flex min-h-11 items-center gap-2 rounded-full border border-line bg-surface py-1 ps-3 pe-1 hover:shadow-lift">
+          <Menu size={17} aria-hidden />
+          <span className="grid size-8 place-items-center rounded-full bg-secondary text-sm font-bold text-secondary-fg" aria-hidden>{user ? Array.from(user.name)[0]?.toUpperCase() : <UserRound size={16} />}</span>
+        </button>
+      </Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Content align="end" sideOffset={8} aria-label={t("nav.menu")} className="rs-menu w-72">
+          {user && <div className="border-b border-line px-3 pt-2 pb-3"><p className="truncate font-bold">{user.name}</p><p className="truncate text-sm text-muted"><bdi>{user.email}</bdi></p></div>}
+          {/* Tablets have neither the bar links nor the phone's bottom navigation. */}
+          <ul className="hidden border-b border-line py-1.5 md:block lg:hidden">
+            {marketNav.filter(({ href }) => href === "/" || href === "/assistant" || (!user && href === "/bookings")).map(({ href, label, Icon }) => item(href === "/" ? "/search" : href, t(label), Icon))}
+          </ul>
+          <ul className="py-1.5">
+            {user ? <>
+              {marketNav.filter(({ href }) => ["/bookings", "/saved", "/account"].includes(href)).map(({ href, label, Icon }) => item(href, t(label), Icon))}
+            </> : <>{item("/auth", t("common.signIn"), LogIn)}{item("/auth?mode=register", t("nav.signUp"), UserPlus)}</>}
+            {item("/compare", t("compare.title"), Scale)}
+          </ul>
+          <ul className="border-t border-line py-1.5">{item(workspace.href, workspace.label, workspace.Icon)}</ul>
+          <div className="flex items-center justify-between border-t border-line px-1 py-1.5"><LanguageSwitch /><ThemeSwitch /></div>
+          {user && <div className="border-t border-line pt-1.5"><button type="button" className="rs-menu-item w-full" onClick={() => logout.mutate()} disabled={logout.isPending}><LogOut size={18} aria-hidden />{t("common.signOut")}</button></div>}
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
   );
 }
 

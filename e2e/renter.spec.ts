@@ -51,7 +51,6 @@ test("sign up, reserve, pay and see the confirmed booking (U20 at 360 px)", asyn
   await page.getByRole("button", { name: "Create account" }).click();
 
   await expect(page.getByRole("heading", { name: "Checkout" })).toBeVisible();
-  await page.getByRole("button", { name: "Review price" }).click();
   await expect(page.getByText("Total to pay now").first()).toBeVisible();
   await expectAccessible(page, "checkout with price");
   await expectNoHorizontalScroll(page);
@@ -67,7 +66,8 @@ test("sign up, reserve, pay and see the confirmed booking (U20 at 360 px)", asyn
   await expect(page.getByText("Payment received. Your booking is confirmed.")).toBeVisible();
   await page.getByRole("link", { name: "View booking" }).first().click();
 
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/^RS-/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Epson/);
+  await expect(page.getByText(/^RS-/)).toBeVisible();
   await expect(page.getByText("Confirmed", { exact: true })).toBeVisible();
   await expectAccessible(page, "booking");
   await expectNoHorizontalScroll(page);
@@ -94,7 +94,6 @@ test("pay on pickup confirms at once, gives an invoice, and shows the owner the 
   await workspaceLogin(page, "renter2@demo.rentsathi.pk");
   await page.goto(`${USERAPP}/checkout?listing=${SLUG}&start=${encodeURIComponent(w.start)}&end=${encodeURIComponent(w.end)}`);
   await page.getByRole("radio", { name: /Pay on pickup/ }).check();
-  await page.getByRole("button", { name: "Review price" }).click();
   await page.getByRole("checkbox", { name: /I accept the rental policy/ }).check();
   await expectAccessible(page, "checkout with pay on pickup");
   await expectNoHorizontalScroll(page);
@@ -181,7 +180,11 @@ test("marketplace reflows in both languages and persists RTL across navigation",
   await page.goto(USERAPP);
   await expect(page.locator("article").first()).toBeVisible();
   for (const direction of ["ltr", "rtl"] as const) {
-    if (direction === "rtl") await page.getByRole("button", { name: "اردو" }).click();
+    if (direction === "rtl") {
+      await page.getByRole("button", { name: "Open menu" }).click();
+      await page.getByRole("dialog").getByRole("button", { name: "اردو" }).click();
+      await page.keyboard.press("Escape");
+    }
     await expect(page.locator("html")).toHaveAttribute("dir", direction);
     for (const width of [320, 360, 390, 768, 1024, 1440]) {
       await page.setViewportSize({ width, height: 900 });
@@ -216,7 +219,6 @@ test("reserve and complete a simulated payment in Urdu at 360 px", async ({ page
   await expect(page.getByRole("heading", { name: "چیک آؤٹ" })).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
   await expect(page.getByRole("navigation", { name: "مرکزی نیویگیشن" })).toHaveCount(0);
-  await page.getByRole("button", { name: "قیمت کا جائزہ لیں" }).click();
   await expect(page.getByText("اب ادا کرنے کی کل رقم").first()).toBeVisible();
   await expectAccessible(page, "Urdu checkout");
   await expectNoHorizontalScroll(page);

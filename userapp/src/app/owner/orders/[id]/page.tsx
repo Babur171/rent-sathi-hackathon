@@ -1,16 +1,18 @@
 "use client";
-import { ClipboardList as HeadingIcon, Download, HandCoins } from "lucide-react";
-import { WorkspaceHeading } from "@/components/workspace/workspace-heading";
+import { Download, HandCoins } from "lucide-react";
 import { useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useI18n } from "@/components/i18n-provider";
+import { Thumb } from "@/components/workspace/thumb";
+import { stepOf, when, type Photo } from "@/lib/tasks";
 import { BackLink } from "@/components/page-head";
 import { Alert, Button, buttonStyles, Card, Field, PageLoading } from "@/components/ui";
 import { api } from "@/lib/api";
 import type { BookingView } from "@/lib/booking";
 import { fmt, money, orderInvoiceUrl, pkTime, postIdem } from "@/lib/owner";
 import { ChecklistForm, DisputePanel, InspectionActions, Inspections, type Custody } from "@/components/workspace/custody";
+import { RentalTrack } from "@/components/track";
 import { StatusBadge } from "@/components/workspace/status-badge";
 import { NoShow, PrepChecklist, VanTasks } from "@/components/workspace/van";
 import type { MessageKey } from "@/i18n/messages";
@@ -19,7 +21,7 @@ type OrderDetail = {
   id: string; reference: string; status: string; startAt: string; endAt: string; version: number;
   outbound: string; returnMethod: string;
   outboundSlot: { startsAt: string; endsAt: string } | null; returnSlot: { startsAt: string; endsAt: string } | null;
-  lines: { listingId: string; title: string; quantity: number; rent: number; deposit: number }[];
+  lines: { listingId: string; title: string; quantity: number; rent: number; deposit: number; photo: Photo | null }[];
   money: { rent: number; discount: number; deliveryFee: number; collectionFee: number; deposit: number; total: number; totalDue: number };
   renter: { name: string };
   deliveryAddress: { line: string; area: string; city: string; contactName: string; contactPhone: string; notes?: string } | null;
@@ -77,74 +79,78 @@ function Order() {
     }
   };
 
+  const step = stepOf(o);
+  const title = o.lines.map((l) => `${l.quantity} × ${l.title}`).join(", ");
   return (
-    <div className="rs-page space-y-5">
+    <div className="rs-page">
       <BackLink href="/owner/orders">{t("ord.back")}</BackLink>
-      <header className="rs-page-head">
-        <WorkspaceHeading icon={HeadingIcon} dir="ltr">{o.reference}</WorkspaceHeading>
-        <div className="flex flex-wrap items-center gap-2.5">
-          <StatusBadge status={o.status} prefix="bs" />
-          {o.invoiceNumber && <a className={buttonStyles({ variant: "ghost" })} href={orderInvoiceUrl(o.id)} target="_blank" rel="noreferrer"><Download size={16} aria-hidden />{t("bk.invoice")}</a>}
+      <header className="mt-2 mb-8 flex flex-wrap items-center gap-x-5 gap-y-4">
+        <Thumb photos={o.lines.map((l) => l.photo)} className="size-20 rounded-2xl sm:size-28" />
+        <div className="min-w-0 flex-1 basis-60">
+          <p className="mb-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted"><StatusBadge status={o.status} prefix="bs" /><bdi>{o.reference}</bdi></p>
+          <h1 className="rs-workspace-title text-2xl! sm:text-3xl!" dir="auto">{title}</h1>
+          <p className="mt-1.5 text-muted"><span dir="auto">{o.renter.name}</span> · {t(`pm.${o.paymentMethod}`)}</p>
         </div>
+        {o.invoiceNumber && <a className={buttonStyles({ variant: "ghost" })} href={orderInvoiceUrl(o.id)} target="_blank" rel="noreferrer"><Download size={16} aria-hidden />{t("bk.invoice")}</a>}
       </header>
-      {err && <Alert tone="error">{err}</Alert>}
-      {o.cancelReason && <Alert>{o.cancelReason}</Alert>}
+      <RentalTrack status={o.status} label={t("bk.progress")} name={(s) => t(`ord.track.${s}`)} />
+      {err && <div className="mb-5"><Alert tone="error">{err}</Alert></div>}
+      {o.cancelReason && <div className="mb-5"><Alert>{o.cancelReason}</Alert></div>}
 
-      {cashDue > 0 && (
-        <section className="flex items-center gap-4 rounded-2xl bg-pending-bg p-5 text-pending">
-          <HandCoins size={28} className="shrink-0" aria-hidden />
-          <div className="min-w-0"><h2 className="font-bold">{fmt(t("ord.cash.t"), { amount: money(cashDue) })}</h2>
-            <p className="text-sm">{fmt(t("ord.cash.d"), { rent: money(o.money.total), deposit: money(o.money.deposit) })}</p></div>
-        </section>
-      )}
-      {cashBack > 0 && (
-        <section className="flex flex-wrap items-center gap-4 rounded-2xl bg-pending-bg p-5 text-pending">
-          <HandCoins size={28} className="shrink-0" aria-hidden />
-          <div className="min-w-0 flex-1 basis-56"><h2 className="font-bold">{fmt(t("ord.cash.return"), { amount: money(cashBack) })}</h2>
-            <p className="text-sm">{t("ord.cash.returnHint")}</p></div>
-          <Button disabled={busy} onClick={() => act(() => postIdem<OrderDetail>(`/owner/orders/${id}/deposit-returned`, key.current))}>{t("ord.cash.returned")}</Button>
-        </section>
-      )}
-
-      <div className="rs-split">
+      <div className="rs-split rs-split-work">
         <div>
-          <Card className="space-y-4">
-            <dl className="rs-facts">
-              <div><dt>{t("ord.when")}</dt><dd>{pkTime(o.startAt)} → {pkTime(o.endAt)}</dd></div>
-              <div><dt>{t("ord.renter")}</dt><dd>{o.renter.name}</dd></div>
-              <div><dt>{t("ord.fulfillment")}</dt><dd>{t(`fm.${o.outbound}` as MessageKey)} {o.outboundSlot && `(${pkTime(o.outboundSlot.startsAt)})`} / {t(`fm.${o.returnMethod}` as MessageKey)} {o.returnSlot && `(${pkTime(o.returnSlot.startsAt)})`}</dd></div>
-              {(o.outbound === "DELIVERY" || o.returnMethod === "COLLECTION") && (
-                <div><dt>{t("ord.deliverTo")}</dt><dd>{o.deliveryAddress
-                  ? <>{o.deliveryAddress.line}, {o.deliveryAddress.area}, {o.deliveryAddress.city} · {o.deliveryAddress.contactName} <bdi>{o.deliveryAddress.contactPhone}</bdi>{o.deliveryAddress.notes && ` · ${o.deliveryAddress.notes}`}</>
-                  : t("ord.addressHidden")}</dd></div>
-              )}
-            </dl>
-            <div>
-              <h2 className="mb-2 font-bold">{t("ord.units")}</h2>
-              <ul className="space-y-2">{o.lines.map((l) => (
-                <li key={l.listingId} className="rounded-xl bg-canvas px-4 py-3">
-                  <p className="font-semibold">{l.quantity} × {l.title}</p>
-                  <p className="text-sm text-muted" dir="ltr">{o.custody.units.filter((u) => u.listingId === l.listingId).map((u) => `${u.assetTag} (${t(`cu.unitState.${u.state}` as MessageKey)})`).join(", ")}</p>
-                </li>
-              ))}</ul>
-            </div>
-          </Card>
-
+          {/* The one thing to do now comes first, already open. */}
+          {cashDue > 0 && (
+            <section className="flex items-center gap-4 rounded-2xl bg-pending-bg p-5 text-pending">
+              <HandCoins size={28} className="shrink-0" aria-hidden />
+              <div className="min-w-0"><h2 className="font-bold">{fmt(t("ord.cash.t"), { amount: money(cashDue) })}</h2>
+                <p className="text-sm">{fmt(t("ord.cash.d"), { rent: money(o.money.total), deposit: money(o.money.deposit) })}</p></div>
+            </section>
+          )}
+          {cashBack > 0 && (
+            <section className="flex flex-wrap items-center gap-4 rounded-2xl bg-pending-bg p-5 text-pending">
+              <HandCoins size={28} className="shrink-0" aria-hidden />
+              <div className="min-w-0 flex-1 basis-56"><h2 className="font-bold">{fmt(t("ord.cash.return"), { amount: money(cashBack) })}</h2>
+                <p className="text-sm">{t("ord.cash.returnHint")}</p></div>
+              <Button disabled={busy} onClick={() => act(() => postIdem<OrderDetail>(`/owner/orders/${id}/deposit-returned`, key.current))}>{t("ord.cash.returned")}</Button>
+            </section>
+          )}
+          {step === "WAIT_PAY" && <Alert tone="pending">{t("ord.waitPay")}</Alert>}
+          {step === "PREPARE" && <PrepChecklist orderId={o.id} onDone={(r) => act(async () => r as OrderDetail)} />}
           <VanTasks orderId={o.id} status={o.status} onChange={() => q.refetch()} />
           {o.custody.disputes.map((d) => <DisputePanel key={d.id} d={d} onDone={() => q.refetch()} />)}
           {o.status === "READY" && <ChecklistForm key="handover" orderId={o.id} mode="handover" cashDue={cashDue} units={o.custody.units} onDone={refresh} />}
           {o.status === "ACTIVE" && (
-            <>
-              <Alert tone="pending">{fmt(t("cu.unitsOut"), { n: o.custody.outstanding })}</Alert>
-              <ChecklistForm key={`return-${o.custody.outstanding}`} orderId={o.id} mode="return" units={o.custody.units.filter((u) => u.state === "OUT")} onDone={refresh} />
-            </>
+            <ChecklistForm key={`return-${o.custody.outstanding}`} orderId={o.id} mode="return" units={o.custody.units.filter((u) => u.state === "OUT")} onDone={refresh} />
           )}
           {o.status === "INSPECTION" && <InspectionActions orderId={o.id} c={o.custody} deposit={o.money.deposit} onDone={refresh} />}
+
+          <section aria-labelledby="order-details">
+            <h2 id="order-details" className="rs-section-title">{t("ord.details")}</h2>
+            <dl className="rs-trip">
+              <div><dt>{t("td.out")}</dt><dd>{when(o.startAt, t)}</dd><dd className="text-sm font-normal text-muted">{t(`fm.${o.outbound}` as MessageKey)}{o.outboundSlot && ` · ${pkTime(o.outboundSlot.startsAt)}`}</dd></div>
+              <div><dt>{t("td.back")}</dt><dd>{when(o.endAt, t)}</dd><dd className="text-sm font-normal text-muted">{t(`fm.${o.returnMethod}` as MessageKey)}{o.returnSlot && ` · ${pkTime(o.returnSlot.startsAt)}`}</dd></div>
+            </dl>
+            <ul className="divide-y divide-line">{o.lines.map((l) => (
+              <li key={l.listingId} className="flex items-center gap-4 py-3.5">
+                <Thumb photos={[l.photo]} className="size-14" />
+                <div className="min-w-0 flex-1">
+                  <p className="font-semibold">{l.quantity} × {l.title}</p>
+                  <p className="text-sm text-muted" dir="ltr">{o.custody.units.filter((u) => u.listingId === l.listingId).map((u) => `${u.assetTag} (${t(`cu.unitState.${u.state}` as MessageKey)})`).join(", ")}</p>
+                </div>
+                <bdi className="font-semibold tabular-nums">{money(l.rent)}</bdi>
+              </li>
+            ))}</ul>
+            {(o.outbound === "DELIVERY" || o.returnMethod === "COLLECTION") && (
+              <p className="border-t border-line pt-4 text-sm"><strong>{t("ord.deliverTo")}:</strong> {o.deliveryAddress
+                ? <>{o.deliveryAddress.line}, {o.deliveryAddress.area}, {o.deliveryAddress.city} · {o.deliveryAddress.contactName} <bdi>{o.deliveryAddress.contactPhone}</bdi>{o.deliveryAddress.notes && ` · ${o.deliveryAddress.notes}`}</>
+                : t("ord.addressHidden")}</p>
+            )}
+          </section>
           <Inspections c={o.custody} />
 
           {["CONFIRMED", "READY", "ACTIVE"].includes(o.status) && (
-            <div className="flex flex-wrap gap-2.5">
-              {o.status === "CONFIRMED" && <PrepChecklist orderId={o.id} onDone={(r) => act(async () => r as OrderDetail)} />}
+            <div className="flex flex-wrap gap-2.5 border-t border-line pt-5">
               <NoShow orderId={o.id} onDone={() => q.refetch()} />
               {o.status !== "ACTIVE" && !cancelOpen && <Button variant="subtle" className="text-danger hover:bg-danger-bg" onClick={() => setCancelOpen(true)}>{t("ord.cancel")}</Button>}
             </div>
@@ -187,3 +193,4 @@ function Order() {
     </div>
   );
 }
+

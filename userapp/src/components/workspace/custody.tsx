@@ -88,8 +88,8 @@ export function ChecklistForm({ orderId, mode, units, cashDue = 0, onDone }: { o
   };
 
   return (
-    <Card className="space-y-4">
-      <h2 className="font-bold">{t(mode === "handover" ? "cu.handoverTitle" : "cu.returnTitle")}</h2>
+    <Card className="space-y-4 border-primary!">
+      <h2 className="rs-section-title mb-0!">{t(mode === "handover" ? "cu.handoverTitle" : "cu.returnTitle")}</h2>
       <p className="text-sm text-muted">{t(mode === "handover" ? "cu.handoverHint" : "cu.returnHint")}</p>
       {rows.map((r, i) => {
         const u = units[i]!;
@@ -194,8 +194,8 @@ export function InspectionActions({ orderId, c, deposit, onDone }: { orderId: st
   const paisa = Math.round(Number(amount) * 100);
 
   return (
-    <Card className="space-y-4">
-      <h2 className="font-bold">{t("cu.inspectTitle")}</h2>
+    <Card className="space-y-4 border-primary!">
+      <h2 className="rs-section-title mb-0!">{t("cu.inspectTitle")}</h2>
       {c.claimDeadline && <p className="text-sm text-muted">{fmt(t("cu.claimUntil"), { when: pkTime(c.claimDeadline) })}</p>}
       {!claiming ? (
         <div className="flex flex-wrap gap-2">

@@ -1,6 +1,5 @@
 "use client";
-import { FileCheck, LocateFixed, Store as HeadingIcon, Upload } from "lucide-react";
-import { WorkspaceHeading } from "@/components/workspace/workspace-heading";
+import { FileCheck, LocateFixed, Upload } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
@@ -9,6 +8,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { z } from "zod";
 import { CITIES, cityByName, onboardingSchema } from "@rentsathi/shared";
 import { useI18n } from "@/components/i18n-provider";
+import { Track } from "@/components/track";
 import { StatusBadge } from "@/components/workspace/status-badge";
 import { Alert, Button, Card, Field, FileButton, inputStyles, PageLoading } from "@/components/ui";
 import { api } from "@/lib/api";
@@ -27,9 +27,11 @@ function Start() {
   return (
     <div className="rs-page space-y-5">
       <header className="rs-page-head">
-        <div><WorkspaceHeading icon={HeadingIcon}>{t("onb.title")}</WorkspaceHeading><p>{t("onb.intro")}</p></div>
+        <div><h1 className="rs-workspace-title">{t("onb.title")}</h1><p>{t("onb.intro")}</p></div>
         {org && <StatusBadge status={org.approvalStatus} prefix="approval" />}
       </header>
+      <Track label={t("onb.title")} steps={[t("onb.step.profile"), t("onb.step.docs"), t("onb.step.review"), t("onb.step.live")]}
+        at={!org ? 0 : org.approvalStatus === "SUBMITTED" ? 2 : org.approvalStatus === "APPROVED" ? 3 : 1} done={org?.approvalStatus === "APPROVED"} />
       {org ? <Existing org={org} /> : <CreateForm />}
     </div>
   );

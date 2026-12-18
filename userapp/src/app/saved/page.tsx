@@ -30,21 +30,22 @@ export default function SavedPage() {
       {favs.isPending && <PageLoading label={t("common.loading")} />}
       {favs.isError && <Alert tone="error">{t("search.error")} <Button variant="ghost" onClick={() => favs.refetch()}>{t("common.retry")}</Button></Alert>}
       {favs.data?.items.length === 0 && <EmptyState icon={Heart} text={t("saved.empty")} href="/search" action={t("saved.browse")} />}
-      <ul className="grid gap-x-5 gap-y-8 sm:grid-cols-2 xl:grid-cols-3">
+      <ul className="rs-cardgrid">
         {favs.data?.items.map((f) => (
-          <li key={f.listingId} className="flex min-w-0 flex-col gap-3">
+          <li key={f.listingId} className="group relative min-w-0">
             <div className={`relative aspect-[4/3] overflow-hidden rounded-2xl bg-accent ${f.available ? "" : "grayscale"}`}>
-              <EquipmentImage src={mediaUrl(f.photo, f.slug)} sizes="(min-width: 1280px) 20rem, (min-width: 640px) 45vw, 92vw" />
+              <EquipmentImage src={mediaUrl(f.photo, f.slug)} sizes="(min-width: 1024px) 20rem, 45vw" />
             </div>
-            <div className="min-w-0 flex-1 space-y-0.5 text-sm">
+            <div className="min-w-0 space-y-1 pt-3 text-sm">
               {f.available
-                ? <Link href={`/equipment/${f.slug}`} className="font-heading text-base font-bold hover:text-primary">{titleOf(f, locale)}</Link>
-                : <p className="font-heading text-base font-bold text-muted">{titleOf(f, locale)}</p>}
-              <p className="text-muted">{f.area}, {f.city} · {f.ownerName}</p>
-              {f.dailyRate && <p className="pt-0.5"><bdi className="text-base font-bold">{money(f.dailyRate)}</bdi> <span className="text-muted">{t("card.perDay")}</span></p>}
+                ? <Link href={`/equipment/${f.slug}`} className="font-heading text-base leading-snug font-bold after:absolute after:inset-0 group-hover:text-primary">{titleOf(f, locale)}</Link>
+                : <p className="font-heading text-base leading-snug font-bold text-muted">{titleOf(f, locale)}</p>}
+              <p className="text-muted">{f.area}, {f.city}</p>
+              {f.dailyRate && <p><bdi className="text-base font-bold">{money(f.dailyRate)}</bdi> <span className="text-muted">{t("card.perDay")}</span></p>}
               {!f.available && <Pill className="mt-1 bg-pending-bg text-pending">{t("saved.unavailable")}</Pill>}
             </div>
-            <Button variant="ghost" className="self-start" onClick={() => remove.mutate(f.listingId)} disabled={remove.isPending} aria-label={`${t("saved.remove")}: ${titleOf(f, locale)}`}>{t("saved.remove")}</Button>
+            <button type="button" onClick={() => remove.mutate(f.listingId)} disabled={remove.isPending} aria-label={`${t("saved.remove")}: ${titleOf(f, locale)}`}
+              className="absolute end-2 top-2 grid size-11 place-items-center rounded-full bg-surface/95 shadow-card sm:end-3 sm:top-3"><Heart size={18} aria-hidden className="fill-primary text-primary" /></button>
           </li>
         ))}
       </ul>

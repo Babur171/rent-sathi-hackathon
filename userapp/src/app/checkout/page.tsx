@@ -12,6 +12,8 @@ import { useI18n } from "@/components/i18n-provider";
 import { SignInPrompt } from "@/components/page-head";
 import { Alert, Button, Card, Field, inputStyles, PageLoading } from "@/components/ui";
 import { methodKey, Row } from "@/components/availability";
+import { Stepper } from "@/components/stepper";
+import { Thumb } from "@/components/workspace/thumb";
 import { defaultWin, WindowPicker, winRange, type Win } from "@/components/window-picker";
 
 const HOUR = 3_600_000;
@@ -28,6 +30,10 @@ function winFrom(start: string | null, end: string | null): Win {
 }
 
 type Addr = { line: string; area: string; city: string; contactName: string; contactPhone: string; notes: string; lat?: number; lng?: number; gps: boolean };
+// A missing item stays missing: say so at once instead of retrying.
+// A missing item is an answer. Anything else is usually the API restarting (~8 s in dev), so keep trying for ~15 s, like useMe.
+const noRetry404 = (n: number, e: Error) => !(e instanceof ApiRequestError && e.status === 404) && n < 4;
+const backoff = (n: number) => Math.min(1000 * 2 ** n, 8000);
 type ErrBody = { message?: string; fieldErrors?: Record<string, string[]>; requote?: boolean; pickupAvailable?: boolean; alternative?: { start: string; end: string } | null; unavailable?: { title: string; needed: number; free: number }[] };
 
 export default function CheckoutPage() {
@@ -59,14 +65,15 @@ function Checkout() {
   const holdKey = useRef<string>(newKey());
   const quoteRequest = useRef<AbortController | null>(null);
   const submission = useRef(false);
-  const summary = useRef<HTMLHeadingElement>(null);
+  const policy = useRef<HTMLInputElement>(null);
   const [expired, setExpired] = useState(false);
   const [holding, setHolding] = useState(false);
+  // Turned on when they ask for a price before the van details are done.
+  const [showMissing, setShowMissing] = useState(false);
 
   useEffect(() => () => quoteRequest.current?.abort(), []);
   useEffect(() => {
     if (!quote) return;
-    summary.current?.focus();
     const timeout = setTimeout(() => setExpired(true), Math.max(0, +new Date(quote.expiresAt) - Date.now()));
     return () => clearTimeout(timeout);
   }, [quote]);
@@ -74,11 +81,15 @@ function Checkout() {
   const listing = useQuery({
     queryKey: ["listing", listingSlug],
     enabled: !!listingSlug,
+    retry: noRetry404,
+    retryDelay: backoff,
     queryFn: () => api<ListingDetail>(`/listings/${encodeURIComponent(listingSlug!)}`),
   });
   const pkg = useQuery({
     queryKey: ["package", pkgSlug],
     enabled: !!pkgSlug,
+    retry: noRetry404,
+    retryDelay: backoff,
     queryFn: () => api<PackageView>(`/packages/${encodeURIComponent(pkgSlug!)}`),
   });
   const target: Record<string, string> | null = listing.data ? { listingId: listing.data.id } : pkg.data ? { packageId: pkg.data.id } : null;
@@ -101,6 +112,21 @@ function Checkout() {
   const onPickup = method === "ON_PICKUP" && outbound === "PICKUP";
   const needsVan = outbound === "DELIVERY" || ret === "COLLECTION";
 
+  // The price follows every choice. It waits only for the van details, which the server needs to price a delivery.
+  const vanReady = !needsVan || [addr.line, addr.area, addr.city, addr.contactName, addr.contactPhone].every((v) => v.trim())
+    && (outbound !== "DELIVERY" || !!outSlot) && (ret !== "COLLECTION" || !!retSlot);
+  const missing = !needsVan ? [] : ([
+    ["line", addr.line], ["area", addr.area], ["city", addr.city], ["contactName", addr.contactName], ["contactPhone", addr.contactPhone],
+    ...(outbound === "DELIVERY" ? [["outSlot", outSlot]] : []), ...(ret === "COLLECTION" ? [["retSlot", retSlot]] : []),
+  ] as const).filter(([, v]) => !v.trim()).map(([k]) => k as string);
+  const choices = target && me.data && vanReady ? JSON.stringify([target, qty, extras, start, end, outbound, ret, needsVan && addr, outSlot, retSlot]) : null;
+  const price = useRef<() => Promise<void>>(undefined);
+  useEffect(() => {
+    if (!choices) return;
+    const id = setTimeout(() => void price.current?.(), 500);
+    return () => clearTimeout(id);
+  }, [choices]);
+
   const changed = () => {
     quoteRequest.current?.abort();
     quoteRequest.current = null;
@@ -110,21 +136,8 @@ function Checkout() {
     setErr(null);
   };
 
-  if (me.isPending) return <PageLoading label={t("common.loading")} />;
-  if (me.isError) return <Alert tone="error">{t("search.error")} <Button variant="ghost" onClick={() => me.refetch()}>{t("common.retry")}</Button></Alert>;
-  if (me.data === null) {
-    return <SignInPrompt icon={LogIn} title={t("co.title")} text={t("co.signIn")} next={`${path}?${sp}`} />;
-  }
-  if ((!listingSlug && !pkgSlug) || listing.isError || pkg.isError) return <Alert tone="error">{t("detail.notFound")}</Alert>;
-  if (!target) return <PageLoading label={t("common.loading")} />;
-
-  const title = listing.data ? titleOf(listing.data, locale) : titleOf(pkg.data!, locale);
-  const lines = listing.data
-    ? [`${qty} × ${titleOf(listing.data, locale)}`]
-    : pkg.data!.components.filter((c) => !c.optional || extras.includes(c.listing.id)).map((c) => `${c.quantity} × ${titleOf(c.listing, locale)}`);
-
   const getQuote = async () => {
-    if (quoteRequest.current || submission.current) return;
+    if (!target || quoteRequest.current || submission.current) return;
     const request = new AbortController();
     quoteRequest.current = request;
     setBusy(true);
@@ -159,6 +172,23 @@ function Checkout() {
       }
     }
   };
+  useEffect(() => { price.current = getQuote; });
+
+  if (me.isPending) return <PageLoading label={t("common.loading")} />;
+  const missingItem = [listing.error, pkg.error].some((e) => e instanceof ApiRequestError && e.status === 404);
+  if (!missingItem && (me.isError || listing.isError || pkg.isError)) {
+    return <Alert tone="error">{t("co.loadError")} <Button variant="ghost" onClick={() => { void me.refetch(); if (listing.isError) void listing.refetch(); if (pkg.isError) void pkg.refetch(); }}>{t("common.retry")}</Button></Alert>;
+  }
+  if (me.data === null) {
+    return <SignInPrompt icon={LogIn} title={t("co.title")} text={t("co.signIn")} next={`${path}?${sp}`} />;
+  }
+  if ((!listingSlug && !pkgSlug) || missingItem) return <Alert tone="error">{t("detail.notFound")}</Alert>;
+  if (!target) return <PageLoading label={t("common.loading")} />;
+
+  const title = listing.data ? titleOf(listing.data, locale) : titleOf(pkg.data!, locale);
+  const lines = listing.data
+    ? [`${qty} × ${titleOf(listing.data, locale)}`]
+    : pkg.data!.components.filter((c) => !c.optional || extras.includes(c.listing.id)).map((c) => `${c.quantity} × ${titleOf(c.listing, locale)}`);
 
   const reserve = async () => {
     if (!quote || !accepted || submission.current || expired) return;
@@ -192,46 +222,54 @@ function Checkout() {
     router.replace(checkoutHref({ listing: listingSlug ?? undefined, pkg: pkgSlug ?? undefined, extras, start: new Date(a.start), end: new Date(a.end) }));
   };
 
-  const fe = (k: string) => err?.fieldErrors?.[k]?.[0] ?? err?.fieldErrors?.[`address.${k}`]?.[0];
+  const fe = (k: string) => err?.fieldErrors?.[k]?.[0] ?? err?.fieldErrors?.[`address.${k}`]?.[0]
+    ?? (showMissing && missing.includes(k) ? t(k.endsWith("Slot") ? "co.pickSlotFirst" : "co.fillThis") : undefined);
+  // Asking for a price with the van details half done: point at the first gap instead of sending a form the server will refuse.
+  const askPrice = () => {
+    if (!vanReady) {
+      setShowMissing(true);
+      const el = document.querySelector<HTMLElement>(`[name="${missing[0]}"]`);
+      el?.scrollIntoView({ block: "center" });
+      el?.focus({ preventScroll: true });
+      return;
+    }
+    void getQuote();
+  };
 
+  const photos = (listing.data ? [listing.data] : pkg.data!.components.map((c) => c.listing)).map((x) => (x.photo ? { path: x.photo, slug: x.slug } : null));
   const dueLabel = t(onPickup ? "co.dueAtPickup" : "co.totalDue");
 
   return (
-    <div className="space-y-6 pb-32 md:pb-0">
-      <header>
-        <h1 className="rs-title">{t("co.title")}</h1>
-        <p className="mt-1.5 text-muted">{title}</p>
-      </header>
+    <div className="mx-auto max-w-6xl space-y-4 pb-32 md:pb-0">
+      <h1 className="rs-title">{t("co.title")}</h1>
       <div className="grid min-w-0 items-start gap-6 md:grid-cols-[minmax(0,1fr)_19rem] lg:grid-cols-[minmax(0,1fr)_23rem] lg:gap-10">
       <section className="rs-checkout-steps min-w-0">
-        <fieldset disabled={holding} className="min-w-0 space-y-4">
-        <Card className="flex flex-wrap items-end justify-between gap-4">
-          <div className="min-w-0 space-y-2">
-            <h2 className="rs-step-title">{t("co.items")}</h2>
-            <ul className="space-y-1 font-medium">{lines.map((l) => <li key={l}>{l}</li>)}</ul>
-          </div>
-          {listing.data && (
-            <label className="block w-28 text-sm">
-              <span className="mb-1.5 block font-semibold">{t("co.quantity")}</span>
-              <input type="number" min={1} max={50} value={qty} onChange={(e) => { setQty(Math.max(1, Math.min(50, Number(e.target.value) || 1))); changed(); }}
-                className={inputStyles} />
-            </label>
-          )}
-        </Card>
-
-        <Card className="space-y-3 [&_legend]:mb-3">
-          <WindowPicker step value={win} onChange={(w) => { setWin(w); setOutSlot(""); setRetSlot(""); changed(); }} />
+        <fieldset disabled={holding} className="min-w-0 divide-y divide-line [&>*]:py-8 [&>*:first-child]:pt-2">
+        <div className="space-y-4 [&_legend]:mb-4">
+          <WindowPicker step byDay={!!listing.data && !listing.data.hourlyRate} value={win} onChange={(w) => { setWin(w); setOutSlot(""); setRetSlot(""); changed(); }} />
           <p className="text-sm text-muted">{t("when.returns")}: <strong className="font-semibold text-ink">{pkDateTime(end, locale)}</strong></p>
           {fe("start") && <p className="text-sm text-danger">{fe("start")}</p>}
           {fe("end") && <p className="text-sm text-danger">{fe("end")}</p>}
-        </Card>
+          {listing.data && (
+            <div className="flex items-center justify-between gap-4 rounded-2xl bg-surface p-4">
+              <span className="font-semibold">{t("co.quantity")}</span>
+              <Stepper label={t("co.quantity")} value={qty} onChange={(n) => { setQty(n); changed(); }} />
+            </div>
+          )}
+        </div>
 
-        <Card className="space-y-3">
+        <div className="space-y-4">
+          <h2 className="rs-step-title">{t("co.how")}</h2>
           <fieldset>
-            <legend className="rs-step-title mb-4">{t("co.how")}</legend>
-            <div className="grid gap-2.5 lg:grid-cols-2">
+            <legend className="mb-2 text-sm font-semibold">{t("co.getting")}</legend>
+            <div className="grid gap-2.5 sm:grid-cols-2">
               <Choice name="out" icon={PackageCheck} checked={outbound === "PICKUP"} onChange={() => { setOutbound("PICKUP"); changed(); }} label={t("co.pickup")} disabled={f && !f.selfPickup} />
               <Choice name="out" icon={Truck} checked={outbound === "DELIVERY"} onChange={() => { setOutbound("DELIVERY"); changed(); }} label={fmt(t("co.delivery"), { fee: money(f?.deliveryFee ?? 0) })} disabled={!f?.delivery} />
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend className="mb-2 text-sm font-semibold">{t("co.returning")}</legend>
+            <div className="grid gap-2.5 sm:grid-cols-2">
               <Choice name="ret" icon={Undo2} checked={ret === "SELF_RETURN"} onChange={() => { setRet("SELF_RETURN"); changed(); }} label={t("co.selfReturn")} disabled={f && !f.selfPickup} />
               <Choice name="ret" icon={Truck} checked={ret === "COLLECTION"} onChange={() => { setRet("COLLECTION"); changed(); }} label={fmt(t("co.collection"), { fee: money(f?.deliveryFee ?? 0) })} disabled={!f?.delivery} />
             </div>
@@ -239,17 +277,17 @@ function Checkout() {
           {f && !f.delivery && <p className="text-sm text-muted">{t("co.noDelivery")}</p>}
           {f?.delivery && <p className="text-sm text-muted">{fmt(t("co.radius"), { km: f.serviceRadiusKm, area: `${f.area}, ${f.city}` })}</p>}
           {fe("outbound") && <p className="text-sm text-danger">{fe("outbound")}</p>}
-        </Card>
+        </div>
 
         {needsVan && (
-          <Card className="space-y-4">
-            <h2 className="rs-step-title">{t("co.address")}</h2>
+          <div className="space-y-4">
+            <h2 className="rs-step-title">{t(outbound === "DELIVERY" ? "co.address" : "co.collectAddress")}</h2>
             <Field label={t("co.addrLine")} name="line" value={addr.line} error={fe("line")} onChange={(e) => { setAddr({ ...addr, line: e.target.value }); changed(); }} />
             <div className="grid gap-3 sm:grid-cols-2">
               <Field label={t("co.addrArea")} name="area" value={addr.area} error={fe("area")} onChange={(e) => { setAddr({ ...addr, area: e.target.value }); changed(); }} />
               <label className="block space-y-1.5">
                 <span className="block text-sm font-semibold">{t("co.addrCity")}</span>
-                <select className={inputStyles} value={addr.city}
+                <select name="city" className={inputStyles} value={addr.city} aria-invalid={!!fe("city")}
                   onChange={(e) => {
                     const c = CITIES.find((x) => x.nameEn === e.target.value);
                     setAddr({ ...addr, city: e.target.value, ...(addr.gps ? {} : { lat: c?.lat, lng: c?.lng }) });
@@ -258,6 +296,7 @@ function Checkout() {
                   <option value="">{t("search.chooseCity")}</option>
                   {CITIES.map((c) => <option key={c.slug} value={c.nameEn}>{locale === "ur" ? c.nameUr : c.nameEn}</option>)}
                 </select>
+                {fe("city") && <span className="block text-sm text-danger">{fe("city")}</span>}
               </label>
             </div>
             <GpsButton gps={addr.gps} onPlace={(lat, lng) => { setAddr({ ...addr, lat, lng, gps: true }); changed(); }} />
@@ -273,28 +312,36 @@ function Checkout() {
               </Alert>
             )}
 
-            {outbound === "DELIVERY" && <SlotPicker legend={t("co.outSlot")} slots={outSlots} value={outSlot} error={fe("outboundSlotId")} onChange={(v) => { setOutSlot(v); changed(); }} />}
-            {ret === "COLLECTION" && <SlotPicker legend={t("co.retSlot")} slots={retSlots} value={retSlot} error={fe("returnSlotId")} onChange={(v) => { setRetSlot(v); changed(); }} />}
-          </Card>
+            {outbound === "DELIVERY" && <SlotPicker name="outSlot" legend={t("co.outSlot")} slots={outSlots} value={outSlot} error={fe("outboundSlotId") ?? fe("outSlot")} onChange={(v) => { setOutSlot(v); changed(); }} />}
+            {ret === "COLLECTION" && <SlotPicker name="retSlot" legend={t("co.retSlot")} slots={retSlots} value={retSlot} error={fe("returnSlotId") ?? fe("retSlot")} onChange={(v) => { setRetSlot(v); changed(); }} />}
+          </div>
         )}
 
-        <Card>
+          <div>
           <fieldset>
             <legend className="rs-step-title mb-4">{t("co.pay.title")}</legend>
-            <div className="grid gap-2.5 lg:grid-cols-2">
+            <div className="grid gap-2.5 sm:grid-cols-2">
               <Choice name="pay" icon={CreditCard} checked={!onPickup} onChange={() => { setMethod("ONLINE"); setErr(null); }} label={t("pm.ONLINE")} hint={t("co.pay.onlineHint")} />
               <Choice name="pay" icon={HandCoins} checked={onPickup} onChange={() => { setMethod("ON_PICKUP"); setErr(null); }} label={t("pm.ON_PICKUP")}
                 hint={t(outbound === "PICKUP" ? "co.pay.pickupHint" : "co.pay.pickupOnly")} disabled={outbound !== "PICKUP"} />
             </div>
           </fieldset>
-        </Card>
+          </div>
         </fieldset>
       </section>
 
       <aside className="md:sticky md:top-24">
         <Card className="space-y-4 shadow-lift">
-          {!quote && <h2 className="font-bold">{t("co.summary")}</h2>}
-          {err && !fe("address") && (
+          <div className="flex items-center gap-4 border-b border-line pb-4">
+            <Thumb photos={photos} className="size-20" />
+            <div className="min-w-0">
+              <p className="font-heading leading-snug font-bold">{title}</p>
+              {pkg.data ? <ul className="mt-1 text-sm text-muted">{lines.map((l) => <li key={l}>{l}</li>)}</ul> : <p className="mt-1 text-sm text-muted">{listing.data!.ownerName} · {listing.data!.area}</p>}
+            </div>
+          </div>
+          <h2 className="font-bold">{t("co.summary")}</h2>
+          {!quote && (!err || !vanReady) && <p role="status" className={`text-sm text-muted ${vanReady ? "motion-safe:animate-pulse" : ""}`}>{t(vanReady ? "co.pricing" : "co.priceNeeds")}</p>}
+          {err && vanReady && !fe("address") && (
             <Alert tone={err.requote || err.unavailable ? "pending" : "error"}>
               <p>{err.requote ? t("co.requote") : err.message}</p>
               {err.unavailable?.map((u) => <p key={u.title}>{fmt(t("co.short"), { item: u.title, free: u.free, need: u.needed })}</p>)}
@@ -308,7 +355,6 @@ function Checkout() {
           )}
           {quote && (
             <div className="space-y-3" aria-live="polite">
-              <h2 ref={summary} tabIndex={-1} className="font-bold outline-none">{t("co.summary")}</h2>
               {expired && <Alert tone="pending">{t("co.requote")}</Alert>}
               <dl className="space-y-2 text-sm">
                 {quote.lines.map((l) => <Row key={l.listingId} label={`${l.quantity} × ${l.title} (${t(methodKey(l.method))})`} value={money(l.rent)} />)}
@@ -325,7 +371,7 @@ function Checkout() {
                 <p className="mt-2 whitespace-pre-line text-muted">{quote.policy.body}</p>
               </details>
               <label className="rs-choice text-sm font-medium">
-                <input type="checkbox" disabled={holding || expired} checked={accepted} onChange={(e) => setAccepted(e.target.checked)} />
+                <input ref={policy} type="checkbox" disabled={holding || expired} checked={accepted} onChange={(e) => setAccepted(e.target.checked)} />
                 <span>{fmt(t("co.accept"), { v: quote.policy.version })}</span>
               </label>
             </div>
@@ -335,8 +381,13 @@ function Checkout() {
               {dueLabel}<bdi>{money(quote.totalDue)}</bdi>
             </p>}
             {quote && !expired
-              ? <Button size="large" className="w-full" disabled={!accepted || busy} onClick={reserve}>{busy ? t("common.loading") : t(onPickup ? "co.confirm" : "co.reserve")}</Button>
-              : <Button size="large" className="w-full" disabled={busy} onClick={getQuote}>{busy ? t("common.loading") : t("co.getQuote")}</Button>}
+              ? <Button size="large" className="w-full" disabled={busy} onClick={() => {
+                // Not ticked yet: take them to the box instead of showing a dead button.
+                if (accepted) return void reserve();
+                policy.current?.scrollIntoView({ block: "center" });
+                policy.current?.focus();
+              }}>{busy ? t("common.loading") : t(onPickup ? "co.confirm" : "co.reserve")}</Button>
+              : <Button size="large" className="w-full" disabled={busy} onClick={askPrice}>{busy ? t("common.loading") : t("co.getQuote")}</Button>}
           </div>
           <p className="flex items-start gap-2 text-xs text-muted"><LockKeyhole size={14} className="mt-0.5 shrink-0" aria-hidden />{t("co.invoiceNote")}</p>
         </Card>
@@ -359,7 +410,7 @@ function Choice({ name, icon: Icon, checked, onChange, label, hint, disabled }: 
   );
 }
 
-function SlotPicker({ legend, slots, value, onChange, error }: { legend: string; slots: Slot[]; value: string; onChange: (v: string) => void; error?: string }) {
+function SlotPicker({ name, legend, slots, value, onChange, error }: { name: string; legend: string; slots: Slot[]; value: string; onChange: (v: string) => void; error?: string }) {
   const { t } = useI18n();
   const time = (iso: string) => new Intl.DateTimeFormat("en-PK", { timeZone: "Asia/Karachi", hour: "numeric", minute: "2-digit" }).format(new Date(iso));
   return (
@@ -369,7 +420,7 @@ function SlotPicker({ legend, slots, value, onChange, error }: { legend: string;
         <div className="grid gap-2 lg:grid-cols-2">
           {slots.map((s) => (
             <label key={s.id} className="rs-choice text-sm">
-              <input type="radio" checked={value === s.id} disabled={s.remaining === 0} onChange={() => onChange(s.id)} />
+              <input type="radio" name={name} checked={value === s.id} disabled={s.remaining === 0} onChange={() => onChange(s.id)} />
               <span>{pkDateTime(s.startsAt).replace(/,?\s[\d:]+\s?[ap]m$/i, "")} {time(s.startsAt)}–{time(s.endsAt)}</span>
               <span className="ms-auto text-xs text-muted">{s.remaining === 0 ? t("co.slotFull") : fmt(t("co.slotLeft"), { n: s.remaining })}</span>
             </label>

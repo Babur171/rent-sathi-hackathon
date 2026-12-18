@@ -17,8 +17,9 @@ export const winQuery = (w: Win) => {
 const DURATIONS = [60, 120, 240, 480, 1440, 2880, 4320, 10080];
 const HOURS = Array.from({ length: 36 }, (_, i) => 6 + i / 2);
 
-/** Date, start time (Pakistan time) and duration. `step` gives the title a checkout step number. */
-export function WindowPicker({ value, onChange, step }: { value: Win; onChange: (w: Win) => void; step?: boolean }) {
+/** Date, start time (Pakistan time) and duration. `step` gives the title a checkout step number.
+ *  `byDay`: the item has no hourly price, so anything under a day is charged as one day; say so instead of letting it surprise. */
+export function WindowPicker({ value, onChange, step, byDay }: { value: Win; onChange: (w: Win) => void; step?: boolean; byDay?: boolean }) {
   const { t, locale } = useI18n();
   const hourLabel = (h: number) =>
     new Intl.DateTimeFormat(locale === "ur" ? "ur-PK" : "en-PK", { hour: "numeric", minute: "2-digit", timeZone: "UTC" }).format(new Date(Date.UTC(2000, 0, 1, Math.floor(h), (h % 1) * 60)));
@@ -42,6 +43,7 @@ export function WindowPicker({ value, onChange, step }: { value: Win; onChange: 
           {(DURATIONS.includes(value.minutes) ? DURATIONS : [...DURATIONS, value.minutes].sort((a, b) => a - b)).map((m) => <option key={m} value={m}>{span(m, t)}</option>)}
         </select>
       </label>
+      {byDay && value.minutes < 1440 && <p className="col-span-2 rounded-xl border border-pending/30 bg-pending-bg px-3 py-2 text-sm text-pending">{t("when.byDayNote")}</p>}
     </fieldset>
   );
 }

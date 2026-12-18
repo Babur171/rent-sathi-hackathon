@@ -1,64 +1,87 @@
 "use client";
-import { ClipboardList as HeadingIcon } from "lucide-react";
-import { WorkspaceHeading } from "@/components/workspace/workspace-heading";
 import { Suspense, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
+import { Search, SearchX } from "lucide-react";
 import { useI18n } from "@/components/i18n-provider";
 import { OrderRow, type Order } from "@/components/workspace/order-row";
-import { Alert, Card, PageLoading } from "@/components/ui";
+import { WorkspaceHead } from "@/components/workspace/workspace-heading";
+import { Alert, PageLoading } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useOrg } from "@/lib/owner";
-import type { MessageKey } from "@/i18n/messages";
+import { bucketOf, byUrgency, dayLabel, dueOf, pkDayOf, useOpenOrders, type Bucket } from "@/lib/tasks";
 
-const STATUSES = ["HELD", "CONFIRMED", "READY", "ACTIVE", "INSPECTION", "DISPUTED", "COMPLETED", "CANCELLED", "EXPIRED"];
+const TABS: Bucket[] = ["now", "upcoming", "out", "waiting", "past"];
 
 export default function OrdersPage() {
   return <Suspense><Orders /></Suspense>;
 }
 
+/** Every booking, sorted into "what is it waiting for" tabs, grouped by day, with one search box. */
 function Orders() {
   const { t } = useI18n();
+  const router = useRouter();
+  const asked = useSearchParams().get("tab") as Bucket | null;
   const { org, isPending } = useOrg();
-  const [status, setStatus] = useState(useSearchParams().get("status") ?? "");
   const [branchId, setBranchId] = useState("");
-  const q = useQuery({
-    queryKey: ["orders", org?.id, status, branchId],
+  const [text, setText] = useState("");
+  const open = useOpenOrders(org?.id, branchId);
+  const past = useQuery({
+    queryKey: ["orders", org?.id, "past", branchId],
     enabled: !!org,
-    queryFn: () => {
-      const p = new URLSearchParams({ organizationId: org!.id });
-      if (status) p.set("status", status);
-      if (branchId) p.set("branchId", branchId);
-      return api<{ items: Order[] }>(`/owner/orders?${p}`);
-    },
-    refetchInterval: 30_000,
+    queryFn: () => api<{ items: Order[] }>(`/owner/orders?${new URLSearchParams({ organizationId: org!.id, view: "past", ...(branchId ? { branchId } : {}) })}`),
   });
   if (isPending) return <PageLoading label={t("common.loading")} />;
   if (!org) return <Alert>{t("nav.becomeSupplier")}</Alert>;
 
+  const all = [...(open.data?.items ?? []), ...(past.data?.items ?? [])];
+  const needle = text.trim().toLowerCase();
+  const found = all.filter((o) => !needle || [o.title, o.renter, o.reference].some((v) => v.toLowerCase().includes(needle)));
+  const groups = Object.fromEntries(TABS.map((k) => [k, found.filter((o) => bucketOf(o) === k)])) as Record<Bucket, Order[]>;
+  // Opens on the first tab that has something in it, so the page never starts empty.
+  const tab = asked && TABS.includes(asked) && !needle ? asked : TABS.find((k) => groups[k].length) ?? "now";
+  const list = needle ? found : tab === "past" ? groups.past : [...groups[tab]].sort(byUrgency);
+  const loading = open.isPending || past.isPending;
+  const days: [string, Order[]][] = [];
+  for (const o of list) {
+    const day = pkDayOf(dueOf(o));
+    if (days.at(-1)?.[0] === day) days.at(-1)![1].push(o);
+    else days.push([day, [o]]);
+  }
+
   return (
-    <div className="rs-page space-y-5">
-      <div className="rs-page-head">
-        <div>
-          <WorkspaceHeading icon={HeadingIcon}>{t("ord.title")}</WorkspaceHeading>
-          <p>{t("ord.subtitle")}</p>
-        </div>
+    <div className="rs-page">
+      <WorkspaceHead title={t("ord.title")}>
+        <label className="rs-search">
+          <Search size={18} aria-hidden /><span className="sr-only">{t("ord.search")}</span>
+          <input type="search" value={text} onChange={(e) => setText(e.target.value)} placeholder={t("ord.search")} />
+        </label>
         {org.branches.length > 1 && (
-          <select aria-label={t("ord.branch")} className="min-h-11 max-w-full rounded-full border border-line bg-surface px-4 text-sm font-semibold" value={branchId} onChange={(e) => setBranchId(e.target.value)}>
+          <select aria-label={t("ord.branch")} className="rs-select" value={branchId} onChange={(e) => setBranchId(e.target.value)}>
             <option value="">{t("cal.allBranches")}</option>
             {org.branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
           </select>
         )}
-      </div>
-      <div role="group" aria-label={t("ord.status")} className="rs-strip">
-        {["", ...STATUSES].map((s) => <button key={s} type="button" className="rs-chip" aria-pressed={status === s} onClick={() => setStatus(s)}>{t(s ? (`bs.${s}` as MessageKey) : "ord.all")}</button>)}
-      </div>
-      {q.isError && <Alert tone="error">{q.error.message}</Alert>}
-      {q.data && q.data.items.length === 0 && <Card className="rs-empty"><HeadingIcon size={24} aria-hidden /><p>{t("ord.none")}</p></Card>}
-      {q.isPending && <PageLoading label={t("common.loading")} />}
-      {!!q.data?.items.length && (
-        <Card className="py-1 sm:py-1.5"><ul className="divide-y divide-line">{q.data.items.map((order) => <li key={order.id}><OrderRow order={order} /></li>)}</ul></Card>
+      </WorkspaceHead>
+
+      {!needle && (
+        <div role="group" aria-label={t("ord.status")} className="rs-linetabs">
+          {TABS.map((k) => (
+            <button key={k} type="button" aria-pressed={tab === k} onClick={() => router.replace(`/owner/orders?tab=${k}`, { scroll: false })}>
+              {t(`td.tab.${k}`)}<span className="rs-count">{groups[k].length}</span>
+            </button>
+          ))}
+        </div>
       )}
+      {(open.isError || past.isError) && <Alert tone="error">{(open.error ?? past.error)!.message}</Alert>}
+      {loading && <PageLoading label={t("common.loading")} />}
+      {!loading && !list.length && <div className="rs-quiet mt-6"><SearchX size={26} strokeWidth={1.7} aria-hidden /><p>{t(needle ? "ord.none" : "td.noneHere")}</p></div>}
+      {!loading && days.map(([day, rows], i) => (
+        <section key={`${day}-${i}`} className="mt-7">
+          <h2 className="mb-1 text-sm font-bold text-muted">{dayLabel(day, t)}</h2>
+          <ul className="rs-order-list">{rows.map((o) => <OrderRow key={o.id} order={o} />)}</ul>
+        </section>
+      ))}
     </div>
   );
 }

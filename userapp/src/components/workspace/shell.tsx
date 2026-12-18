@@ -3,44 +3,49 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
+import * as Dropdown from "@radix-ui/react-dropdown-menu";
+import * as Popover from "@radix-ui/react-popover";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
-  ArrowUpRight, BadgeCheck, Box, Boxes, CalendarDays, ClipboardList, Gauge, Layers, ListRestart, Menu, PanelLeftClose,
-  Receipt, Settings, ShieldCheck, Wallet, X, type LucideIcon,
+  ArrowLeftRight, BadgeCheck, Box, Boxes, CalendarDays, CalendarX2, ClipboardList, Layers, ListRestart, LogOut, Menu, Plus,
+  Receipt, Scale, Settings, ShieldCheck, Sun, Wallet, type LucideIcon,
 } from "lucide-react";
 import { api } from "@/lib/api";
 import { useMe, workspaceHome } from "@/lib/auth";
+import { bucketOf, useOpenOrders } from "@/lib/tasks";
 import { useI18n } from "../i18n-provider";
 import { ThemeSwitch } from "../theme-switch";
 import { LanguageSwitch } from "../language-switch";
 import { Alert, Button, PageLoading } from "../ui";
 import type { MessageKey } from "@/i18n/messages";
 
-type Item = { href: string; label: MessageKey; Icon: LucideIcon; descendants?: boolean };
-const ownerItems: Item[] = [
-  { href: "/owner", label: "nav.overview", Icon: Gauge },
-  { href: "/owner/inventory", label: "nav.inventory", Icon: Boxes, descendants: true },
-  { href: "/owner/packages", label: "nav.packages", Icon: Layers, descendants: true },
+type Item = { href: string; label: MessageKey; Icon: LucideIcon; also?: string; roles?: string[] };
+/** The five places an owner works in. Everything set up once (settings, profile) lives in the account menu. */
+const ownerTabs: Item[] = [
+  { href: "/owner", label: "td.today", Icon: Sun },
+  { href: "/owner/orders", label: "nav.orders", Icon: ClipboardList },
   { href: "/owner/calendar", label: "nav.calendar", Icon: CalendarDays },
-  { href: "/owner/orders", label: "nav.orders", Icon: ClipboardList, descendants: true },
-  { href: "/owner/finance", label: "nav.finance", Icon: Wallet },
-  { href: "/owner/settings", label: "nav.settings", Icon: Settings },
-  { href: "/owner/start", label: "nav.profile", Icon: BadgeCheck },
+  { href: "/owner/inventory", label: "nav.listings", Icon: Boxes, also: "/owner/packages" },
+  { href: "/owner/finance", label: "nav.money", Icon: Wallet },
 ];
-
-const platformItems: (Item & { roles?: string[] })[] = [
-  { href: "/admin", label: "nav.admin", Icon: ShieldCheck, roles: ["ADMIN"] },
-  { href: "/admin/disputes", label: "nav.disputes", Icon: ClipboardList, roles: ["SUPPORT", "ADMIN"] },
+const adminTabs: Item[] = [
+  { href: "/admin", label: "nav.review", Icon: ShieldCheck, roles: ["ADMIN"] },
+  { href: "/admin/disputes", label: "nav.disputes", Icon: Scale, roles: ["SUPPORT", "ADMIN"] },
   { href: "/admin/refunds", label: "nav.refunds", Icon: Receipt, roles: ["FINANCE", "ADMIN"] },
   { href: "/admin/payouts", label: "nav.payouts", Icon: Wallet, roles: ["FINANCE", "ADMIN"] },
   { href: "/admin/jobs", label: "nav.jobs", Icon: ListRestart, roles: ["ADMIN"] },
+];
+const CREATE: Item[] = [
+  { href: "/owner/inventory?new=1", label: "inv.new", Icon: Boxes },
+  { href: "/owner/packages?new=1", label: "pk.new", Icon: Layers },
+  { href: "/owner/calendar?block=1", label: "cal.block", Icon: CalendarX2 },
 ];
 
 export function DashboardWordmark() {
   return (
     <span dir="ltr" className="inline-flex items-center gap-2.5 whitespace-nowrap font-heading text-lg font-extrabold tracking-[-.04em]">
       <span className="rs-mark grid size-9 place-items-center rounded-xl"><Box size={19} aria-hidden /></span>
-      RentSathi <span className="-ms-1 text-primary">AI</span>
+      <span className="hidden min-[420px]:inline md:hidden xl:inline">RentSathi <span className="text-primary">AI</span></span>
     </span>
   );
 }
@@ -50,14 +55,9 @@ export function Shell({ children }: { children: ReactNode }) {
   const me = useMe();
   const path = usePathname();
   const router = useRouter();
-  const queryClient = useQueryClient();
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [compact, setCompact] = useState(false);
+  const member = me.data?.memberships[0];
+  const open = useOpenOrders(member?.organizationId);
 
-  const logout = useMutation({
-    mutationFn: () => api("/auth/logout", { method: "POST" }),
-    onSuccess: () => { queryClient.clear(); router.push("/auth"); },
-  });
   useEffect(() => {
     if (me.data === null) router.replace(`/auth?next=${encodeURIComponent(path)}`);
   }, [me.data, path, router]);
@@ -68,81 +68,121 @@ export function Shell({ children }: { children: ReactNode }) {
   </Alert></div>;
 
   const user = me.data;
-  const owner = user.memberships[0];
-  const groups = [
-    { label: t("nav.owner"), items: owner ? ownerItems : [{ href: "/owner/start", label: "nav.becomeSupplier" as const, Icon: BadgeCheck }] },
-    { label: t("nav.platform"), items: user.platformRoles.length ? platformItems.filter((item) => !item.roles || item.roles.some((role) => user.platformRoles.includes(role as typeof user.platformRoles[number]))) : [] },
-  ];
+  const admin = path.startsWith("/admin");
+  const adminItems = adminTabs.filter((i) => i.roles!.some((r) => (user.platformRoles as string[]).includes(r)));
+  const tabs = admin ? adminItems : member ? ownerTabs : [];
   // UI gate only: every admin API route checks the role again on the server.
-  const denied = path.startsWith("/admin") && !groups[1]!.items.some((item) => item.href === path);
-  const home = workspaceHome(user) ?? "/owner/start";
-  const current = groups.flatMap((group) => group.items).find((item) => path === item.href || (item.descendants && path.startsWith(`${item.href}/`)));
+  const denied = admin && !adminItems.some((i) => i.href === path);
+  const todo = (open.data?.items ?? []).filter((o) => bucketOf(o) === "now").length;
+  const isActive = (i: Item) => path === i.href || (i.href !== "/owner" && i.href !== "/admin" && path.startsWith(`${i.href}/`)) || (!!i.also && path.startsWith(i.also));
 
   return (
-    <div className="min-h-dvh md:grid md:grid-cols-[auto_minmax(0,1fr)]">
+    <div className="rs-workspace min-h-dvh bg-surface">
       <a href="#dashboard-main" className="skip-link rounded-lg bg-surface p-3">{t("nav.skipWorkspace")}</a>
-      <header className="sticky top-0 z-20 flex min-h-16 items-center justify-between gap-2 border-b border-line bg-surface px-4 md:hidden">
-        <Link href={home} className="inline-flex min-h-11 items-center"><DashboardWordmark /></Link>
-        <div className="flex items-center gap-1">
-          <LanguageSwitch />
-          <button type="button" className="grid size-11 shrink-0 place-items-center rounded-full bg-canvas" aria-controls="dashboard-menu"
-            aria-label={t(menuOpen ? "nav.closeMenu" : "nav.openWorkspaceMenu")} aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>
-            {menuOpen ? <X size={19} aria-hidden /> : <Menu size={19} aria-hidden />}
-          </button>
+      <header className="sticky top-0 z-30 border-b border-line bg-surface">
+        <div className="mx-auto flex h-16 max-w-[1520px] items-center justify-between gap-3 px-4 sm:px-6 lg:h-[4.5rem] lg:px-10">
+          <Link href={workspaceHome(user) ?? "/owner/start"} aria-label="RentSathi AI" className="inline-flex min-h-11 items-center xl:w-64"><DashboardWordmark /></Link>
+          {tabs.length > 0 && (
+            <nav aria-label={t("nav.workspace")} className="hidden h-full md:block">
+              <ul className="flex h-full">
+                {tabs.map((i) => (
+                  <li key={i.href}>
+                    <Link href={i.href} aria-current={isActive(i) ? "page" : undefined} className="rs-toptab">
+                      {t(i.label)}{i.href === "/owner" && todo > 0 && <Count n={todo} />}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          )}
+          <div className="flex items-center justify-end gap-2 xl:w-64">
+            <Link href="/" className="hidden min-h-11 items-center rounded-full px-3 text-sm font-semibold whitespace-nowrap hover:bg-canvas xl:inline-flex">{t("nav.renterView")}</Link>
+            {!admin && member && <CreateMenu />}
+            <AccountMenu org={member?.organizationName} role={member?.role} name={user.name} owner={!!member} adminHome={adminItems[0]?.href} admin={admin} />
+          </div>
         </div>
       </header>
 
-      <aside id="dashboard-menu" className={`${menuOpen ? "flex" : "hidden"} flex-col gap-5 border-b border-line bg-surface p-4 md:sticky md:top-0 md:flex md:h-dvh md:overflow-y-auto md:border-b-0 md:border-e ${compact ? "md:w-[84px]" : "md:w-60 lg:w-64"}`}>
-        <Link href={home} title="RentSathi AI" className="hidden min-h-11 items-center overflow-hidden rounded-xl px-1.5 md:flex"><DashboardWordmark /></Link>
-        {owner && <div className={`rounded-xl bg-canvas px-3.5 py-3 ${compact ? "md:hidden" : ""}`}>
-          <p className="truncate text-sm font-semibold" title={owner.organizationName}>{owner.organizationName}</p>
-          <p className="text-xs text-muted">{t(`role.${owner.role}` as MessageKey)}</p>
-        </div>}
+      <main data-workspace={admin ? "admin" : "owner"} id="dashboard-main" tabIndex={-1} className="mx-auto min-w-0 max-w-[1520px] px-4 pt-6 pb-28 outline-none sm:px-6 md:pb-16 lg:px-10 lg:pt-10">
+        {denied ? <Alert tone="error">{t("admin.denied")}</Alert> : children}
+      </main>
 
-        <nav aria-label={t("nav.workspace")} className="flex-1 space-y-4">
-          {groups.filter((group) => group.items.length).map((group) => (
-            <div key={group.label}>
-              <p className={`mb-1.5 px-3 text-xs font-semibold text-muted ${compact ? "md:sr-only" : ""}`}>{group.label}</p>
-              <ul className="space-y-1">
-                {group.items.map(({ href, label, Icon }) => {
-                  const active = current?.href === href;
-                  return <li key={href}><Link href={href} title={compact ? t(label) : undefined} aria-current={active ? "page" : undefined} onClick={() => setMenuOpen(false)}
-                    className={`flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-semibold motion-safe:transition-colors ${compact ? "md:justify-center" : ""} ${active ? "bg-accent text-primary" : "text-muted hover:bg-canvas hover:text-ink"}`}>
-                    <Icon size={19} strokeWidth={1.8} className="shrink-0" aria-hidden /><span className={compact ? "md:sr-only" : ""}>{t(label)}</span>
-                  </Link></li>;
-                })}
-              </ul>
-            </div>
-          ))}
+      {tabs.length > 0 && (
+        <nav aria-label={t("nav.workspace")} className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:hidden">
+          <ul className="mx-auto flex max-w-md">
+            {tabs.map((i) => (
+              <li key={i.href} className="min-w-0 flex-1">
+                <Link href={i.href} aria-current={isActive(i) ? "page" : undefined}
+                  className={`relative flex min-h-16 flex-col items-center justify-center gap-1 px-0.5 text-center text-[11px] leading-tight ${isActive(i) ? "font-bold text-primary" : "font-medium text-muted"}`}>
+                  <i.Icon size={22} strokeWidth={isActive(i) ? 2.3 : 1.7} aria-hidden />{t(i.label)}
+                  {i.href === "/owner" && todo > 0 && <span className="absolute start-1/2 top-1.5 ms-1"><Count n={todo} /></span>}
+                </Link>
+              </li>
+            ))}
+          </ul>
         </nav>
-        <div className="space-y-2 border-t border-line pt-3 text-sm">
-          <Link href="/" title={t("nav.renterView")} className={`flex min-h-11 items-center gap-3 rounded-xl px-3 font-semibold text-primary hover:bg-canvas ${compact ? "md:justify-center" : ""}`}>
-            <ArrowUpRight size={19} className="shrink-0 rtl:-scale-x-100" aria-hidden /><span className={compact ? "md:sr-only" : ""}>{t("nav.renterView")}</span>
-          </Link>
-          <div className="flex justify-center md:hidden"><ThemeSwitch /></div>
-          <Button variant="ghost" className={`w-full ${compact ? "md:px-1 md:text-xs" : ""}`} onClick={() => logout.mutate()} disabled={logout.isPending}>{t("common.signOut")}</Button>
-          {logout.isError && <Alert tone="error">{logout.error.message}</Alert>}
-        </div>
-      </aside>
-
-      <div className="min-w-0">
-        <header className="sticky top-0 z-20 hidden min-h-16 items-center justify-between gap-3 border-b border-line bg-surface/92 px-6 backdrop-blur-md md:flex lg:px-8">
-          <div className="flex min-w-0 items-center gap-2 text-sm">
-            <button type="button" onClick={() => setCompact(!compact)} aria-label={t(compact ? "nav.expand" : "nav.collapse")}
-              aria-pressed={compact} className="grid size-11 shrink-0 place-items-center rounded-full text-muted hover:bg-accent hover:text-primary">
-              <PanelLeftClose size={19} className={`${compact ? "-scale-x-100" : ""} rtl:rotate-180`} aria-hidden />
-            </button>
-            <span className="truncate font-bold">{current ? t(current.label) : t("nav.dashboard")}</span>
-          </div>
-          <div className="flex min-w-0 items-center gap-3">
-            <LanguageSwitch />
-            <ThemeSwitch />
-            <span className="max-w-40 truncate text-sm font-semibold" title={user.name}>{user.name}</span>
-            <span className="grid size-9 shrink-0 place-items-center rounded-full bg-secondary text-sm font-bold text-secondary-fg" aria-hidden>{Array.from(user.name)[0]?.toUpperCase()}</span>
-          </div>
-        </header>
-        <main data-workspace={path.startsWith("/admin") ? "admin" : "owner"} id="dashboard-main" tabIndex={-1} className="mx-auto min-w-0 max-w-[1360px] px-4 py-6 pb-14 outline-none sm:px-6 lg:px-8 lg:py-8">{denied ? <Alert tone="error">{t("admin.denied")}</Alert> : children}</main>
-      </div>
+      )}
     </div>
+  );
+}
+
+function Count({ n }: { n: number }) {
+  return <span className="grid h-5 min-w-5 place-items-center rounded-full bg-danger px-1.5 text-[11px] font-bold text-surface tabular-nums">{n}</span>;
+}
+
+/** One button to add anything, from every owner page. */
+function CreateMenu() {
+  const { t } = useI18n();
+  return (
+    <Dropdown.Root>
+      <Dropdown.Trigger asChild><Button variant="ghost" aria-label={t("nav.create")} className="max-sm:size-11 max-sm:px-0"><Plus size={18} aria-hidden /><span className="max-sm:hidden">{t("nav.create")}</span></Button></Dropdown.Trigger>
+      <Dropdown.Portal>
+        <Dropdown.Content align="end" sideOffset={8} className="rs-menu">
+          {CREATE.map(({ href, label, Icon }) => <Dropdown.Item key={href} asChild><Link href={href} className="rs-menu-item"><Icon size={18} aria-hidden />{t(label)}</Link></Dropdown.Item>)}
+        </Dropdown.Content>
+      </Dropdown.Portal>
+    </Dropdown.Root>
+  );
+}
+
+function AccountMenu({ org, role, name, owner, admin, adminHome }: { org?: string; role?: string; name: string; owner: boolean; admin: boolean; adminHome?: string }) {
+  const { t } = useI18n();
+  const router = useRouter();
+  const qc = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const logout = useMutation({
+    mutationFn: () => api("/auth/logout", { method: "POST" }),
+    onSuccess: () => { qc.clear(); router.push("/auth"); },
+  });
+  const item = (href: string, label: MessageKey, Icon: LucideIcon) => <li key={href}><Link href={href} onClick={() => setOpen(false)} className="rs-menu-item"><Icon size={18} aria-hidden />{t(label)}</Link></li>;
+  return (
+    <Popover.Root open={open} onOpenChange={setOpen}>
+      <Popover.Trigger asChild>
+        <button type="button" aria-label={t(open ? "nav.closeMenu" : "nav.openWorkspaceMenu")} className="flex min-h-11 items-center gap-2 rounded-full border border-line py-1 ps-3 pe-1 hover:shadow-lift">
+          <Menu size={17} aria-hidden />
+          <span className="grid size-8 place-items-center rounded-full bg-secondary text-sm font-bold text-secondary-fg" aria-hidden>{Array.from(name)[0]?.toUpperCase()}</span>
+        </button>
+      </Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Content align="end" sideOffset={8} aria-label={t("nav.account")} className="rs-menu w-72">
+          <div className="px-3 pt-2 pb-3">
+            <p className="truncate font-bold">{org ?? name}</p>
+            <p className="truncate text-sm text-muted">{org ? `${name} · ${t(`role.${role}` as MessageKey)}` : t(admin ? "nav.platform" : "auth.role.USER")}</p>
+          </div>
+          <ul className="border-t border-line py-1.5">
+            {owner && item("/owner/settings", "nav.settings", Settings)}
+            {item("/owner/start", owner ? "nav.profile" : "nav.becomeSupplier", BadgeCheck)}
+            {adminHome && !admin && item(adminHome, "nav.platform", ShieldCheck)}
+            {owner && admin && item("/owner", "nav.dashboard", Sun)}
+            {item("/", "nav.renterView", ArrowLeftRight)}
+          </ul>
+          <div className="flex items-center justify-between border-t border-line px-1 py-1.5"><LanguageSwitch /><ThemeSwitch /></div>
+          <div className="border-t border-line pt-1.5">
+            <button type="button" className="rs-menu-item w-full" onClick={() => logout.mutate()} disabled={logout.isPending}><LogOut size={18} aria-hidden />{t("common.signOut")}</button>
+            {logout.isError && <Alert tone="error">{logout.error.message}</Alert>}
+          </div>
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
   );
 }

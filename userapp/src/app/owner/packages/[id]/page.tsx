@@ -1,22 +1,26 @@
 "use client";
-import { ArrowUpRight, Layers as HeadingIcon } from "lucide-react";
-import { WorkspaceHeading } from "@/components/workspace/workspace-heading";
+import { ArrowUpRight, Plus, Trash2 } from "lucide-react";
 import { useParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { PACKAGE_LIMITS, quotePackage } from "@rentsathi/shared";
 import { useI18n } from "@/components/i18n-provider";
 import { StatusBadge } from "@/components/workspace/status-badge";
+import { Thumb } from "@/components/workspace/thumb";
+import { Stepper } from "@/components/stepper";
+import { Sheet } from "@/components/ui/sheet";
 import { BackLink } from "@/components/page-head";
 import { Alert, Button, Card, Field, inputStyles, PageLoading } from "@/components/ui";
 import { api, ApiRequestError } from "@/lib/api";
 import { fmt, money, useOrg, type ListingRow } from "@/lib/owner";
 
+type Stock = ListingRow & { slug: string; cover?: string | null };
+
 type Item = { listingId: string; quantity: number; optional: boolean };
 type Pkg = {
   id: string; slug: string; status: string; version: number; branchId: string; organizationId: string;
   titleEn: string; titleUr: string | null; description: string; discountBps: number;
-  items: (Item & { listing: ListingRow })[];
+  items: (Item & { listing: Stock })[];
   issues: { field: string; message: string }[];
 };
 
@@ -35,7 +39,7 @@ function Editor() {
   const listings = useQuery({
     queryKey: ["owner-listings", org?.id, ""],
     enabled: !!org,
-    queryFn: () => api<{ items: ListingRow[] }>(`/owner/listings?organizationId=${org!.id}`),
+    queryFn: () => api<{ items: Stock[] }>(`/owner/listings?organizationId=${org!.id}`),
   });
 
   const [form, setForm] = useState({ titleEn: "", description: "", discountPct: "0" });
@@ -43,12 +47,15 @@ function Editor() {
   const [dirty, setDirty] = useState(false);
   const [errors, setErrors] = useState<Record<string, string[]>>({});
   const [message, setMessage] = useState<{ tone: "error" | "success"; text: string } | null>(null);
+  const [adding, setAdding] = useState(false);
   const [minutes, setMinutes] = useState(1440);
 
+  const fill = (p: Pkg) => {
+    setForm({ titleEn: p.titleEn, description: p.description, discountPct: String(p.discountBps / 100) });
+    setItems(p.items.map(({ listingId, quantity, optional }) => ({ listingId, quantity, optional })));
+  };
   useEffect(() => {
-    if (!q.data || dirty) return;
-    setForm({ titleEn: q.data.titleEn, description: q.data.description, discountPct: String(q.data.discountBps / 100) });
-    setItems(q.data.items.map(({ listingId, quantity, optional }) => ({ listingId, quantity, optional })));
+    if (q.data && !dirty) fill(q.data);
   }, [q.data, dirty]);
 
   const onError = (e: unknown) => {
@@ -107,13 +114,15 @@ function Editor() {
   const set = (patch: Partial<typeof form>) => { setForm({ ...form, ...patch }); setDirty(true); };
   const setItem = (i: number, patch: Partial<Item>) => { setItems(items.map((x, j) => (j === i ? { ...x, ...patch } : x))); setDirty(true); };
   const unused = branchListings.filter((l) => !items.some((i) => i.listingId === l.id));
+  const photoOf = (l?: Stock) => [l?.cover ? { path: l.cover, slug: l.slug } : null];
+  const perDay = (l: Stock) => (l.dailyRate ? `${money(l.dailyRate)} / ${t("common.day")}` : l.hourlyRate ? `${money(l.hourlyRate)} / ${t("common.hour")}` : t("inv.gap.price"));
   const err = (k: string) => errors[k]?.[0];
 
   return (
     <div className="rs-page space-y-5">
       <BackLink href="/owner/packages">{t("pk.back")}</BackLink>
       <header className="rs-page-head">
-        <WorkspaceHeading icon={HeadingIcon}>{p.titleEn}</WorkspaceHeading>
+        <h1 className="rs-workspace-title">{p.titleEn}</h1>
         <div className="flex flex-wrap items-center gap-3">
           <StatusBadge status={p.status} />
           {p.status === "PUBLISHED" && <Button asChild variant="ghost"><a href={`/packages/${p.slug}`} target="_blank" rel="noreferrer">{t("pk.view")}<ArrowUpRight size={16} className="rtl:-scale-x-100" aria-hidden /></a></Button>}
@@ -128,53 +137,72 @@ function Editor() {
         </Alert>
       )}
 
-      <form className="rs-split" onSubmit={(e) => { e.preventDefault(); setMessage(null); save.mutate(); }}>
+      <form className="rs-split rs-split-work" onSubmit={(e) => { e.preventDefault(); setMessage(null); save.mutate(); }}>
         <div>
-        <Card className="space-y-4">
+        <section className="space-y-4">
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div className="min-w-0"><h2 className="rs-section-title mb-1">{t("pk.items")}</h2><p className="text-sm text-muted">{t("pk.sameBranch")}</p></div>
+            {editable && unused.length > 0 && items.length < PACKAGE_LIMITS.itemsMax && (
+              <Sheet title={t("pk.addItem")} closeLabel={t("common.close")} open={adding} onOpenChange={setAdding} trigger={<Button variant="ghost"><Plus size={17} aria-hidden />{t("pk.addItem")}</Button>}>
+                <p className="mb-3 text-sm text-muted">{t("pk.pick")}</p>
+                <ul className="grid grid-cols-1 gap-1">
+                  {unused.map((l) => (
+                    <li key={l.id}>
+                      <button type="button" className="flex w-full items-center gap-4 rounded-2xl p-2 text-start hover:bg-canvas" onClick={() => { setItems([...items, { listingId: l.id, quantity: 1, optional: false }]); setDirty(true); setAdding(false); }}>
+                        <Thumb photos={photoOf(l)} className="size-16" />
+                        <span className="min-w-0 flex-1"><span className="block font-semibold">{l.titleEn}</span><span className="block text-sm text-muted">{perDay(l)}{l.status !== "PUBLISHED" && ` · ${t(`st.${l.status}` as never)}`}</span></span>
+                        <Plus size={18} className="me-2 shrink-0 text-primary" aria-hidden />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </Sheet>
+            )}
+          </div>
+          {err("items") && <p className="text-sm text-danger">{err("items")}</p>}
+          <ul className="rs-kit">
+            {items.map((it, i) => {
+              const l = branchListings.find((x) => x.id === it.listingId) ?? p.items.find((x) => x.listingId === it.listingId)?.listing;
+              const name = l?.titleEn ?? it.listingId;
+              return (
+                <li key={it.listingId}>
+                  <Thumb photos={photoOf(l)} className="size-16 sm:size-20" />
+                  <div className="min-w-0">
+                    <p className="font-semibold">{name}</p>
+                    {l && <p className="text-sm text-muted">{perDay(l)}</p>}
+                    {l && l.status !== "PUBLISHED" && <StatusBadge status={l.status} />}
+                  </div>
+                  <div className="rs-kit-controls">
+                    <Stepper label={`${t("pk.qty")}: ${name}`} value={it.quantity} disabled={!editable} onChange={(quantity) => setItem(i, { quantity })} />
+                    <select aria-label={`${t("pk.optional")}: ${name}`} className="rs-select" value={it.optional ? "1" : ""} disabled={!editable} onChange={(e) => setItem(i, { optional: !!e.target.value })}>
+                      <option value="">{t("pk.required")}</option><option value="1">{t("pk.optional")}</option>
+                    </select>
+                    {editable && <Button type="button" variant="subtle" size="icon" aria-label={`${t("pk.remove")}: ${name}`} onClick={() => { setItems(items.filter((_, j) => j !== i)); setDirty(true); }}><Trash2 size={18} aria-hidden /></Button>}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+
+        <section className="space-y-4 border-t border-line pt-6">
           <Field name="titleEn" label={t("pk.titleEn")} value={form.titleEn} onChange={(e) => set({ titleEn: e.target.value })} maxLength={100} disabled={!editable} error={err("titleEn")} />
           <label className="block space-y-1.5">
             <span className="block text-sm font-semibold">{t("pk.description")}</span>
             <textarea className={`${inputStyles} min-h-28 py-2.5`} value={form.description} onChange={(e) => set({ description: e.target.value })} maxLength={2000} disabled={!editable} />
           </label>
           <div className="max-w-xs"><Field name="discount" label={t("pk.discount")} hint={t("pk.discountHint")} type="number" min={0} max={PACKAGE_LIMITS.maxDiscountBps / 100} step="0.5" value={form.discountPct} onChange={(e) => set({ discountPct: e.target.value })} disabled={!editable} /></div>
-        </Card>
+        </section>
 
-        <Card className="space-y-4">
-          <h2 className="font-bold">{t("pk.items")}</h2>
-          <p className="text-sm text-muted">{t("pk.sameBranch")}</p>
-          {err("items") && <p className="text-sm text-danger">{err("items")}</p>}
-          <ul className="space-y-2">
-            {items.map((it, i) => {
-              const l = branchListings.find((x) => x.id === it.listingId) ?? p.items.find((x) => x.listingId === it.listingId)?.listing;
-              return (
-                <li key={it.listingId} className="flex flex-wrap items-center gap-3 rounded-2xl bg-canvas p-4">
-                  <span className="min-w-40 flex-1 font-semibold">{l?.titleEn ?? it.listingId}</span>
-                  {l && l.status !== "PUBLISHED" && <StatusBadge status={l.status} />}
-                  <label className="flex items-center gap-2 text-sm">{t("pk.qty")}
-                    <input type="number" min={1} max={50} value={it.quantity} disabled={!editable}
-                      onChange={(e) => setItem(i, { quantity: Math.max(1, Math.min(50, Number(e.target.value) || 1)) })}
-                      className="min-h-11 w-20 rounded-xl border border-line bg-surface px-3" />
-                  </label>
-                  <label className="flex min-h-11 items-center gap-2 text-sm">
-                    <input type="checkbox" className="size-5" checked={it.optional} disabled={!editable} onChange={(e) => setItem(i, { optional: e.target.checked })} />
-                    {t("pk.optional")}
-                  </label>
-                  {editable && <Button type="button" variant="ghost" onClick={() => { setItems(items.filter((_, j) => j !== i)); setDirty(true); }}>{t("pk.remove")}</Button>}
-                </li>
-              );
-            })}
-          </ul>
-          {editable && unused.length > 0 && items.length < PACKAGE_LIMITS.itemsMax && (
-            <label className="block max-w-md space-y-1.5">
-              <span className="block text-sm font-semibold">{t("pk.addItem")}</span>
-              <select className={inputStyles} value="" onChange={(e) => { if (e.target.value) { setItems([...items, { listingId: e.target.value, quantity: 1, optional: false }]); setDirty(true); } }}>
-                <option value="">{t("pk.chooseItem")}</option>
-                {unused.map((l) => <option key={l.id} value={l.id}>{l.titleEn}{l.status !== "PUBLISHED" ? ` (${t(`st.${l.status}` as never)})` : ""}</option>)}
-              </select>
-            </label>
-          )}
-        </Card>
-
+        {editable && dirty && (
+          <div className="rs-savebar">
+            <p className="text-sm font-semibold">{t("ed.unsaved")}</p>
+            <div className="flex gap-2">
+              <Button variant="subtle" onClick={() => { fill(p); setDirty(false); }}>{t("ed.undo")}</Button>
+              <Button type="submit" disabled={save.isPending}>{save.isPending ? t("common.loading") : t("common.save")}</Button>
+            </div>
+          </div>
+        )}
         </div>
         <aside>
         <Card className="space-y-4">
@@ -205,15 +233,13 @@ function Editor() {
 
         {editable && (
           <div className="flex flex-wrap gap-2">
-            <Button type="submit" disabled={save.isPending || !dirty}>{t("common.save")}</Button>
             {(p.status === "DRAFT" || p.status === "PAUSED") && (
-              <Button type="button" variant="ghost" disabled={act.isPending || dirty} title={dirty ? t("pk.unsaved") : undefined} onClick={() => act.mutate("publish")}>{t("pk.publish")}</Button>
+              <Button type="button" disabled={act.isPending || dirty} title={dirty ? t("pk.unsaved") : undefined} onClick={() => act.mutate("publish")}>{t("pk.publish")}</Button>
             )}
             {p.status === "PUBLISHED" && <Button type="button" variant="ghost" disabled={act.isPending} onClick={() => act.mutate("pause")}>{t("pk.pause")}</Button>}
             <Button type="button" variant="ghost" disabled={act.isPending} onClick={() => act.mutate("archive")}>{t("pk.archive")}</Button>
           </div>
         )}
-        {dirty && <p className="text-xs text-muted">{t("pk.unsaved")}</p>}
         </aside>
       </form>
     </div>

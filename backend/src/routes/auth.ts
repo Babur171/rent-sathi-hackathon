@@ -7,7 +7,7 @@ import { AppError } from "../lib/errors";
 import { randomToken, sha256 } from "../lib/crypto";
 import { hashPassword, verifyPassword, dummyVerify } from "../lib/password";
 import { sendMail } from "../lib/mailer";
-import { throttle } from "../lib/rate-limit";
+import { throttle, failureLimit } from "../lib/rate-limit";
 import { clearSessionCookie, createSession } from "../lib/session";
 import { audit } from "../lib/audit";
 
@@ -61,11 +61,18 @@ auth.post("/auth/register", throttle("register", 10, 3600), async (req, res) => 
   }
 });
 
-auth.post("/auth/login", throttle("login", 10, 900), async (req, res) => {
+// Ten wrong passwords per 15 minutes, per address and per account.
+const loginLimit = failureLimit("login", 10, 900);
+
+auth.post("/auth/login", async (req, res) => {
   const { email, password } = loginSchema.parse(req.body);
+  await loginLimit.check(req.ip, email);
   const user = await prisma.user.findUnique({ where: { email } });
   const ok = user && user.status !== "DELETED" ? await verifyPassword(user.passwordHash, password) : await dummyVerify(password);
-  if (!ok || !user) throw new AppError("UNAUTHENTICATED", "Email or password is incorrect");
+  if (!ok || !user) {
+    await loginLimit.fail(req.ip, email);
+    throw new AppError("UNAUTHENTICATED", "Email or password is incorrect");
+  }
   // Rotate: revoke whatever session this browser had before.
   if (req.sessionId) await prisma.session.update({ where: { id: req.sessionId }, data: { revokedAt: new Date() } });
   await createSession(req, res, user.id);

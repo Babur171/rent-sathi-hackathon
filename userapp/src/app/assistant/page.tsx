@@ -67,10 +67,10 @@ export default function AssistantPage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <header className="flex flex-wrap items-start justify-between gap-4">
-        <div className="flex min-w-0 flex-1 basis-72 items-start gap-4">
+      <header className={messages.length ? "flex flex-wrap items-center justify-between gap-4" : "pt-6 text-center sm:pt-14"}>
+        <div className={messages.length ? "flex min-w-0 items-center gap-4" : "grid justify-items-center gap-5"}>
           <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-primary text-primary-fg"><Sparkles size={23} aria-hidden /></span>
-          <div className="min-w-0"><h1 className="rs-title">{t("asst.title")}</h1><p className="mt-1.5 text-muted">{t("asst.intro")}</p></div>
+          <div className="min-w-0"><h1 className="rs-title">{t("asst.title")}</h1>{!messages.length && <p className="mx-auto mt-2 max-w-[46ch] text-lg text-muted">{t("asst.intro")}</p>}</div>
         </div>
         {messages.length > 0 && <Button variant="ghost" disabled={ask.isPending} onClick={reset}>{t("asst.startOver")}</Button>}
       </header>

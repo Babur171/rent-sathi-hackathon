@@ -1,9 +1,12 @@
 "use client";
 import Link from "next/link";
+import { CircleAlert } from "lucide-react";
 import { BackLink } from "@/components/page-head";
 import { useParams } from "next/navigation";
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useDebounced } from "@/lib/use-debounced";
+import { Thumb } from "@/components/workspace/thumb";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import type { PackageQuote, PackageView } from "@rentsathi/shared";
 import { api, ApiRequestError } from "@/lib/api";
 import { cityLabel, fmt, mediaUrl, money, pkDateTime, titleOf } from "@/lib/format";
@@ -26,7 +29,8 @@ export default function PackagePage() {
   const { t, locale } = useI18n();
   const [win, setWin] = useState<Win>(defaultWin);
   const [extras, setExtras] = useState<string[]>([]);
-  const [asked, setAsked] = useState<string | null>(null);
+  const query = `${winQuery(win)}${extras.length ? `&extras=${extras.join(",")}` : ""}`;
+  const asked = useDebounced(query);
 
   const p = useQuery({
     queryKey: ["package", slug],
@@ -35,7 +39,7 @@ export default function PackagePage() {
   });
   const a = useQuery({
     queryKey: ["package-availability", slug, asked],
-    enabled: asked !== null,
+    placeholderData: keepPreviousData,
     queryFn: () => api<Availability>(`/packages/${encodeURIComponent(slug)}/availability?${asked}`),
   });
 
@@ -54,34 +58,35 @@ export default function PackagePage() {
   const k = p.data;
   const required = k.components.filter((c) => !c.optional);
   const optional = k.components.filter((c) => c.optional);
-  const check = (w = win, x = extras) => setAsked(`${winQuery(w)}${x.length ? `&extras=${x.join(",")}` : ""}`);
+  const updating = asked !== query || a.isFetching;
+  const gallery = [...required, ...optional].flatMap((c) => mediaUrl(c.listing.photo, c.listing.slug) ?? []).slice(0, 3);
   const nameOf = (id: string) => {
     const c = k.components.find((x) => x.listing.id === id);
     return c ? titleOf(c.listing, locale) : "";
   };
   const jumpTo = (iso: string) => {
-    // Move the picker to the suggested start (Pakistan time) and check again.
+    // Move the picker to the suggested start (Pakistan time); the price follows.
     const local = new Date(Math.ceil(new Date(iso).getTime() / 1_800_000) * 1_800_000 + 5 * 3_600_000);
-    const next = { ...win, date: local.toISOString().slice(0, 10), hour: local.getUTCHours() + local.getUTCMinutes() / 60 };
-    setWin(next);
-    check(next);
+    setWin({ ...win, date: local.toISOString().slice(0, 10), hour: local.getUTCHours() + local.getUTCMinutes() / 60 });
   };
 
   return (
     <div className="space-y-5">
       <BackLink href="/">{t("nav.explore")}</BackLink>
-      <header className="space-y-2">
+      <div className="rs-collage" data-count={gallery.length}>{gallery.map((src) => <span key={src}><EquipmentImage src={src} sizes="(min-width: 1024px) 50rem, 96vw" eager /></span>)}</div>
+      <div className="grid min-w-0 items-start gap-8 lg:grid-cols-[minmax(0,1fr)_23rem] lg:gap-10">
+        <section aria-labelledby="included" className="space-y-6">
+      <header className="space-y-2 pt-2">
         <div className="flex flex-wrap items-center gap-2.5 text-sm font-semibold text-primary">{t("pkg.kits")}
           {k.discountBps > 0 && <Pill className="bg-highlight text-highlight-fg">{fmt(t("pkg.off"), { p: k.discountBps / 100 })}</Pill>}
         </div>
-        <h1 dir="auto" className="rs-title text-start">{titleOf(k, locale)}</h1>
+        <h1 dir="auto" className="text-start text-3xl leading-tight font-extrabold tracking-tight sm:text-4xl">{titleOf(k, locale)}</h1>
         <p className="text-sm text-muted"><bdi>{k.area}</bdi>, {cityLabel(k.city, locale)} · {fmt(t("pkg.byOwner"), { owner: k.ownerName })}</p>
         {k.description && <p className="max-w-[68ch] pt-1 leading-relaxed">{k.description}</p>}
       </header>
-      <div className="grid min-w-0 items-start gap-8 lg:grid-cols-[minmax(0,1fr)_23rem] lg:gap-10">
-        <section aria-labelledby="included" className="space-y-5">
+
           <h2 id="included" className="rs-section-title">{t("pkg.included")}</h2>
-          <ul className="grid gap-5 sm:grid-cols-2">
+          <ul className="divide-y divide-line border-y border-line">
             {required.map((c) => <Component key={c.listing.id} c={c} short={a.data?.components.find((x) => x.listingId === c.listing.id)} />)}
           </ul>
           {optional.length > 0 && (
@@ -93,9 +98,9 @@ export default function PackagePage() {
                     onChange={(e) => {
                       const x = e.target.checked ? [...extras, c.listing.id] : extras.filter((id) => id !== c.listing.id);
                       setExtras(x);
-                      if (asked !== null) check(win, x);
                     }} />
-                  <span className="flex-1 font-semibold">{c.quantity} × {titleOf(c.listing, locale)}</span>
+                  <Thumb photos={[c.listing.photo ? { path: c.listing.photo, slug: c.listing.slug } : null]} className="size-14" />
+                  <span className="min-w-0 flex-1 font-semibold">{c.quantity} × {titleOf(c.listing, locale)}</span>
                   {c.listing.dailyRate && <span className="text-sm text-muted" dir="ltr">{money(c.listing.dailyRate)} {t("card.perDay")}</span>}
                 </label>
               ))}
@@ -105,12 +110,11 @@ export default function PackagePage() {
 
         <aside className="space-y-3 lg:sticky lg:top-24">
           <Card className="space-y-5 shadow-lift">
-            <WindowPicker value={win} onChange={(w) => { setWin(w); setAsked(null); }} />
-            <Button variant={a.data?.ok ? "ghost" : "primary"} size="large" className="w-full" onClick={() => check()}>{t("when.check")}</Button>
-            {a.isFetching && <p className="text-sm text-muted">{t("common.loading")}</p>}
+            <WindowPicker value={win} onChange={setWin} />
+            {a.isPending && <p role="status" className="h-40 rounded-2xl bg-canvas p-4 text-sm text-muted motion-safe:animate-pulse">{t("common.loading")}</p>}
             {a.isError && <Alert tone="error">{t("search.error")} <Button variant="ghost" onClick={() => a.refetch()}>{t("common.retry")}</Button></Alert>}
-            {a.data && !a.isFetching && (
-              <div className="space-y-3" aria-live="polite">
+            {a.data && (
+              <div className={`space-y-3 ${updating ? "[&_bdi]:text-muted" : ""}`} aria-live="polite" aria-busy={updating}>
                 {a.data.ok ? <Alert tone="success">{t("pkg.allFit")}</Alert> : (
                   <Alert tone="pending">
                     <ul className="space-y-1">
@@ -138,9 +142,10 @@ export default function PackagePage() {
                 <p className="text-xs text-muted">{t("pkg.depositNote")} {t("price.note")}</p>
               </div>
             )}
-            {a.data?.ok && !a.isFetching
+            {a.data?.ok
               ? <Button asChild size="large" className="w-full"><Link href={checkoutHref({ pkg: k.slug, extras, ...winRange(win) })}>{t("detail.reserve")}</Link></Button>
-              : <p className="text-center text-xs text-muted">{t("detail.reserveHint")}</p>}
+              : <Button size="large" className="w-full" disabled>{t("detail.reserve")}</Button>}
+            <p className="text-center text-xs text-muted">{t("detail.reserveHint")}</p>
           </Card>
         </aside>
       </div>
@@ -150,11 +155,10 @@ export default function PackagePage() {
 
 function Component({ c, short }: { c: PackageView["components"][number]; short?: { ok: boolean } }) {
   const { t, locale } = useI18n();
-  const photo = mediaUrl(c.listing.photo, c.listing.slug);
   return (
-    <li className={`overflow-hidden rounded-2xl border bg-surface ${short && !short.ok ? "border-pending" : "border-line"}`}>
-      <div className="relative aspect-[16/10] bg-accent"><EquipmentImage src={photo} sizes="(min-width: 640px) 24rem, 92vw" /></div>
-      <div className="space-y-1 p-4">
+    <li className="flex items-center gap-4 py-4">
+      <Thumb photos={[c.listing.photo ? { path: c.listing.photo, slug: c.listing.slug } : null]} className="size-20" />
+      <div className="min-w-0 flex-1 space-y-1">
         <Link href={`/equipment/${c.listing.slug}`} className="font-heading font-bold hover:text-primary">
           <span dir="ltr">{c.quantity} ×</span> {titleOf(c.listing, locale)}
         </Link>
@@ -163,6 +167,7 @@ function Component({ c, short }: { c: PackageView["components"][number]; short?:
           {t("card.deposit")}: <span dir="ltr">{money(c.listing.deposit)}</span>
         </p>
       </div>
+      {short && !short.ok && <CircleAlert size={20} className="shrink-0 text-pending" aria-hidden />}
     </li>
   );
 }

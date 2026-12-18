@@ -90,7 +90,7 @@
   html { background: var(--rs-canvas); color: var(--rs-ink); color-scheme: light; scroll-padding-top: 6rem; }
   html.dark { color-scheme: dark; }
   :focus-visible { outline: 3px solid var(--rs-primary); outline-offset: 2px; }
-  :where(h1, h2, h3, h4) { font-family: var(--font-heading); letter-spacing: -.015em; text-wrap: balance; }
+  :where(h1, h2, h3, h4) { font-family: var(--font-heading); letter-spacing: -.015em; word-spacing: .08em; text-wrap: balance; }
   html[lang="ur"] body,
   html[lang="ur"] :where(h1, h2, h3, h4) {
     font-family: var(--font-urdu), var(--font-inter), system-ui, sans-serif;

@@ -14,12 +14,10 @@ const errText = (e: unknown) => (e instanceof ApiRequestError ? Object.values(e.
 /** Staff confirm the order was checked, packed and cleaned before it is marked ready. */
 export function PrepChecklist({ orderId, onDone }: { orderId: string; onDone: (o: unknown) => void }) {
   const { t } = useI18n();
-  const [open, setOpen] = useState(false);
   const [c, setC] = useState({ unitsChecked: false, accessoriesPacked: false, cleaned: false });
   const [note, setNote] = useState("");
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  if (!open) return <Button onClick={() => setOpen(true)}>{t("ord.ready")}</Button>;
   const all = c.unitsChecked && c.accessoriesPacked && c.cleaned;
   const box = (k: keyof typeof c, label: MessageKey) => (
     <label className="rs-choice text-sm font-semibold">
@@ -28,8 +26,8 @@ export function PrepChecklist({ orderId, onDone }: { orderId: string; onDone: (o
     </label>
   );
   return (
-    <Card className="w-full space-y-3">
-      <h2 className="font-bold">{t("prep.title")}</h2>
+    <Card className="w-full space-y-3 border-primary!">
+      <h2 className="rs-section-title mb-1!">{t("prep.title")}</h2>
       {box("unitsChecked", "prep.units")}
       {box("accessoriesPacked", "prep.acc")}
       {box("cleaned", "prep.clean")}
@@ -38,8 +36,8 @@ export function PrepChecklist({ orderId, onDone }: { orderId: string; onDone: (o
         <input className={inputStyles} maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} />
       </label>
       {err && <Alert tone="error">{err}</Alert>}
-      <div className="flex gap-2">
-        <Button disabled={!all || busy} onClick={async () => {
+      <div>
+        <Button size="large" disabled={!all || busy} onClick={async () => {
           setBusy(true);
           setErr(null);
           try {
@@ -50,7 +48,6 @@ export function PrepChecklist({ orderId, onDone }: { orderId: string; onDone: (o
             setBusy(false);
           }
         }}>{t("prep.confirm")}</Button>
-        <Button variant="ghost" onClick={() => setOpen(false)}>{t("task.cancel")}</Button>
       </div>
     </Card>
   );

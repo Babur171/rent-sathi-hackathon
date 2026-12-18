@@ -21,12 +21,12 @@ export const BOOKING_RULES = {
 
 export const addressSchema = z
   .object({
-    line: z.string().trim().min(5).max(200),
-    area: z.string().trim().min(2).max(80),
+    line: z.string().trim().min(5, "Write the house and street, at least 5 letters").max(200),
+    area: z.string().trim().min(2, "Write the area name").max(80),
     city: z.enum(CITIES.map((c) => c.nameEn) as [string, ...string[]], { message: "Choose a city from the list" }),
     latitude: z.number().min(-90).max(90),
     longitude: z.number().min(-180).max(180),
-    contactName: z.string().trim().min(2).max(80),
+    contactName: z.string().trim().min(2, "Write the name of the person we should call").max(80),
     contactPhone: pkPhoneSchema,
     notes: z.string().trim().max(300).optional(),
   })

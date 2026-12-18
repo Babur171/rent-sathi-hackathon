@@ -1,10 +1,10 @@
 "use client";
-import { SlidersHorizontal as HeadingIcon } from "lucide-react";
-import { WorkspaceHeading } from "@/components/workspace/workspace-heading";
 import { useEffect, useState } from "react";
+import { Landmark } from "lucide-react";
+import { SwitchControl } from "@/components/ui/controls";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useI18n } from "@/components/i18n-provider";
-import { Alert, Button, Card, Field, inputStyles, PageLoading, Pill } from "@/components/ui";
+import { Alert, Button, Field, inputStyles, PageLoading, Pill } from "@/components/ui";
 import { api, ApiRequestError } from "@/lib/api";
 import { fmt, useOrg, type Org } from "@/lib/owner";
 import { HALF_HOURS, pkToday, send, WEEKDAYS, type BranchSettings, type Hours, type StaffRow } from "@/lib/ops";
@@ -16,10 +16,13 @@ export default function SettingsPage() {
 
 const errText = (e: unknown) => (e instanceof ApiRequestError ? Object.values(e.body?.fieldErrors ?? {}).flat()[0] ?? e.message : e instanceof Error ? e.message : String(e));
 
+const TABS = ["hours", "closures", "staff", "payout"] as const;
+
 function Settings() {
   const { t } = useI18n();
   const { org, isPending } = useOrg();
   const [branchId, setBranchId] = useState("");
+  const [tab, setTab] = useState<(typeof TABS)[number]>("hours");
   useEffect(() => {
     if (org && !branchId) setBranchId(org.branches[0]?.id ?? "");
   }, [org, branchId]);
@@ -30,7 +33,7 @@ function Settings() {
   return (
     <div className="rs-page space-y-5">
       <header className="rs-page-head">
-        <div><WorkspaceHeading icon={HeadingIcon}>{t("set.title")}</WorkspaceHeading><p>{org.name}</p></div>
+        <div><h1 className="rs-workspace-title">{t("set.title")}</h1><p>{org.name}</p></div>
         {org.branches.length > 1 && (
           <select aria-label={t("ov.branch")} className="min-h-11 max-w-full rounded-full border border-line bg-surface px-4 text-sm font-semibold" value={branchId} onChange={(e) => setBranchId(e.target.value)}>
             {org.branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
@@ -38,20 +41,19 @@ function Settings() {
         )}
       </header>
       {!isOwner && <Alert>{t("set.ownerOnly")}</Alert>}
-      <div className="grid items-start gap-5 lg:grid-cols-2">
-        <section className="grid min-w-0 gap-5" aria-label={t("set.hours")}>
-          {branchId && <BranchPanel key={branchId} branchId={branchId} canEdit={isOwner} />}
-        </section>
-        {isOwner && <aside className="grid min-w-0 gap-5">
-          <StaffPanel org={org} />
-          <PayoutPanel orgId={org.id} />
-        </aside>}
+      <div className="rs-linetabs" role="group" aria-label={t("set.title")}>
+        {TABS.filter((k) => isOwner || k === "hours" || k === "closures").map((k) => <button key={k} type="button" aria-pressed={tab === k} onClick={() => setTab(k)}>{t(`set.tab.${k}`)}</button>)}
+      </div>
+      <div className="max-w-3xl pt-3">
+        {(tab === "hours" || tab === "closures") && branchId && <BranchPanel key={branchId} branchId={branchId} canEdit={isOwner} part={tab} />}
+        {isOwner && tab === "staff" && <StaffPanel org={org} />}
+        {isOwner && tab === "payout" && <PayoutPanel orgId={org.id} />}
       </div>
     </div>
   );
 }
 
-function BranchPanel({ branchId, canEdit }: { branchId: string; canEdit: boolean }) {
+function BranchPanel({ branchId, canEdit, part }: { branchId: string; canEdit: boolean; part: "hours" | "closures" }) {
   const { t } = useI18n();
   const q = useQuery({ queryKey: ["branch-settings", branchId], queryFn: () => api<BranchSettings>(`/owner/branches/${branchId}/settings`) });
   const [hours, setHours] = useState<Hours | null>(null);
@@ -86,30 +88,28 @@ function BranchPanel({ branchId, canEdit }: { branchId: string; canEdit: boolean
   };
   const setDayHours = (d: (typeof WEEKDAYS)[number], v: { open: string; close: string } | null) => setHours({ ...hours, [d]: v });
 
-  return (
-    <>
-      <Card className="space-y-4">
+  if (part === "hours") return (
+      <section className="space-y-5">
         <div>
-          <h2 className="font-bold">{t("set.hours")}</h2>
+          <h2 className="rs-section-title mb-1">{t("set.hours")}</h2>
           <p className="text-sm text-muted">{t("set.hoursHint")}</p>
         </div>
         <fieldset disabled={!canEdit || busy} className="space-y-3">
-          <label className="rs-choice text-sm font-semibold">
-            <input type="checkbox" checked={alwaysOpen}
-              onChange={(e) => setHours(e.target.checked ? {} : Object.fromEntries(WEEKDAYS.map((d) => [d, { open: "09:00", close: "20:00" }])))} />
+          <label className="flex min-h-14 items-center justify-between gap-4 rounded-2xl bg-canvas px-4 font-semibold">
             {t("set.alwaysOpen")}
+            <SwitchControl checked={alwaysOpen} onCheckedChange={(on) => setHours(on ? {} : Object.fromEntries(WEEKDAYS.map((d) => [d, { open: "09:00", close: "20:00" }])))} />
           </label>
           {!alwaysOpen && (
             <ul className="divide-y divide-line text-sm">
               {WEEKDAYS.map((d) => {
                   const h = hours[d] ?? null;
                   return (
-                    <li key={d} className="grid grid-cols-2 items-center gap-2 py-2.5 sm:grid-cols-[1.1fr_1fr_1fr_1fr]">
-                      <span className="block font-semibold">{t(`day.${d}` as MessageKey)}</span>
+                    <li key={d} className="grid min-h-16 grid-cols-2 items-center gap-2 py-2.5 sm:grid-cols-[1fr_9rem_8rem_8rem]">
+                      <span className="block text-base font-semibold">{t(`day.${d}` as MessageKey)}</span>
                       <div>
-                        <label className="flex min-h-11 items-center gap-2">
-                          <input type="checkbox" className="size-5" checked={!h} onChange={(e) => setDayHours(d, e.target.checked ? null : { open: "09:00", close: "20:00" })} />
-                          {t("set.closed")}
+                        <label className="flex min-h-11 items-center gap-3 max-sm:justify-end">
+                          <SwitchControl checked={!!h} aria-label={`${t(`day.${d}` as MessageKey)}: ${t("set.open")}`} onCheckedChange={(on) => setDayHours(d, on ? { open: "09:00", close: "20:00" } : null)} />
+                          <span className={h ? "" : "text-muted"}>{t(h ? "set.open" : "set.closed")}</span>
                         </label>
                       </div>
                       {h && (
@@ -142,13 +142,15 @@ function BranchPanel({ branchId, canEdit }: { branchId: string; canEdit: boolean
           )}
         </fieldset>
         {msg && <Alert tone={msg.tone}>{msg.text}</Alert>}
-      </Card>
-
-      <Card className="space-y-4">
+      </section>
+  );
+  return (
+      <section className="space-y-5">
         <div>
-          <h2 className="font-bold">{t("set.closures")}</h2>
+          <h2 className="rs-section-title mb-1">{t("set.closures")}</h2>
           <p className="text-sm text-muted">{t("set.closuresHint")}</p>
         </div>
+        {msg && <Alert tone={msg.tone}>{msg.text}</Alert>}
         {q.data.closures.length === 0 && <p className="text-sm text-muted">{t("set.noClosures")}</p>}
         <ul className="divide-y divide-line text-sm">
           {q.data.closures.map((c) => (
@@ -178,8 +180,7 @@ function BranchPanel({ branchId, canEdit }: { branchId: string; canEdit: boolean
             }}>{t("set.addClosure")}</Button>
           </div>
         )}
-      </Card>
-    </>
+      </section>
   );
 }
 
@@ -219,9 +220,9 @@ function StaffPanel({ org }: { org: Org }) {
   );
 
   return (
-    <Card className="space-y-4">
+    <section className="space-y-5">
       <div>
-        <h2 className="font-bold">{t("set.staff")}</h2>
+        <h2 className="rs-section-title mb-1">{t("set.staff")}</h2>
         <p className="text-sm text-muted">{t("set.staffHint")}</p>
       </div>
       {err && <Alert tone="error">{err}</Alert>}
@@ -248,14 +249,14 @@ function StaffPanel({ org }: { org: Org }) {
         <Field label={t("set.email")} name="staff-email" type="email" autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} />
         <p className="text-sm font-semibold">{t("set.branches")}</p>
         {branchBoxes(picked, setPicked, "new")}
-        <Button disabled={busy || !email.includes("@") || !picked.length} onClick={async () => {
+        <Button size="large" disabled={busy || !email.includes("@") || !picked.length} onClick={async () => {
           if (await run(() => send(`/owner/organizations/${org.id}/staff`, "POST", { email: email.trim(), branchIds: picked }))) {
             setEmail("");
             setPicked([]);
           }
         }}>{t("set.addStaff")}</Button>
       </div>
-    </Card>
+    </section>
   );
 }
 
@@ -284,12 +285,12 @@ function PayoutPanel({ orgId }: { orgId: string }) {
   };
 
   return (
-    <Card className="space-y-4">
+    <section className="space-y-5">
       <div>
-        <h2 className="font-bold">{t("set.payout")}</h2>
+        <h2 className="rs-section-title mb-1">{t("set.payout")}</h2>
         <p className="text-sm text-muted">{t("set.payoutHint")}</p>
       </div>
-      <p className="rounded-xl bg-canvas px-4 py-3 text-sm font-semibold">{q.data ? fmt(t("set.current"), { bank: q.data.bankName, last4: q.data.last4 }) : q.data === null ? t("set.noAcct") : t("common.loading")}</p>
+      <p className="flex items-center gap-3 rounded-2xl bg-canvas px-4 py-4 font-semibold"><Landmark size={20} className="shrink-0 text-primary" aria-hidden />{q.data ? fmt(t("set.current"), { bank: q.data.bankName, last4: q.data.last4 }) : q.data === null ? t("set.noAcct") : t("common.loading")}</p>
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label={t("set.acctTitle")} name="accountTitle" value={form.accountTitle} onChange={set("accountTitle")} />
         <Field label={t("set.bank")} name="bankName" value={form.bankName} onChange={set("bankName")} />
@@ -298,6 +299,6 @@ function PayoutPanel({ orgId }: { orgId: string }) {
       </div>
       {msg && <Alert tone={msg.tone}>{msg.text}</Alert>}
       <Button disabled={busy || !form.iban || !form.password || !form.accountTitle || !form.bankName} onClick={save}>{t("set.saveAcct")}</Button>
-    </Card>
+    </section>
   );
 }

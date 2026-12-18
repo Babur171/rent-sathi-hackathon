@@ -1,6 +1,5 @@
 "use client";
-import { ArrowUpRight, Boxes as HeadingIcon, CircleCheck, ImagePlus, Trash2 } from "lucide-react";
-import { WorkspaceHeading } from "@/components/workspace/workspace-heading";
+import { ArrowUpRight, CircleCheck, ImagePlus, Trash2 } from "lucide-react";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -9,7 +8,7 @@ import { StatusBadge } from "@/components/workspace/status-badge";
 import { BackLink } from "@/components/page-head";
 import { Alert, Button, Card, FileButton, inputStyles, PageLoading, Pill } from "@/components/ui";
 import { api, ApiRequestError } from "@/lib/api";
-import { mediaUrl, paisa, rupees, uploadFile, useCategories, useOrg } from "@/lib/owner";
+import { mediaUrl, money, paisa, rupees, uploadFile, useCategories, useOrg } from "@/lib/owner";
 import type { MessageKey } from "@/i18n/messages";
 
 
@@ -44,9 +43,8 @@ function Editor() {
   const [message, setMessage] = useState<{ tone: "error" | "success"; text: string; conflict?: boolean } | null>(null);
 
   // Load the server copy into the form (also after save, so the form shows what was stored).
-  useEffect(() => {
-    const l = q.data;
-    if (!l) return;
+  const [dirty, setDirty] = useState(false);
+  const fill = (l: Listing) => {
     setForm({
       titleEn: l.titleEn, categoryId: l.categoryId ?? "", branchId: l.branchId, description: l.description,
       hourlyRate: rupees(l.hourlyRate), dailyRate: rupees(l.dailyRate), deposit: rupees(l.deposit), deliveryFee: rupees(l.deliveryFee),
@@ -55,7 +53,11 @@ function Editor() {
       specs: Object.entries(l.specs).map(([k, v]) => `${k}: ${v}`).join("\n"),
       accessories: l.accessories.join("\n"),
     });
-  }, [q.data]);
+  };
+  // Photos, units and status changes also refresh the listing: they must not wipe text being typed.
+  useEffect(() => {
+    if (q.data && !dirty) fill(q.data);
+  }, [q.data, dirty]);
 
   const apply = (l: Listing) => qc.setQueryData(key, l);
   const onError = (e: unknown) => {
@@ -90,7 +92,7 @@ function Editor() {
         }),
       });
     },
-    onSuccess: (l) => ok(l),
+    onSuccess: (l) => { ok(l); setDirty(false); },
     onError,
   });
 
@@ -153,7 +155,7 @@ function Editor() {
     <div className="rs-page space-y-5">
       <BackLink href="/owner/inventory">{t("inv.title")}</BackLink>
       <header className="rs-page-head">
-        <WorkspaceHeading icon={HeadingIcon}>{l.titleEn}</WorkspaceHeading>
+        <h1 className="rs-workspace-title">{l.titleEn}</h1>
         <div className="flex flex-wrap items-center gap-3">
           <StatusBadge status={l.status} />
           {l.status === "PUBLISHED" && <Button asChild variant="ghost"><a href={`/equipment/${l.slug}`} target="_blank" rel="noreferrer">{t("ed.view")}<ArrowUpRight size={16} className="rtl:-scale-x-100" aria-hidden /></a></Button>}
@@ -168,41 +170,40 @@ function Editor() {
       )}
       {l.status === "REJECTED" && l.rejectionReason && <Alert tone="error"><strong>{t("ed.rejected")}</strong> {l.rejectionReason}</Alert>}
 
-      <div className="rs-split rs-split-start">
-      <aside>
-      {/* Lifecycle actions */}
-      <Card className="flex flex-wrap items-center gap-2">
-        {["DRAFT", "REJECTED"].includes(l.status) && (
-          <Button onClick={() => action.mutate("submit")} disabled={action.isPending || org?.approvalStatus !== "APPROVED"}>{t("ed.submit")}</Button>
-        )}
-        {["PUBLISHED", "IN_REVIEW"].includes(l.status) && <Button variant="ghost" onClick={() => action.mutate("pause")} disabled={action.isPending}>{t("ed.pause")}</Button>}
-        {l.status === "PAUSED" && <Button onClick={() => action.mutate("resume")} disabled={action.isPending}>{t("ed.resume")}</Button>}
-        <Button variant="ghost" onClick={() => action.mutate("duplicate")} disabled={action.isPending}>{t("ed.duplicate")}</Button>
-        {!archived && (
-          <Button variant="ghost" className="text-danger" onClick={() => confirm(t("ed.archiveConfirm")) && action.mutate("archive")} disabled={action.isPending}>{t("ed.archive")}</Button>
-        )}
-        {org?.approvalStatus !== "APPROVED" && <p className="w-full text-sm text-pending">{t("inv.notApproved")}</p>}
-      </Card>
-
-      {/* Publication checklist */}
-      <Card>
-        <h2 id="inventory-checklist" className="mb-2 font-bold">{t("ed.checklist")}</h2>
-        {l.publicationIssues.length === 0 ? (
-          <p className="flex items-center gap-2 font-semibold text-success"><CircleCheck size={18} aria-hidden />{t("ed.ready")}</p>
-        ) : (
-          <ul className="list-inside list-disc text-sm text-pending">{l.publicationIssues.map((i) => <li key={i.field}>{i.message}</li>)}</ul>
-        )}
-        {l.status === "PUBLISHED" && <p className="mt-2 text-xs text-muted">{t("ed.reviewNote")}</p>}
-      </Card>
-
-      <nav aria-label={t("ed.details")} className="rs-section-nav">
-        {(["checklist", "details", "pricing", "rules", "fulfillment", "photos", "units"] as const).map((section) =>
+      <div className="rs-split rs-split-work">
+      <div>
+      <nav aria-label={t("ed.details")} className="rs-linetabs rs-jump">
+        {(["photos", "details", "pricing", "rules", "fulfillment", "units"] as const).map((section) =>
           <a key={section} href={`#inventory-${section}`}>{t(`ed.${section}`)}</a>)}
       </nav>
-      </aside>
+      {/* Photos */}
+      <Card className="space-y-4">
+        <h2 id="inventory-photos" className="font-bold">{t("ed.photos")} <span className="text-sm font-normal text-muted" dir="ltr">({l.media.length}/10)</span></h2>
+        <p className="text-sm text-muted">{t("ed.photosHint")}</p>
+        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {l.media.map((m, i) => (
+            <li key={m.id} className="space-y-1">
+              <div className="relative aspect-[4/3] overflow-hidden rounded-xl bg-accent">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={mediaUrl(m.url)} alt="" className="h-full w-full object-cover" />
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-1">
+                {i === 0 ? <Pill className="bg-primary text-primary-fg">{t("ed.cover")}</Pill>
+                  : <Button variant="link" className="px-0" onClick={() => photoOp.mutate({ mediaId: m.id, op: "cover" })}>{t("ed.makeCover")}</Button>}
+                {!archived && <Button variant="subtle" size="icon" aria-label={`${t("common.remove")} ${i + 1}`} onClick={() => photoOp.mutate({ mediaId: m.id, op: "delete" })}><Trash2 size={17} className="text-danger" aria-hidden /></Button>}
+              </div>
+            </li>
+          ))}
+        </ul>
+        {!archived && l.media.length < 10 && (
+          <FileButton accept="image/jpeg,image/png,image/webp" multiple
+            onChange={(e) => { const files = Array.from(e.target.files ?? []).slice(0, 10 - l.media.length); if (files.length) photo.mutate(files); e.target.value = ""; }}>
+            <ImagePlus size={17} aria-hidden />{photo.isPending ? t("common.loading") : t("ed.addPhoto")}
+          </FileButton>
+        )}
+      </Card>
 
-      <div>
-      <form onSubmit={(e) => { e.preventDefault(); setMessage(null); save.mutate(); }} className="space-y-5">
+      <form onSubmit={(e) => { e.preventDefault(); setMessage(null); save.mutate(); }} onChange={() => setDirty(true)} className="space-y-5">
         <Card className="space-y-4">
           <h2 id="inventory-details" className="font-bold">{t("ed.details")}</h2>
           {text("titleEn", "ed.titleEn", { maxLength: 100 })}
@@ -257,35 +258,16 @@ function Editor() {
           {form.delivery && <div className="max-w-xs">{text("deliveryFee", "ed.deliveryFee", { type: "number", min: 0, dir: "ltr" })}</div>}
         </Card>
 
-        {!archived && <Button type="submit" size="large" disabled={save.isPending}>{save.isPending ? t("common.loading") : t("common.save")}</Button>}
-      </form>
-
-      {/* Photos */}
-      <Card className="space-y-4">
-        <h2 id="inventory-photos" className="font-bold">{t("ed.photos")} <span className="text-sm font-normal text-muted" dir="ltr">({l.media.length}/10)</span></h2>
-        <p className="text-sm text-muted">{t("ed.photosHint")}</p>
-        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          {l.media.map((m, i) => (
-            <li key={m.id} className="space-y-1">
-              <div className="relative aspect-[4/3] overflow-hidden rounded-xl bg-accent">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={mediaUrl(m.url)} alt="" className="h-full w-full object-cover" />
-              </div>
-              <div className="flex flex-wrap items-center justify-between gap-1">
-                {i === 0 ? <Pill className="bg-primary text-primary-fg">{t("ed.cover")}</Pill>
-                  : <Button variant="link" className="px-0" onClick={() => photoOp.mutate({ mediaId: m.id, op: "cover" })}>{t("ed.makeCover")}</Button>}
-                {!archived && <Button variant="subtle" size="icon" aria-label={`${t("common.remove")} ${i + 1}`} onClick={() => photoOp.mutate({ mediaId: m.id, op: "delete" })}><Trash2 size={17} className="text-danger" aria-hidden /></Button>}
-              </div>
-            </li>
-          ))}
-        </ul>
-        {!archived && l.media.length < 10 && (
-          <FileButton accept="image/jpeg,image/png,image/webp" multiple
-            onChange={(e) => { const files = Array.from(e.target.files ?? []).slice(0, 10 - l.media.length); if (files.length) photo.mutate(files); e.target.value = ""; }}>
-            <ImagePlus size={17} aria-hidden />{photo.isPending ? t("common.loading") : t("ed.addPhoto")}
-          </FileButton>
+        {!archived && dirty && (
+          <div className="rs-savebar">
+            <p className="text-sm font-semibold">{t("ed.unsaved")}</p>
+            <div className="flex gap-2">
+              <Button variant="subtle" onClick={() => { fill(l); setDirty(false); }}>{t("ed.undo")}</Button>
+              <Button type="submit" disabled={save.isPending}>{save.isPending ? t("common.loading") : t("common.save")}</Button>
+            </div>
+          </div>
         )}
-      </Card>
+      </form>
 
       {/* Units */}
       <Card className="space-y-4">
@@ -336,6 +318,43 @@ function Editor() {
         )}
       </Card>
       </div>
+      <aside>
+      {/* What renters see, updating while the owner types */}
+      <section aria-label={t("ed.preview")}>
+        <p className="mb-2 text-sm font-semibold text-muted">{t("ed.preview")}</p>
+        <div className="aspect-[4/3] overflow-hidden rounded-2xl bg-accent">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          {l.media[0] && <img src={mediaUrl(l.media[0].url)} alt="" className="size-full object-cover" />}
+        </div>
+        <p className="mt-3 font-bold" dir="auto">{String(form.titleEn ?? l.titleEn)}</p>
+        <p className="mt-0.5"><strong><bdi>{money(paisa(String(form.dailyRate ?? "")) ?? paisa(String(form.hourlyRate ?? "")))}</bdi></strong> <span className="text-muted">/ {t(form.dailyRate ? "common.day" : "common.hour")}</span></p>
+      </section>
+      {/* Lifecycle actions */}
+      <Card className="flex flex-wrap items-center gap-2">
+        {["DRAFT", "REJECTED"].includes(l.status) && (
+          <Button onClick={() => action.mutate("submit")} disabled={action.isPending || org?.approvalStatus !== "APPROVED"}>{t("ed.submit")}</Button>
+        )}
+        {["PUBLISHED", "IN_REVIEW"].includes(l.status) && <Button variant="ghost" onClick={() => action.mutate("pause")} disabled={action.isPending}>{t("ed.pause")}</Button>}
+        {l.status === "PAUSED" && <Button onClick={() => action.mutate("resume")} disabled={action.isPending}>{t("ed.resume")}</Button>}
+        <Button variant="ghost" onClick={() => action.mutate("duplicate")} disabled={action.isPending}>{t("ed.duplicate")}</Button>
+        {!archived && (
+          <Button variant="ghost" className="text-danger" onClick={() => confirm(t("ed.archiveConfirm")) && action.mutate("archive")} disabled={action.isPending}>{t("ed.archive")}</Button>
+        )}
+        {org?.approvalStatus !== "APPROVED" && <p className="w-full text-sm text-pending">{t("inv.notApproved")}</p>}
+      </Card>
+
+      {/* Publication checklist */}
+      <Card>
+        <h2 id="inventory-checklist" className="mb-2 font-bold">{t("ed.checklist")}</h2>
+        {l.publicationIssues.length === 0 ? (
+          <p className="flex items-center gap-2 font-semibold text-success"><CircleCheck size={18} aria-hidden />{t("ed.ready")}</p>
+        ) : (
+          <ul className="list-inside list-disc text-sm text-pending">{l.publicationIssues.map((i) => <li key={i.field}>{i.message}</li>)}</ul>
+        )}
+        {l.status === "PUBLISHED" && <p className="mt-2 text-xs text-muted">{t("ed.reviewNote")}</p>}
+      </Card>
+
+      </aside>
       </div>
     </div>
   );

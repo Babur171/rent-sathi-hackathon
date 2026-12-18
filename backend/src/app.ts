@@ -32,6 +32,16 @@ export function createApp() {
     pinoHttp({
       logger,
       autoLogging: env.NODE_ENV !== "test",
+      // 5xx are errors, 4xx warnings; a normal request is one short line.
+      customLogLevel: (_req, res, err) => (err || res.statusCode >= 500 ? "error" : res.statusCode >= 400 ? "warn" : "info"),
+      customSuccessMessage: (req, res, ms) => `${req.method} ${(req as express.Request).originalUrl ?? req.url} ${res.statusCode} ${Math.round(ms)}ms`,
+      customErrorMessage: (req, res, err) => `${req.method} ${(req as express.Request).originalUrl ?? req.url} ${res.statusCode} ${err.message}`,
+      // In development, keep headers out of the log so the terminal stays readable.
+      ...(env.isProd ? {} : {
+        quietReqLogger: true,
+        quietResLogger: true,
+        serializers: { req: (r: { id: unknown }) => ({ id: r.id }), res: (r: { statusCode: number }) => ({ statusCode: r.statusCode }) },
+      }),
       genReqId: (req, res) => {
         const incoming = req.headers["x-request-id"];
         const id = typeof incoming === "string" && /^[\w-]{8,64}$/.test(incoming) ? incoming : randomUUID();

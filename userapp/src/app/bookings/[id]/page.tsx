@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Check, CircleCheck, Download, HandCoins, MapPin, Phone } from "lucide-react";
+import { CalendarPlus, ChevronRight, CircleCheck, CircleX, Download, HandCoins, MapPin, Phone, ReceiptText } from "lucide-react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiRequestError } from "@/lib/api";
@@ -14,6 +14,10 @@ import { Alert, Button, buttonStyles, Card, Field, PageLoading, Pill } from "@/c
 import { Row } from "@/components/availability";
 import { Checklists, Disputes, Extend, PickupCode } from "@/components/custody";
 import { Van } from "@/components/van";
+import { RentalTrack } from "@/components/track";
+import { Thumb } from "@/components/workspace/thumb";
+import { Sheet } from "@/components/ui/sheet";
+import { when, whenIn } from "@/lib/tasks";
 
 type Preview = { allowed: boolean; reason: string | null; refundTotal: number; refunds: { purpose: string; amount: number }[] };
 
@@ -103,98 +107,106 @@ export default function BookingPage() {
     }
   };
 
+  const title = b.lines.map((l) => (l.quantity > 1 || b.lines.length > 1 ? `${l.quantity} × ${l.title}` : l.title)).join(", ");
+  const photos = b.lines.map((l) => l.photo);
+  const late = b.status === "ACTIVE" && Date.parse(b.endAt) < now;
+  const before = b.status === "CONFIRMED" || b.status === "READY";
+  const ended = ["COMPLETED", "CANCELLED", "EXPIRED"].includes(b.status);
+  const headline = b.status === "HELD" ? t("bk.row.pay")
+    : b.status === "CONFIRMED" || b.status === "READY" ? fmt(t(`bk.next.CONFIRMED.${b.outbound}`), { when: whenIn(b.startAt, t) })
+      : b.status === "ACTIVE" ? fmt(t(late ? "bk.next.late" : `bk.next.ACTIVE.${b.returnMethod}`), { when: whenIn(b.endAt, t) })
+        : b.status === "DISPUTED" ? null : t(`bk.next.${b.status}`);
+  const s = b.supplier;
+
   return (
-    <div className="space-y-5">
+    <div className="mx-auto max-w-6xl space-y-6">
       <BackLink href="/bookings">{t("bk.title")}</BackLink>
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="rs-title"><bdi>{b.reference}</bdi></h1>
-        <Pill className={`px-3.5 py-1.5 text-sm ${STATUS_TONE[b.status]}`}>{t(statusKey(b.status))}</Pill>
+      <header className="flex items-center gap-4 sm:gap-6">
+        <Thumb photos={photos} className="size-24 self-start rounded-2xl sm:size-32" />
+        <div className="min-w-0 space-y-2">
+          <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm"><Pill className={STATUS_TONE[b.status]}>{t(statusKey(b.status))}</Pill><bdi className="text-muted">{b.reference}</bdi></p>
+          <h1 className="rs-title line-clamp-3">{title}</h1>
+          <p className="text-sm text-muted">{s.name} · {s.area}, {s.city}</p>
+        </div>
       </header>
       {msg && <Alert tone={msg.tone}>{msg.text}</Alert>}
 
       {justConfirmed && b.invoiceNumber && canCancel && (
-        <section role="status" className="flex flex-wrap items-center gap-4 rounded-3xl bg-success-bg p-5 text-success sm:p-6">
-          <CircleCheck size={34} className="shrink-0" aria-hidden />
-          <div className="min-w-0 flex-1 basis-56">
-            <h2 className="text-lg font-bold">{t("bk.confirmed.t")}</h2>
-            <p>{t("bk.confirmed.d")}</p>
-          </div>
-          <a className={buttonStyles({ variant: "ghost" })} href={invoiceUrl(b.id)} target="_blank" rel="noreferrer"><Download size={16} aria-hidden />{t("bk.invoice")}</a>
+        <section role="status" className="flex items-center gap-4 rounded-3xl bg-success-bg p-5 text-success">
+          <CircleCheck size={30} className="shrink-0" aria-hidden />
+          <div className="min-w-0"><h2 className="text-lg font-bold">{t("bk.confirmed.t")}</h2><p>{t("bk.confirmed.d")}</p></div>
         </section>
       )}
 
-      {b.status === "HELD" && left && (
-        <Alert tone="pending">
-          <p className="font-semibold tabular-nums">{left.ms > 0 ? fmt(t("pay.holdLeft"), { time: left.label }) : t("pay.holdGone")}</p>
-          {left.ms > 0 && (
-            <div className="mt-3 flex flex-wrap gap-2">
-              <Button onClick={pay} disabled={busy}>{t("bk.payNow")}</Button>
-              {b.outbound === "PICKUP" && <Button variant="ghost" onClick={payOnPickup} disabled={busy}>{t("bk.payOnPickup")}</Button>}
-            </div>
-          )}
-        </Alert>
-      )}
+      <RentalTrack status={b.status} label={t("bk.progress")} name={(x) => t(`bk.step.${x}`)} />
 
-      <Progress status={b.status} />
-
-      {b.cash && b.cash.dueAtPickup > 0 && (
-        <CashNote title={fmt(t("bk.cash.t"), { amount: money(b.cash.dueAtPickup) })}
-          text={fmt(t("bk.cash.d"), { rent: money(b.money.total), deposit: money(b.money.deposit) })} />
-      )}
-      {b.cash && b.cash.depositToReturn > 0 && <CashNote title={fmt(t("bk.cash.back"), { amount: money(b.cash.depositToReturn) })} />}
-
-      {b.custody.handoverCode && <PickupCode code={b.custody.handoverCode} />}
-      <Disputes b={b} />
-
-      <div className="grid min-w-0 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_23rem]">
-        <div className="grid min-w-0 gap-5">
-          <Card className="space-y-5">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <When label={t("bk.start")} at={b.startAt} />
-              <When label={t("bk.end")} at={b.endAt} />
-            </div>
-            <div>
-              <h2 className="mb-2 font-bold">{t("bk.items")}</h2>
-              <ul className="space-y-1">{b.lines.map((l) => <li key={l.listingId}>{l.quantity} × {l.title}</li>)}</ul>
-            </div>
-            {(b.outboundSlot || b.returnSlot) && (
-              <div className="text-sm">
-                <h3 className="mb-1 font-bold">{t("bk.van")}</h3>
-                {b.outboundSlot && <p>{t("co.outSlot")}: {pkDateTime(b.outboundSlot.startsAt)}</p>}
-                {b.returnSlot && <p>{t("co.retSlot")}: {pkDateTime(b.returnSlot.startsAt)}</p>}
+      <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] items-start gap-x-12 gap-y-8 lg:grid-cols-[minmax(0,1fr)_22rem]">
+        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-8">
+          {headline && (
+            <section className="rs-next">
+              <div className="space-y-1">
+                <h2 className={`text-2xl leading-tight font-extrabold tracking-tight ${late ? "text-danger" : ""}`}>{headline}</h2>
+                {late && <p>{t("bk.next.late.d")}</p>}
+                {before && b.outbound === "DELIVERY" && <p>{t("bk.next.DELIVERY.d")}</p>}
+                {b.status === "INSPECTION" && <p>{t("bk.next.INSPECTION.d")}</p>}
+                {b.status === "HELD" && left && <p className="font-semibold tabular-nums text-pending">{left.ms > 0 ? fmt(t("pay.holdLeft"), { time: left.label }) : t("pay.holdGone")}</p>}
               </div>
-            )}
-          </Card>
 
-          <Card className="space-y-3">
-            <div>
-              <h2 className="text-sm font-medium text-muted">{t("bk.supplier")}</h2>
-              <p className="text-lg font-bold">{b.supplier.name}</p>
-            </div>
-            {b.supplier.addressLine ? (
-              <>
-                <p><span className="font-semibold">{t("bk.pickupAt")}:</span> {b.supplier.branchName}, {b.supplier.addressLine}, {b.supplier.area}, {b.supplier.city}</p>
+              {b.status === "HELD" && left && left.ms > 0 && (
                 <div className="flex flex-wrap gap-2">
-                  {b.supplier.phone && <a className={buttonStyles({ variant: "ghost" })} href={`tel:${b.supplier.phone}`}><Phone size={16} aria-hidden /><bdi>{b.supplier.phone}</bdi></a>}
-                  {b.supplier.latitude !== undefined && (
-                    <a className={buttonStyles({ variant: "ghost" })} target="_blank" rel="noreferrer" href={`https://www.openstreetmap.org/?mlat=${b.supplier.latitude}&mlon=${b.supplier.longitude}#map=17/${b.supplier.latitude}/${b.supplier.longitude}`}><MapPin size={16} aria-hidden />{t("bk.map")}</a>
-                  )}
+                  <Button size="large" onClick={pay} disabled={busy}>{t("bk.payNow")}</Button>
+                  {b.outbound === "PICKUP" && <Button size="large" variant="ghost" onClick={payOnPickup} disabled={busy}>{t("bk.payOnPickup")}</Button>}
                 </div>
-              </>
-            ) : <p className="text-muted">{b.supplier.area}, {b.supplier.city}. {t("bk.pickupHidden")}</p>}
-            {b.deliveryAddress && (
-              <p className="border-t border-line pt-3"><span className="font-semibold">{t("bk.deliverTo")}:</span> {b.deliveryAddress.line}, {b.deliveryAddress.area}, {b.deliveryAddress.city} · {b.deliveryAddress.contactName} <bdi>{b.deliveryAddress.contactPhone}</bdi></p>
-            )}
-          </Card>
+              )}
+              {b.custody.handoverCode && <PickupCode code={b.custody.handoverCode} />}
+              {b.cash && b.cash.dueAtPickup > 0 && (
+                <CashNote title={fmt(t("bk.cash.t"), { amount: money(b.cash.dueAtPickup) })}
+                  text={fmt(t("bk.cash.d"), { rent: money(b.money.total), deposit: money(b.money.deposit) })} />
+              )}
+              {b.cash && b.cash.depositToReturn > 0 && <CashNote title={fmt(t("bk.cash.back"), { amount: money(b.cash.depositToReturn) })} />}
 
+              {!ended && (
+                <div className="flex flex-wrap items-end justify-between gap-4">
+                  <p className="flex min-w-0 flex-1 basis-56 items-start gap-2.5">
+                    <MapPin size={19} className="mt-0.5 shrink-0 text-primary" aria-hidden />
+                    {before && b.outbound === "DELIVERY" && b.deliveryAddress
+                      ? <span><span className="block text-sm text-muted">{t("bk.deliverTo")}</span>{b.deliveryAddress.line}, {b.deliveryAddress.area}, {b.deliveryAddress.city}<span className="block text-sm text-muted">{b.deliveryAddress.contactName} · <bdi>{b.deliveryAddress.contactPhone}</bdi></span></span>
+                      : s.addressLine ? <span><span className="block text-sm text-muted">{t("bk.pickupAt")}</span>{s.branchName}, {s.addressLine}, {s.area}, {s.city}</span>
+                        : <span>{s.area}, {s.city}. <span className="text-muted">{t("bk.pickupHidden")}</span></span>}
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {s.latitude !== undefined && <a className={buttonStyles({ variant: "ghost" })} target="_blank" rel="noreferrer" href={`https://www.openstreetmap.org/?mlat=${s.latitude}&mlon=${s.longitude}#map=17/${s.latitude}/${s.longitude}`}><MapPin size={16} aria-hidden />{t("bk.map")}</a>}
+                    {s.phone && <a className={buttonStyles({ variant: "ghost" })} href={`tel:${s.phone}`}><Phone size={16} aria-hidden /><bdi>{s.phone}</bdi></a>}
+                  </div>
+                </div>
+              )}
+              {ended && <Button asChild className="w-fit"><Link href={b.status === "COMPLETED" && b.lines.length === 1 ? `/equipment/${b.lines[0]!.slug}` : "/search"}>{t(b.status === "COMPLETED" && b.lines.length === 1 ? "bk.next.COMPLETED.cta" : "bk.next.again")}</Link></Button>}
+            </section>
+          )}
+
+          <Disputes b={b} />
+
+          <dl className="rs-trip bg-surface">
+            <div><dt>{t("bk.start")}</dt><dd>{when(b.startAt, t)}</dd>{b.outboundSlot && <dd className="text-sm font-normal! text-muted">{t("co.outSlot")}: {when(b.outboundSlot.startsAt, t)}</dd>}</div>
+            <div><dt>{t("bk.end")}</dt><dd>{when(b.endAt, t)}</dd>{b.returnSlot && <dd className="text-sm font-normal! text-muted">{t("co.retSlot")}: {when(b.returnSlot.startsAt, t)}</dd>}</div>
+          </dl>
+
+          {b.lines.length > 1 && (
+            <section>
+              <h2 className="mb-2 text-xl font-bold">{t("bk.items")}</h2>
+              <ul className="divide-y divide-line">{b.lines.map((l) => (
+                <li key={l.listingId} className="flex items-center gap-4 py-3"><Thumb photos={[l.photo]} className="size-14" />
+                  <Link href={`/equipment/${l.slug}`} className="min-w-0 flex-1 font-semibold hover:text-primary">{l.quantity} × {l.title}</Link></li>
+              ))}</ul>
+            </section>
+          )}
           <Van b={b} />
           <Checklists b={b} />
-          <Extend b={b} />
         </div>
 
-        <aside className="grid min-w-0 gap-5">
+        <aside className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-6 lg:sticky lg:top-24">
           <Card className="space-y-4">
-            <h2 className="font-bold">{t("co.summary")}</h2>
+            <h2 className="font-bold">{t("bk.pricing")}</h2>
             <dl className="space-y-2 text-sm">
               {b.lines.map((l) => <Row key={l.listingId} label={`${l.quantity} × ${l.title}`} value={money(l.rent)} />)}
               {b.money.discount > 0 && <Row label={t("price.discount")} value={`− ${money(b.money.discount)}`} />}
@@ -215,78 +227,55 @@ export default function BookingPage() {
                 state: b.cash && b.cash.depositToReturn > 0 && r.purpose === "DEPOSIT" && r.status === "PENDING" ? t("bk.cash.returning") : t(`bk.rstatus.${r.status}`),
               }))} />
             )}
-            <div className="grid gap-2">
-              {b.invoiceNumber && <a className={buttonStyles({ variant: "ghost" })} href={invoiceUrl(b.id)} target="_blank" rel="noreferrer"><Download size={16} aria-hidden />{t("bk.invoice")}</a>}
-              {paid && <Button asChild variant="ghost"><Link href={`/bookings/${b.id}/receipt`}>{t("bk.receipt")}</Link></Button>}
-              {canCancel && !cancelOpen && <Button variant="subtle" className="text-danger hover:bg-danger-bg" onClick={() => setCancelOpen(true)}>{t("bk.cancel")}</Button>}
-            </div>
           </Card>
 
-          {cancelOpen && (
-            <Card className="space-y-4">
-              <h2 className="font-bold">{t("bk.cancelTitle")}</h2>
-              {preview.data ? (
-                preview.data.allowed ? <p>{paid ? fmt(t("bk.cancelRefund"), { amount: money(preview.data.refundTotal) }) : t("bk.cancelNothing")}</p> : <Alert tone="error">{preview.data.reason}</Alert>
-              ) : <p className="text-muted">{t("common.loading")}</p>}
-              <Field name="cancel-reason" label={t("bk.cancelReason")} maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} />
-              <div className="flex flex-wrap gap-2">
-                <Button variant="danger" onClick={cancel} disabled={busy || !preview.data?.allowed}>{t("bk.cancelConfirm")}</Button>
-                <Button variant="ghost" onClick={() => setCancelOpen(false)}>{t("bk.keep")}</Button>
-              </div>
-            </Card>
-          )}
+          <nav aria-label={t("bk.manage")}>
+            {["CONFIRMED", "READY", "ACTIVE"].includes(b.status) && (
+              <Sheet title={t("ext.title")} closeLabel={t("common.close")} trigger={<button type="button" className="rs-action"><CalendarPlus size={19} aria-hidden />{t("bk.extendCta")}<ChevronRight size={17} className="rtl:-scale-x-100" aria-hidden /></button>}>
+                <Extend b={b} />
+              </Sheet>
+            )}
+            {b.invoiceNumber && <a className="rs-action" href={invoiceUrl(b.id)} target="_blank" rel="noreferrer"><Download size={19} aria-hidden />{t("bk.invoice")}<ChevronRight size={17} className="rtl:-scale-x-100" aria-hidden /></a>}
+            {paid && <Link className="rs-action" href={`/bookings/${b.id}/receipt`}><ReceiptText size={19} aria-hidden />{t("bk.receipt")}<ChevronRight size={17} className="rtl:-scale-x-100" aria-hidden /></Link>}
+            {canCancel && (
+              <Sheet title={t("bk.cancelTitle")} closeLabel={t("common.close")} open={cancelOpen} onOpenChange={setCancelOpen}
+                trigger={<button type="button" className="rs-action text-danger"><CircleX size={19} aria-hidden />{t("bk.cancel")}<ChevronRight size={17} className="rtl:-scale-x-100" aria-hidden /></button>}>
+                <div className="space-y-5">
+                  {preview.data ? (
+                    preview.data.allowed ? <p>{paid ? fmt(t("bk.cancelRefund"), { amount: money(preview.data.refundTotal) }) : t("bk.cancelNothing")}</p> : <Alert tone="error">{preview.data.reason}</Alert>
+                  ) : <p className="text-muted">{t("common.loading")}</p>}
+                  <Field name="cancel-reason" label={t("bk.cancelReason")} maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} />
+                  <div className="grid gap-2">
+                    <Button size="large" variant="danger" onClick={cancel} disabled={busy || !preview.data?.allowed}>{t("bk.cancelConfirm")}</Button>
+                    <Button size="large" variant="ghost" onClick={() => setCancelOpen(false)}>{t("bk.keep")}</Button>
+                  </div>
+                </div>
+              </Sheet>
+            )}
+          </nav>
 
-          <Card>
-            <h2 className="mb-4 font-bold">{t("bk.timeline")}</h2>
-            <ol className="rs-timeline text-sm">
+          <details>
+            <summary className="min-h-11 py-2 font-semibold">{t("bk.timeline")}</summary>
+            <ol className="rs-timeline pt-3 text-sm">
               {b.timeline.map((e, i) => (
-                <li key={i}>
-                  <span className="font-medium">{t(`bk.ev.${e.type}` as MessageKey) ?? e.type}</span>
-                  <span className="text-muted">{pkDateTime(e.at)}</span>
-                </li>
+                <li key={i}><span className="font-medium">{t(`bk.ev.${e.type}` as MessageKey) ?? e.type}</span><span className="text-muted">{pkDateTime(e.at)}</span></li>
               ))}
             </ol>
-          </Card>
+          </details>
         </aside>
       </div>
     </div>
   );
 }
 
-const STEPS = ["CONFIRMED", "READY", "ACTIVE", "INSPECTION", "COMPLETED"] as const;
-
-/** Where the rental is now. Hidden before payment and after a cancellation. */
-function Progress({ status }: { status: BookingView["status"] }) {
-  const { t } = useI18n();
-  const at = STEPS.indexOf((status === "DISPUTED" || status === "SETTLING" ? "INSPECTION" : status) as (typeof STEPS)[number]);
-  if (at < 0) return null;
-  return (
-    <ol aria-label={t("bk.progress")} className="rs-panel grid grid-cols-5">
-      {STEPS.map((step, i) => (
-        <li key={step} aria-current={i === at ? "step" : undefined} className="relative flex flex-col items-center gap-2 text-center text-xs font-semibold sm:text-sm">
-          {i > 0 && <span aria-hidden className={`absolute end-[calc(50%+1.25rem)] top-4 h-0.5 w-[calc(100%-2.5rem)] -translate-y-1/2 rounded-full ${i <= at ? "bg-primary" : "bg-line"}`} />}
-          <span aria-hidden className={`relative grid size-8 place-items-center rounded-full ${i <= at ? "bg-primary text-primary-fg" : "border-2 border-line bg-surface text-muted"}`}>
-            {i < at || status === "COMPLETED" ? <Check size={16} /> : i + 1}
-          </span>
-          <span className={i <= at ? "" : "font-medium text-muted"}>{t(`bk.step.${step}`)}</span>
-        </li>
-      ))}
-    </ol>
-  );
-}
-
 function CashNote({ title, text }: { title: string; text?: string }) {
   return (
-    <section className="flex items-center gap-4 rounded-2xl bg-pending-bg p-4 text-pending sm:p-5">
-      <HandCoins size={28} className="shrink-0" aria-hidden />
-      <div className="min-w-0"><h2 className="font-bold">{title}</h2>{text && <p className="mt-0.5 text-sm">{text}</p>}</div>
-    </section>
+    <div className="flex items-center gap-4 rounded-2xl bg-pending-bg p-4 text-pending">
+      <HandCoins size={26} className="shrink-0" aria-hidden />
+      <div className="min-w-0"><h3 className="font-bold">{title}</h3>{text && <p className="mt-0.5 text-sm">{text}</p>}</div>
+    </div>
   );
 }
-
-const When = ({ label, at }: { label: string; at: string }) => (
-  <div className="rounded-xl bg-canvas p-4"><p className="text-sm text-muted">{label}</p><p className="mt-0.5 font-bold">{pkDateTime(at)}</p></div>
-);
 
 function MoneyList({ title, note, rows }: { title: string; note?: string; rows: { label: string; amount: number; state: string }[] }) {
   return (

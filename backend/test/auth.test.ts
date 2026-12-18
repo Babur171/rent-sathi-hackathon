@@ -104,6 +104,11 @@ describe("login / logout / sessions", () => {
     for (let i = 0; i < 11; i++) last = (await c.post("/auth/login", { email, password: "nope-nope-nope" })).status;
     expect(last).toBe(429);
   });
+
+  it("does not count successful sign-ins toward the limit", async () => {
+    const { email } = await register();
+    for (let i = 0; i < 12; i++) expect((await client().post("/auth/login", { email, password: PASSWORD })).status).toBe(200);
+  });
 });
 
 describe("password recovery", () => {

@@ -8,7 +8,10 @@ import { api, ApiRequestError } from "./api";
 export function useMe() {
   return useQuery({
     queryKey: ["me"],
-    retry: false,
+    // Signed out is an answer (null), not an error. Anything that does throw is the server being briefly
+    // unreachable (a dev restart, a dropped connection), so try again for ~15 s before showing an error.
+    retry: 4,
+    retryDelay: (n) => Math.min(1000 * 2 ** n, 8000),
     staleTime: 60_000,
     queryFn: async () => {
       try {

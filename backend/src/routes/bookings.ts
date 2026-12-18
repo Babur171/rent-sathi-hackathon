@@ -208,7 +208,7 @@ bookings.get("/bookings", async (req, res) => {
     id: b.id, reference: b.reference, status: b.status, startAt: b.startAt, endAt: b.endAt, totalDue: b.totalDue, paymentMethod: b.paymentMethod,
     holdExpiresAt: b.status === "HELD" ? b.holdExpiresAt : null,
     title: b.lines.map((l) => `${l.quantity} × ${l.title}`).join(", "), supplier: b.organization.name, city: b.branch.city, area: b.branch.area,
-    photos: photosOf(b.lines).slice(0, 3),
+    outbound: b.outbound, returnMethod: b.returnMethod, photos: photosOf(b.lines).slice(0, 3),
   }));
   res.json({ items, nextCursor: rows.length > q.limit ? items.at(-1)!.id : null });
 });

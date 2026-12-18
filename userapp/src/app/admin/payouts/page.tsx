@@ -1,6 +1,5 @@
 "use client";
 import { Wallet as HeadingIcon } from "lucide-react";
-import { WorkspaceHeading } from "@/components/workspace/workspace-heading";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { OpsStatus } from "@/components/workspace/ops-status";
@@ -47,30 +46,27 @@ function Payouts() {
   return (
     <div className="rs-page space-y-5">
       <header className="rs-page-head">
-        <div><WorkspaceHeading icon={HeadingIcon}>{t("po.title")}</WorkspaceHeading><p>{t("po.subtitle")}</p></div>
+        <div><h1 className="rs-workspace-title">{t("po.title")}</h1><p>{t("po.subtitle")}</p></div>
         <OpsStatus />
       </header>
       {err && <Alert tone="error">{err}</Alert>}
       {eligible.isError && <Alert tone="error">{eligible.error.message}</Alert>}
 
-      <section className="space-y-3" aria-labelledby="payouts-eligible">
+      <section className="space-y-3 pb-4" aria-labelledby="payouts-eligible">
         <h2 id="payouts-eligible" className="rs-section-title">{t("po.eligible")}</h2>
         {eligible.data?.items.length === 0 && <Card className="rs-empty"><HeadingIcon size={24} aria-hidden /><p>{t("po.none")}</p></Card>}
-        <ul className="rs-cards-wide">
+        <ul className="rs-rows">
           {eligible.data?.items.map((o) => (
-            <li key={o.organizationId}><Card className="rs-queue-card">
-              <div className="min-w-0 space-y-1">
-                <p className="text-base font-bold">{o.name}</p>
-                <p className="text-muted">
-                  {fmt(t("po.bookings"), { n: o.items.length })} · {o.account ? `${o.account.bankName} ••${o.account.last4}` : t("po.noAcct")}
-                </p>
-                <p className="text-xs text-muted" dir="ltr">{o.items.map((i) => i.reference).join(", ")}</p>
+            <li key={o.organizationId}>
+              <div className="min-w-0">
+                <p className="font-semibold">{o.name}</p>
+                <p className="text-sm text-muted">{fmt(t("po.bookings"), { n: o.items.length })} · {o.account ? `${o.account.bankName} ••${o.account.last4}` : t("po.noAcct")} · <bdi>{o.items.map((i) => i.reference).join(", ")}</bdi></p>
               </div>
               <Button disabled={!o.account || busy === o.organizationId}
                 onClick={() => run(o.organizationId, () => postIdem("/finance/payouts", crypto.randomUUID(), { organizationId: o.organizationId }))}>
                 {fmt(t("po.release"), { amount: money(o.total) })}
               </Button>
-            </Card></li>
+            </li>
           ))}
         </ul>
       </section>

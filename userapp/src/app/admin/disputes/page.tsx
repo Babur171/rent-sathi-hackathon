@@ -1,10 +1,10 @@
 "use client";
 import { MessagesSquare as HeadingIcon } from "lucide-react";
-import { WorkspaceHeading } from "@/components/workspace/workspace-heading";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useI18n } from "@/components/i18n-provider";
 import { Alert, Button, Card, inputStyles } from "@/components/ui";
+import { Inbox } from "@/components/workspace/inbox";
 import { Photos } from "@/components/workspace/custody";
 import { api, ApiRequestError } from "@/lib/api";
 import { fmt, money, pkTime, postIdem } from "@/lib/owner";
@@ -31,16 +31,22 @@ function Disputes() {
   return (
     <div className="rs-page space-y-5">
       <header className="rs-page-head">
-        <div><WorkspaceHeading icon={HeadingIcon}>{t("dsp.title")}</WorkspaceHeading><p>{t("dsp.subtitle")}</p></div>
+        <div><h1 className="rs-workspace-title">{t("dsp.title")}</h1><p>{t("dsp.subtitle")}</p></div>
       </header>
-      <div role="tablist" className="rs-tabs">
+      <div role="group" aria-label={t("dsp.title")} className="rs-linetabs">
         {(["OPEN", "RESOLVED"] as const).map((x) => (
-          <button key={x} role="tab" aria-selected={tab === x} onClick={() => setTab(x)}>{t(`dsp.${x}` as MessageKey)}</button>
+          <button key={x} type="button" aria-pressed={tab === x} onClick={() => setTab(x)}>{t(`dsp.${x}` as MessageKey)}</button>
         ))}
       </div>
       {q.isError && <Alert tone="error">{q.error.message}</Alert>}
       {q.data?.items.length === 0 && <Card className="rs-empty"><HeadingIcon size={24} aria-hidden /><p>{t("dsp.none")}</p></Card>}
-      {q.data?.items.map((d) => <DisputeItem key={d.id} d={d} />)}
+      {q.data && <Inbox items={q.data.items} label={t("dsp.title")} row={(d) => (
+        <>
+          <span className="flex items-baseline justify-between gap-3"><span className="font-semibold">{d.booking.renter}</span><bdi className="font-semibold">{money(d.requestedAmount)}</bdi></span>
+          <span className="block text-sm text-muted">{d.booking.supplier} · <bdi>{d.booking.reference}</bdi></span>
+          <span className="mt-1 line-clamp-2 block text-sm">{d.reason}</span>
+        </>
+      )}>{(d) => <DisputeItem d={d} />}</Inbox>}
     </div>
   );
 }
@@ -68,15 +74,15 @@ function DisputeItem({ d }: { d: Item }) {
   };
 
   return (
-    <Card>
+    <article>
       <header className="flex flex-wrap items-start justify-between gap-3 border-b border-line pb-4">
         <div className="min-w-0">
           <p className="text-sm font-semibold text-primary" dir="ltr">{d.booking.reference}</p>
-          <h2 className="mt-1 text-lg font-bold">{d.booking.supplier} → {d.booking.renter}</h2>
+          <h2 className="mt-1 text-2xl font-bold">{d.booking.supplier} → {d.booking.renter}</h2>
         </div>
         <p className="text-sm text-muted">{fmt(t("dsp.deadline"), { when: pkTime(d.responseDeadline) })}</p>
       </header>
-      <div className="mt-5 grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,22rem)]">
+      <div className="mt-5 grid gap-6 xl:grid-cols-[minmax(0,1fr)_20rem]">
       <div className="min-w-0 space-y-4">
       <p>{d.reason}</p>
       <Photos ids={d.evidenceIds} />
@@ -112,6 +118,6 @@ function DisputeItem({ d }: { d: Item }) {
       {err && <Alert tone="error">{err}</Alert>}
       </div>
       </div>
-    </Card>
+    </article>
   );
 }

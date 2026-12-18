@@ -133,11 +133,15 @@ test("assistant header and footer share a viewport-height layout in English and 
   const footer = page.getByRole("contentinfo");
   const main = page.getByRole("main");
   await expect(header.getByRole("link", { name: "Assistant", exact: true })).toHaveAttribute("aria-current", "page");
-  await expect(header.getByRole("button", { name: "Use dark mode" })).toBeVisible();
+  await header.getByRole("button", { name: "Open menu" }).click();
+  await expect(page.getByRole("dialog").getByRole("button", { name: "Use dark mode" })).toBeVisible();
+  await page.keyboard.press("Escape");
 
   for (const locale of ["en", "ur"]) {
     if (locale === "ur") {
-      await header.getByRole("button", { name: "اردو", exact: true }).click();
+      await header.getByRole("button", { name: "Open menu" }).click();
+      await page.getByRole("dialog").getByRole("button", { name: "اردو", exact: true }).click();
+      await page.keyboard.press("Escape");
       await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
       await expect(header.getByRole("link", { name: "معاون", exact: true })).toHaveAttribute("aria-current", "page");
     }

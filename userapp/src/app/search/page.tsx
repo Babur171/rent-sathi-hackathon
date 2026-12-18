@@ -2,15 +2,17 @@
 
 import { Suspense, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { CalendarDays, Search, SearchX, SlidersHorizontal, Sparkles } from "lucide-react";
+import { CalendarDays, MapPin, Search, SearchX, SlidersHorizontal, Sparkles } from "lucide-react";
 import Link from "next/link";
-import { CITIES } from "@rentsathi/shared";
+import { CITIES, cityBySlug } from "@rentsathi/shared";
 import { useI18n } from "@/components/i18n-provider";
 import { LocationPicker, type Place } from "@/components/location-picker";
 import { CardSkeleton, ListingCard } from "@/components/listing-card";
 import { PageHead } from "@/components/page-head";
 import { Alert, Button, inputStyles } from "@/components/ui";
 import { Sheet } from "@/components/ui/sheet";
+import { CategoryRail } from "@/components/category-rail";
+import { SearchField } from "@/components/search-field";
 import { SearchDates, selectedWindow } from "@/components/search-dates";
 import { ResultReveal } from "@/components/result-reveal";
 import { winQuery } from "@/components/window-picker";
@@ -18,7 +20,7 @@ import { apiParams, useCategories, useSearch } from "@/lib/catalog";
 import { fmt, pkDateTime } from "@/lib/format";
 
 export default function SearchPage() {
-  return <Suspense fallback={<div className="grid gap-x-5 gap-y-8 sm:grid-cols-2 lg:grid-cols-3"><CardSkeleton /><CardSkeleton /><CardSkeleton /></div>}><SearchInner /></Suspense>;
+  return <Suspense fallback={<div className="rs-cardgrid"><CardSkeleton /><CardSkeleton /><CardSkeleton /></div>}><SearchInner /></Suspense>;
 }
 
 const toRupees = (paisa: string | null) => (paisa === null ? "" : String(Number(paisa) / 100));
@@ -31,6 +33,7 @@ function SearchInner() {
   const pathname = usePathname();
   const categories = useCategories();
   const [showFilters, setShowFilters] = useState(false);
+  const [whereOpen, setWhereOpen] = useState(false);
   const [requested, setRequested] = useState(false);
   const pending = useRef<ReturnType<typeof setTimeout> | null>(null);
   const latestParams = useRef<URLSearchParams>(params);
@@ -52,6 +55,12 @@ function SearchInner() {
     ? { lat: Number(params.get("lat")), lng: Number(params.get("lng")) }
     : { city: params.get("city") ?? undefined };
   const usingGps = place.lat !== undefined;
+  const category = categories.data?.items.find((c) => c.slug === params.get("category"));
+  const city = place.city ? cityBySlug(place.city) : undefined;
+  const cityName = city && (locale === "ur" ? city.nameUr : city.nameEn);
+  const where = cityName ?? t(usingGps ? "search.nearMe" : "home.everywhere");
+  const what = category ? (locale === "ur" ? category.nameUr : category.nameEn) : null;
+  const heading = cityName ? (what ? fmt(t("search.in"), { what, city: cityName }) : fmt(t("home.inCity"), { city: cityName })) : what ?? t("nav.explore");
   const radius = Number(params.get("radiusKm") ?? 25);
 
   function update(changes: Record<string, string | undefined>) {
@@ -128,12 +137,51 @@ function SearchInner() {
   const activeFilters = ["category", "maxDailyRate", "maxDeposit", "delivery"].filter((key) => params.has(key)).length;
 
   return (
-    <div className="space-y-6">
-      <PageHead title={t("nav.explore")}>
+    <div className="space-y-5">
+      <form role="search" className="rs-searchbar" onSubmit={(event) => {
+        event.preventDefault();
+        update({ q: textInput.current?.value.trim() || undefined });
+      }}>
+        <label className="flex min-h-14 min-w-0 items-center gap-3 rounded-2xl px-3">
+          <Search size={19} className="shrink-0 text-primary" aria-hidden />
+          <span className="min-w-0 flex-1">
+            <span className="block text-xs font-bold">{t("home.what")}</span>
+            <input name="q" ref={textInput} dir="auto" defaultValue={params.get("q") ?? ""} placeholder={t("home.example")} maxLength={120}
+              onChange={(event) => {
+                if (pending.current) clearTimeout(pending.current);
+                const value = event.currentTarget.value.trim();
+                pending.current = setTimeout(() => {
+                  pending.current = null;
+                  update({ q: value || undefined });
+                }, 250);
+              }} className="w-full min-w-0 bg-transparent py-0.5 text-start text-base sm:text-sm" />
+          </span>
+        </label>
+        <SearchDates value={window} onChange={(next) => {
+          const selected = next ? new URLSearchParams(winQuery(next)) : null;
+          update({ start: selected?.get("start") ?? undefined, end: selected?.get("end") ?? undefined });
+        }}>
+          <SearchField icon={CalendarDays} label={t("home.date")} value={window ? pkDateTime(new Date(params.get("start")!), locale) : t("home.anyDate")} />
+        </SearchDates>
+        <Sheet title={t("home.where")} closeLabel={t("common.close")} open={whereOpen} onOpenChange={setWhereOpen}
+          trigger={<SearchField icon={MapPin} label={t("home.where")} value={where} />}>
+          <LocationPicker value={place} onChange={(next) => {
+            setWhereOpen(false);
+            update(next.lat !== undefined
+              ? { lat: String(next.lat), lng: String(next.lng), city: undefined }
+              : { city: next.city, lat: undefined, lng: undefined, radiusKm: undefined });
+          }} />
+        </Sheet>
+        <Button type="submit" size="large" className="max-md:hidden"><Search size={18} aria-hidden />{t("search.button")}</Button>
+      </form>
+
+      {categories.data && <CategoryRail items={categories.data.items} active={params.get("category")} onPick={(category) => update({ category })} />}
+
+      <PageHead title={heading}>
         <label className="flex min-w-0 items-center gap-2 text-sm">
           <span className="sr-only sm:not-sr-only sm:text-muted">{t("search.sort")}</span>
           <select value={params.get("sort") ?? "relevance"} onChange={(event) => update({ sort: event.target.value === "relevance" ? undefined : event.target.value })}
-            className="min-h-11 min-w-0 rounded-full border border-line bg-surface px-4 font-semibold">
+            className="rs-select">
             <option value="relevance">{t("search.sortRelevance")}</option>
             <option value="distance">{t("search.sortDistance")}</option>
             <option value="price">{t("search.sortPrice")}</option>
@@ -144,49 +192,13 @@ function SearchInner() {
           {filters()}
         </Sheet>
       </PageHead>
-
-      <div className="rs-panel grid min-w-0 gap-3 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_auto] lg:items-end">
-        <form role="search" className="flex min-w-0 gap-2" onSubmit={(event) => {
-          event.preventDefault();
-          update({ q: textInput.current?.value.trim() || undefined });
-        }}>
-          <label className="relative min-w-0 flex-1">
-            <Search size={18} className="pointer-events-none absolute inset-y-0 start-3.5 my-auto text-primary" aria-hidden />
-            <span className="sr-only">{t("home.what")}</span>
-            <input name="q" ref={textInput} dir="auto" defaultValue={params.get("q") ?? ""} placeholder={t("home.example")} maxLength={120}
-              onChange={(event) => {
-                if (pending.current) clearTimeout(pending.current);
-                const value = event.currentTarget.value.trim();
-                pending.current = setTimeout(() => {
-                  pending.current = null;
-                  update({ q: value || undefined });
-                }, 250);
-              }} className={`${inputStyles} ps-11 text-start`} />
-          </label>
-          <Button type="submit" className="min-h-12">{t("search.button")}</Button>
-        </form>
-        <LocationPicker value={place} onChange={(next) => update(next.lat !== undefined
-          ? { lat: String(next.lat), lng: String(next.lng), city: undefined }
-          : { city: next.city, lat: undefined, lng: undefined, radiusKm: undefined })} />
-        <SearchDates value={window} onChange={(next) => {
-          const selected = next ? new URLSearchParams(winQuery(next)) : null;
-          update({ start: selected?.get("start") ?? undefined, end: selected?.get("end") ?? undefined });
-        }}>
-          <Button variant="ghost" className="min-h-12"><CalendarDays size={17} aria-hidden />{window ? pkDateTime(new Date(params.get("start")!), locale) : t("home.date")}</Button>
-        </SearchDates>
-      </div>
-
-      <nav aria-label={t("search.categories")} className="rs-strip -mx-4 px-4 sm:mx-0 sm:px-0">
-        <button type="button" className="rs-chip" aria-pressed={!params.get("category")} onClick={() => update({ category: undefined })}>{t("search.allCategories")}</button>
-        {categories.data?.items.map((category) => <button key={category.slug} type="button" className="rs-chip" aria-pressed={params.get("category") === category.slug} onClick={() => update({ category: category.slug })}>{locale === "ur" ? category.nameUr : category.nameEn}</button>)}
-      </nav>
       <section className="min-w-0" aria-busy={results.isFetching} aria-label={t("search.results")}>
           {results.isPlaceholderData && <p role="status" className="mb-3 text-sm text-muted">{t("search.refreshing")}</p>}
           {(results.isError || results.fetchStatus === "paused") && (
             <Alert tone="error">{t(results.fetchStatus === "paused" ? "search.offline" : "search.error")} <Button variant="ghost" onClick={() => results.refetch()}>{t("common.retry")}</Button></Alert>
           )}
-          <div className="@container">
-            <div className="grid gap-x-5 gap-y-8 @min-[31rem]:grid-cols-2 @min-[56rem]:grid-cols-3 @min-[78rem]:grid-cols-4">
+          <div>
+            <div className="rs-cardgrid">
               {results.isPending && results.fetchStatus !== "paused" && Array.from({ length: 6 }, (_, index) => <CardSkeleton key={index} />)}
               {items.map((item, index) => (
                 <ResultReveal key={`${results.isPlaceholderData ? "stale" : query.toString()}/${item.id}`} index={index} requested={requested && !results.isPlaceholderData}>

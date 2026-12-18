@@ -1,8 +1,11 @@
-import type { ComponentProps } from "react";
-import type { LucideIcon } from "lucide-react";
+import type { ReactNode } from "react";
 
-export function WorkspaceHeading({ icon: Icon, children, className = "", ...props }: ComponentProps<"h1"> & { icon: LucideIcon }) {
-  return <h1 {...props} className={`rs-title rs-workspace-heading ${className}`}>
-    <Icon size={22} strokeWidth={1.7} aria-hidden /><span className="min-w-0">{children}</span>
-  </h1>;
+/** Title row of a workspace page: what this is, one line about it, and the page's main controls. */
+export function WorkspaceHead({ title, intro, children }: { title: ReactNode; intro?: ReactNode; children?: ReactNode }) {
+  return (
+    <header className="rs-page-head">
+      <div><h1 className="rs-workspace-title" dir="auto">{title}</h1>{intro && <p>{intro}</p>}</div>
+      {children && <div className="flex flex-wrap items-center gap-2.5">{children}</div>}
+    </header>
+  );
 }

@@ -1,8 +1,8 @@
 "use client";
 import { FileText, ShieldCheck as HeadingIcon } from "lucide-react";
-import { WorkspaceHeading } from "@/components/workspace/workspace-heading";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Inbox } from "@/components/workspace/inbox";
 import { OpsStatus } from "@/components/workspace/ops-status";
 import { useI18n } from "@/components/i18n-provider";
 import { Alert, Button, Card, inputStyles, PageLoading } from "@/components/ui";
@@ -35,10 +35,10 @@ function AdminInner() {
   if (!u.platformRoles.includes("ADMIN")) return <Alert tone="error">{t("admin.denied")}</Alert>;
   return (
     <div className="rs-page space-y-5">
-      <header className="rs-page-head"><WorkspaceHeading icon={HeadingIcon}>{t("admin.title")}</WorkspaceHeading><OpsStatus /></header>
-      <div role="tablist" className="rs-tabs">
+      <header className="rs-page-head"><h1 className="rs-workspace-title">{t("admin.title")}</h1><OpsStatus /></header>
+      <div role="group" aria-label={t("admin.title")} className="rs-linetabs">
         {(["suppliers", "listings"] as const).map((k) => (
-          <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>
+          <button key={k} type="button" aria-pressed={tab === k} onClick={() => setTab(k)}>
             {t(k === "suppliers" ? "adm.suppliers" : "adm.listings")}
           </button>
         ))}
@@ -58,7 +58,7 @@ function Decision({ path, onDone }: { path: string; onDone: () => void }) {
     onSuccess: onDone,
   });
   return (
-    <div className="mt-auto space-y-2">
+    <div className="space-y-2 border-t border-line pt-5">
       {m.isError && <Alert tone="error">{m.error.message}</Alert>}
       {!rejecting ? (
         <div className="flex gap-2">
@@ -90,34 +90,36 @@ function Suppliers() {
   if (q.isError) return <Alert tone="error">{q.error.message} <Button variant="ghost" onClick={() => q.refetch()}>{t("common.retry")}</Button></Alert>;
   if (!q.data.items.length) return <Card className="rs-empty"><HeadingIcon size={24} aria-hidden /><p>{t("adm.none")}</p></Card>;
   return (
-    <ul className="rs-cards-wide">
-      {q.data.items.map((s) => (
-        <li key={s.id}>
-          <Card className="flex h-full flex-col gap-4">
-            <div>
-              <h2 className="text-lg font-bold">{s.name}</h2>
-              <p className="text-sm text-muted">
-                {t(s.ownerType === "BUSINESS" ? "onb.business" : "onb.individual")} · {t("adm.owner")}: {s.memberships[0]?.user.name} (<span dir="ltr">{s.memberships[0]?.user.email}</span>) · <span dir="ltr">{s.contactPhone}</span>
-              </p>
-              <p className="text-sm">{s.branches.map((b) => `${b.name}: ${b.area}, ${b.city}`).join(" · ")}</p>
-            </div>
-            <div>
-              <h3 className="text-sm font-semibold">{t("adm.documents")}</h3>
-              <ul className="mt-2 space-y-2 text-sm">
-                {s.verificationFiles.map((f) => (
-                  <li key={f.id}>
-                    <a href={`${API_URL}/admin/verification-files/${f.id}`} target="_blank" rel="noreferrer" className="flex min-h-11 items-center gap-2 rounded-xl bg-canvas px-3.5 font-semibold text-primary hover:bg-accent">
-                      <FileText size={17} aria-hidden />{t(`onb.kind.${f.kind}` as MessageKey)} ({f.mimeType === "application/pdf" ? "PDF" : "image"}, {(f.sizeBytes / 1024).toFixed(0)} KB)
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            </div>
-            <Decision path={`/admin/verifications/${s.id}/decision`} onDone={() => qc.invalidateQueries({ queryKey: ["adm-suppliers"] })} />
-          </Card>
-        </li>
-      ))}
-    </ul>
+    <Inbox items={q.data.items} label={t("adm.suppliers")} row={(s) => (
+      <><span className="block font-semibold">{s.name}</span><span className="block text-sm text-muted">{s.memberships[0]?.user.name} · {s.branches[0]?.city}</span></>
+    )}>
+      {(s) => (
+        <article className="space-y-6">
+          <div>
+            <h2 className="text-2xl font-bold">{s.name}</h2>
+            <p className="text-muted">{t(s.ownerType === "BUSINESS" ? "onb.business" : "onb.individual")}</p>
+          </div>
+          <dl className="rs-facts">
+            <div><dt>{t("adm.owner")}</dt><dd>{s.memberships[0]?.user.name}<br /><bdi className="font-normal">{s.memberships[0]?.user.email}</bdi></dd></div>
+            <div><dt>{t("onb.contactPhone")}</dt><dd><bdi>{s.contactPhone}</bdi></dd></div>
+            {s.branches.map((b) => <div key={b.id}><dt>{b.name}</dt><dd>{b.area}, {b.city}</dd></div>)}
+          </dl>
+          <div>
+            <h3 className="mb-2 font-bold">{t("adm.documents")}</h3>
+            <ul className="grid gap-2 text-sm sm:grid-cols-2">
+              {s.verificationFiles.map((f) => (
+                <li key={f.id}>
+                  <a href={`${API_URL}/admin/verification-files/${f.id}`} target="_blank" rel="noreferrer" className="flex min-h-14 items-center gap-3 rounded-2xl border border-line px-4 font-semibold hover:border-primary hover:text-primary">
+                    <FileText size={19} className="text-primary" aria-hidden />{t(`onb.kind.${f.kind}` as MessageKey)} ({f.mimeType === "application/pdf" ? "PDF" : "image"}, {(f.sizeBytes / 1024).toFixed(0)} KB)
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+          <Decision path={`/admin/verifications/${s.id}/decision`} onDone={() => qc.invalidateQueries({ queryKey: ["adm-suppliers"] })} />
+        </article>
+      )}
+    </Inbox>
   );
 }
 
@@ -129,28 +131,34 @@ function Listings() {
   if (q.isError) return <Alert tone="error">{q.error.message} <Button variant="ghost" onClick={() => q.refetch()}>{t("common.retry")}</Button></Alert>;
   if (!q.data.items.length) return <Card className="rs-empty"><HeadingIcon size={24} aria-hidden /><p>{t("adm.none")}</p></Card>;
   return (
-    <ul className="rs-cards-wide">
-      {q.data.items.map((l) => (
-        <li key={l.id}>
-          <Card className="flex h-full flex-col gap-4">
-            <div className="flex gap-4">
-              {l.photos[0] && (
-                <div className="aspect-[4/3] w-28 shrink-0 self-start overflow-hidden rounded-xl bg-accent sm:w-36">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={mediaUrl(l.photos[0])} alt="" className="h-full w-full object-cover" />
-                </div>
-              )}
-              <div className="min-w-0 text-sm">
-                <h2 className="text-lg font-bold">{l.titleEn}</h2>
-                <p className="text-muted">{l.organization.name} · {l.branch.area}, {l.branch.city} · {l.category?.nameEn}</p>
-                <p dir="ltr">{money(l.hourlyRate)} / h · {money(l.dailyRate)} / day · deposit {money(l.deposit)} · {l._count.units} units · {l.photos.length} photos</p>
-              </div>
-            </div>
-            <p className="line-clamp-4 text-sm">{l.description}</p>
-            <Decision path={`/admin/listings/${l.id}/decision`} onDone={() => qc.invalidateQueries({ queryKey: ["adm-listings"] })} />
-          </Card>
-        </li>
-      ))}
-    </ul>
+    <Inbox items={q.data.items} label={t("adm.listings")} row={(l) => (
+      <span className="flex items-center gap-3">
+        <Photo path={l.photos[0]} className="size-14 rounded-xl" />
+        <span className="min-w-0"><span className="block font-semibold">{l.titleEn}</span><span className="block text-sm text-muted">{l.organization.name}</span></span>
+      </span>
+    )}>
+      {(l) => (
+        <article className="space-y-6">
+          <div className="flex gap-2 overflow-x-auto">{l.photos.map((p) => <Photo key={p} path={p} className="h-56 w-72 rounded-2xl" />)}</div>
+          <div>
+            <h2 className="text-2xl font-bold">{l.titleEn}</h2>
+            <p className="text-muted">{l.organization.name} · {l.branch.area}, {l.branch.city} · {l.category?.nameEn}</p>
+          </div>
+          <p className="max-w-[68ch] leading-relaxed whitespace-pre-line">{l.description}</p>
+          <dl className="rs-facts">
+            <div><dt>{t("ed.hourly")}</dt><dd><bdi>{money(l.hourlyRate)}</bdi></dd></div>
+            <div><dt>{t("ed.daily")}</dt><dd><bdi>{money(l.dailyRate)}</bdi></dd></div>
+            <div><dt>{t("card.deposit")}</dt><dd><bdi>{money(l.deposit)}</bdi></dd></div>
+            <div><dt>{t("ed.units")}</dt><dd>{l._count.units}</dd></div>
+          </dl>
+          <Decision path={`/admin/listings/${l.id}/decision`} onDone={() => qc.invalidateQueries({ queryKey: ["adm-listings"] })} />
+        </article>
+      )}
+    </Inbox>
   );
+}
+
+function Photo({ path, className }: { path?: string; className: string }) {
+  // eslint-disable-next-line @next/next/no-img-element -- unpublished photos need the admin's cookie
+  return path ? <img src={mediaUrl(path)} alt="" className={`shrink-0 bg-accent object-cover ${className}`} /> : <span className={`shrink-0 bg-accent ${className}`} />;
 }

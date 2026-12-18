@@ -1,6 +1,5 @@
 "use client";
 import { Activity as HeadingIcon } from "lucide-react";
-import { WorkspaceHeading } from "@/components/workspace/workspace-heading";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { OpsStatus } from "@/components/workspace/ops-status";
@@ -34,21 +33,18 @@ function Jobs() {
   return (
     <div className="rs-page space-y-5">
       <header className="rs-page-head">
-        <div><WorkspaceHeading icon={HeadingIcon}>{t("jobs.title")}</WorkspaceHeading><p>{t("jobs.subtitle")}</p></div>
+        <div><h1 className="rs-workspace-title">{t("jobs.title")}</h1><p>{t("jobs.subtitle")}</p></div>
         <OpsStatus />
       </header>
       {err && <Alert tone="error">{err}</Alert>}
       {q.isError && <Alert tone="error">{q.error.message}</Alert>}
       {q.data?.items.length === 0 && <Card className="rs-empty"><HeadingIcon size={24} aria-hidden /><p>{t("jobs.none")}</p></Card>}
-      <ul className="rs-cards">
+      <ul className="rs-rows">
         {q.data?.items.map((j) => (
           <li key={j.id}>
-            <Card className="rs-queue-card">
-              <p className="text-base font-bold" dir="ltr">{j.topic}</p>
-              <p className="text-muted">{pkTime(j.updatedAt)} · {t("jobs.attempts")}: {j.attempts}</p>
-              {j.lastError && <p className="rs-queue-error" dir="ltr">{j.lastError}</p>}
-              <Button onClick={() => replay(j.id)}>{t("jobs.replay")}</Button>
-            </Card>
+            <div className="min-w-0"><p className="font-semibold"><bdi>{j.topic}</bdi></p><p className="text-sm text-muted">{pkTime(j.updatedAt)} · {t("jobs.attempts")}: {j.attempts}</p>
+              {j.lastError && <p className="mt-1 text-sm text-danger" dir="ltr">{j.lastError}</p>}</div>
+            <Button onClick={() => replay(j.id)}>{t("jobs.replay")}</Button>
           </li>
         ))}
       </ul>

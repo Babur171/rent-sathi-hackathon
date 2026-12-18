@@ -1,6 +1,5 @@
 "use client";
 import { Receipt as HeadingIcon } from "lucide-react";
-import { WorkspaceHeading } from "@/components/workspace/workspace-heading";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useI18n } from "@/components/i18n-provider";
@@ -41,11 +40,11 @@ function Refunds() {
   return (
     <div className="rs-page space-y-5">
       <header className="rs-page-head">
-        <div><WorkspaceHeading icon={HeadingIcon}>{t("rf.title")}</WorkspaceHeading><p>{t("rf.subtitle")}</p></div>
+        <div><h1 className="rs-workspace-title">{t("rf.title")}</h1><p>{t("rf.subtitle")}</p></div>
       </header>
-      <div role="tablist" className="rs-tabs">
+      <div role="group" aria-label={t("rf.title")} className="rs-linetabs">
         {TABS.map((x) => (
-          <button key={x} role="tab" aria-selected={tab === x} onClick={() => setTab(x)}>
+          <button key={x} type="button" aria-pressed={tab === x} onClick={() => setTab(x)}>
             {t(`rf.${x}` as MessageKey)}
           </button>
         ))}
@@ -53,18 +52,13 @@ function Refunds() {
       {err && <Alert tone="error">{err}</Alert>}
       {q.isError && <Alert tone="error">{q.error.message}</Alert>}
       {q.data?.items.length === 0 && <Card className="rs-empty"><HeadingIcon size={24} aria-hidden /><p>{t("rf.none")}</p></Card>}
-      <ul className="rs-cards">
+      <ul className="rs-rows">
         {q.data?.items.map((r) => (
           <li key={r.id}>
-            <Card className="rs-queue-card">
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                <div className="min-w-0"><p className="font-bold text-primary" dir="ltr">{r.reference}</p><p>{r.purpose}</p></div>
-                <strong className="text-lg" dir="ltr">{money(r.amount)}</strong>
-              </div>
-              <p className="text-muted">{pkTime(r.createdAt)} · {t("rf.attempts")}: {r.attempts}</p>
-              {r.lastError && <p className="rs-queue-error">{t("rf.error")}: {r.lastError}</p>}
-              {r.status === "FAILED" && <Button disabled={busy === r.id} onClick={() => retry(r.id)}>{t("rf.retry")}</Button>}
-            </Card>
+            <div className="min-w-0"><p className="font-semibold"><bdi>{r.reference}</bdi></p><p className="text-sm text-muted">{t(`bk.purpose.${r.purpose}` as MessageKey)} · {pkTime(r.createdAt)} · {t("rf.attempts")}: {r.attempts}</p>
+              {r.lastError && <p className="mt-1 text-sm text-danger">{t("rf.error")}: {r.lastError}</p>}</div>
+            <strong className="text-lg"><bdi>{money(r.amount)}</bdi></strong>
+            {r.status === "FAILED" && <Button disabled={busy === r.id} onClick={() => retry(r.id)}>{t("rf.retry")}</Button>}
           </li>
         ))}
       </ul>

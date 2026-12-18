@@ -39,6 +39,7 @@ function Compare() {
     queryFn: () => api<{ items: CompareItem[] }>(`/compare?ids=${ids.join(",")}&hours=${hours}`),
   });
 
+  const best = Math.min(...(q.data?.items ?? []).flatMap((it) => (it.total === null ? [] : [it.total])));
   const remove = (id: string) => {
     tray.remove(id);
     const left = ids.filter((x) => x !== id);
@@ -61,7 +62,7 @@ function Compare() {
       {q.isError && <Alert tone="error">{t("search.error")} <Button variant="ghost" onClick={() => q.refetch()}>{t("common.retry")}</Button></Alert>}
       {q.isPending && ids.length > 0 && <PageLoading label={t("common.loading")} />}
       {q.data && <>
-        <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+        <div className="rs-compare">
           {q.data.items.map((it) => (
             <article key={it.id} className="rs-compare-card flex min-w-0 flex-col overflow-hidden rounded-3xl border border-line bg-surface shadow-card">
               <div className="relative aspect-[16/10] bg-accent"><EquipmentImage src={mediaUrl(it.photo, it.slug)} sizes="(min-width: 1024px) 26rem, 92vw" /></div>
@@ -73,6 +74,7 @@ function Compare() {
                   </div>
                   <Button variant="ghost" size="icon" onClick={() => remove(it.id)} aria-label={`${t("compare.remove")}: ${titleOf(it, locale)}`}><X size={17} aria-hidden /></Button>
                 </div>
+                {it.total !== null && it.total === best && q.data.items.length > 1 && <Pill className="bg-success-bg text-success">{t("compare.best")}</Pill>}
                 {!it.available && <Pill className="bg-pending-bg text-pending">{t("compare.gone")}</Pill>}
                 <div className="rounded-2xl bg-accent p-4">
                   <p className="text-sm text-muted">{t("compare.total")}</p>

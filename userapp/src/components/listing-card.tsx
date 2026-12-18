@@ -21,13 +21,13 @@ export function ListingCard({ item, window, eager }: { item: Listing; window?: s
     <article className="group relative h-full min-w-0">
       <Link href={href} className="block h-full rounded-2xl">
         <div className="relative aspect-[4/3] overflow-hidden rounded-2xl bg-accent">
-          <EquipmentImage src={mediaUrl(item.photo, item.slug)} sizes="(min-width: 1024px) 24vw, (min-width: 640px) 45vw, 92vw" eager={eager}
+          <EquipmentImage src={mediaUrl(item.photo, item.slug)} sizes="(min-width: 1024px) 24vw, 46vw" eager={eager}
             className="motion-safe:transition-transform motion-safe:duration-300 motion-safe:[@media(hover:hover)]:group-hover:scale-[1.04]" />
-          {window && <span className="absolute bottom-3 start-3 rounded-full bg-surface px-3 py-1.5 text-xs font-semibold text-primary">{t("card.available")}</span>}
+          {window && <span className="absolute inset-x-2 bottom-2 w-fit rounded-xl bg-surface px-2.5 py-1 text-xs font-semibold text-primary">{t("card.available")}</span>}
         </div>
-        <div className="space-y-1 px-0.5 pt-3.5">
+        <div className="space-y-0.5 px-0.5 pt-3">
           <div className="flex items-start gap-2">
-            <h3 dir="auto" className="line-clamp-2 min-w-0 flex-1 text-start text-base leading-snug font-bold group-hover:text-primary">{name}</h3>
+            <h3 dir="auto" className="line-clamp-2 min-w-0 flex-1 text-start text-[.95rem] leading-snug font-bold sm:text-base group-hover:text-primary">{name}</h3>
             {item.rating && <span className="flex shrink-0 items-center gap-1 text-sm"><Star size={14} className="fill-highlight text-highlight" aria-hidden /><bdi>{item.rating.average} ({item.rating.count})</bdi></span>}
           </div>
           <p className="text-sm text-muted">
@@ -35,7 +35,7 @@ export function ListingCard({ item, window, eager }: { item: Listing; window?: s
             {item.distanceKm !== null && <span> · <bdi>{item.distanceKm}</bdi> {t("card.away")}</span>}
           </p>
           {rate !== null && <p className="pt-1"><strong className="font-bold"><bdi>{money(rate)}</bdi></strong> <span className="text-sm text-muted">{t(item.dailyRate !== null ? "card.perDay" : "card.perHour")}</span></p>}
-          <p className="text-xs text-muted">{t("card.deposit")}: <bdi>{money(item.deposit)}</bdi></p>
+          <p className="text-xs text-muted">{t("bk.purpose.DEPOSIT")}: <bdi className="whitespace-nowrap">{money(item.deposit)}</bdi></p>
         </div>
       </Link>
       <FavoriteAction item={item} name={name} href={href} />
@@ -78,7 +78,7 @@ function FavoriteAction({ item, name, href }: { item: Listing; name: string; hre
   }, [animate]);
 
   const label = fmt(t(saved ? "card.removeNamed" : "card.saveNamed"), { item: name });
-  const style = "absolute end-3 top-3 grid size-11 place-items-center rounded-full bg-surface/95 text-ink shadow-card hover:text-primary";
+  const style = "absolute end-2 top-2 grid size-11 place-items-center rounded-full bg-surface/95 text-ink shadow-card hover:text-primary";
   if (!me.data) {
     return <Link href={`/auth?next=${encodeURIComponent(href)}`} aria-label={label} className={style}><Heart size={18} aria-hidden /></Link>;
   }

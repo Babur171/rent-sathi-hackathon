@@ -1,8 +1,8 @@
 "use client";
 import Link from "next/link";
 import { useParams, usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useId, useState } from "react";
-import { Check, Heart, MapPin } from "lucide-react";
+import { Suspense, useState } from "react";
+import { Check, Clock3, Heart, MapPin, Truck, type LucideIcon } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ListingDetail } from "@rentsathi/shared";
 import { api, ApiRequestError } from "@/lib/api";
@@ -11,14 +11,14 @@ import { checkoutHref } from "@/lib/booking";
 import { cityLabel, duration, mediaUrl, money, titleOf } from "@/lib/format";
 import { useI18n } from "@/components/i18n-provider";
 import { Alert, Button, Card } from "@/components/ui";
-import { AvailabilityCheck, CompareButton } from "@/components/availability";
+import { AvailabilityCheck, CompareButton, useAvailability } from "@/components/availability";
 import { useRecordListing } from "@/lib/recent";
 import { useCompare } from "@/lib/compare";
 import { selectedWindow } from "@/components/search-dates";
 import { BackLink } from "@/components/page-head";
 import { EquipmentGallery } from "@/components/equipment-gallery";
 import { CardSkeleton } from "@/components/listing-card";
-import { winRange, type Win } from "@/components/window-picker";
+import { defaultWin, winRange, type Win } from "@/components/window-picker";
 import { fmt } from "@/lib/format";
 
 export default function EquipmentPage() {
@@ -36,7 +36,9 @@ function Equipment() {
   const initialWindow = selectedWindow(params.get("start"), params.get("end"));
   const selectionKey = `${slug}?${params}`;
   const [selection, setSelection] = useState<{ key: string; window: Win } | null>(null);
-  const window = selection?.key === selectionKey ? selection.window : initialWindow;
+  const [fallback] = useState(defaultWin);
+  const win = selection?.key === selectionKey ? selection.window : initialWindow ?? fallback;
+  const live = useAvailability(slug, win);
 
   const q = useQuery({
     queryKey: ["listing", slug],
@@ -74,46 +76,54 @@ function Equipment() {
   };
   const specs = Object.entries(l.specs);
 
-  const saveLabel = <><Heart size={17} aria-hidden className={l.saved ? "fill-primary text-primary" : ""} />{t(l.saved ? "detail.saved" : "detail.save")}</>;
+  const price = live.data?.freeUnits ? live.data.quote : null;
+  const soldOut = live.data?.freeUnits === 0 && !live.updating;
+  const reserve = soldOut
+    ? <Button size="large" className="w-full" disabled>{t("detail.reserve")}</Button>
+    : <Button asChild size="large" className="w-full"><Link href={checkoutHref({ listing: l.slug, ...winRange(win) })}>{t("detail.reserve")}</Link></Button>;
 
   return (
-    <div className="space-y-5 pb-20 md:pb-0">
-      <BackLink href={params.size ? `/search?${params}` : "/search"}>{t("detail.back")}</BackLink>
-
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div className="min-w-0 space-y-1.5">
-          {l.category && <p className="text-sm font-semibold text-primary">{locale === "ur" ? l.category.nameUr : l.category.nameEn}</p>}
-          <h1 dir="auto" className="rs-title text-start">{titleOf(l, locale)}</h1>
-          <p className="flex items-start gap-1.5 text-sm text-muted"><MapPin size={15} className="mt-0.5 shrink-0" aria-hidden /><span><bdi>{l.area}</bdi>, {cityLabel(l.city, locale)} · {t("detail.location")}</span></p>
-        </div>
-        <div className="flex flex-wrap items-start gap-2">
-          <Button variant="ghost" className="hidden md:inline-flex" onClick={toggleSave} disabled={save.isPending} aria-pressed={l.saved}>{saveLabel}</Button>
-          <CompareButton id={l.id} />
+    <div className="space-y-4 pb-20 md:pb-0">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <BackLink href={params.size ? `/search?${params}` : "/search"}>{t("detail.back")}</BackLink>
+        <div className="flex flex-wrap items-center gap-2">
           <CompareLink />
+          <CompareButton id={l.id} />
+          <Button variant="ghost" onClick={toggleSave} disabled={save.isPending} aria-pressed={l.saved}><Heart size={17} aria-hidden className={l.saved ? "fill-primary text-primary" : ""} />{t(l.saved ? "detail.saved" : "detail.save")}</Button>
         </div>
-      </header>
+      </div>
       {save.isError && <Alert tone="error">{t("card.saveError")}</Alert>}
 
-      <div className="grid min-w-0 items-start gap-x-10 gap-y-8 lg:grid-cols-[minmax(0,1fr)_23rem]">
+      <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] items-start gap-x-12 gap-y-7 lg:grid-cols-[minmax(0,1fr)_24rem]">
         <EquipmentGallery photos={photos} title={titleOf(l, locale)} />
 
-        <section aria-label={t("detail.reserve")} className="rs-panel min-w-0 space-y-5 shadow-lift lg:sticky lg:top-24 lg:col-start-2 lg:row-span-2 lg:row-start-1">
-          <div>
-            <p className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-              {l.dailyRate && <span><strong className="font-heading text-2xl font-extrabold tracking-tight"><bdi>{money(l.dailyRate)}</bdi></strong> <span className="text-muted">{t("card.perDay")}</span></span>}
-              {l.hourlyRate && <span className={l.dailyRate ? "text-sm" : ""}><strong className={l.dailyRate ? "" : "font-heading text-2xl font-extrabold tracking-tight"}><bdi>{money(l.hourlyRate)}</bdi></strong> <span className="text-muted">{t("card.perHour")}</span></span>}
-            </p>
-            <p className="mt-1.5 text-sm text-muted">{t("card.deposit")}: <bdi className="font-semibold text-ink">{money(l.deposit)}</bdi></p>
+        <header className="space-y-4">
+          <div className="space-y-2">
+            {l.category && <Link href={`/search?category=${l.category.slug}`} className="text-sm font-semibold text-primary hover:underline">{locale === "ur" ? l.category.nameUr : l.category.nameEn}</Link>}
+            <h1 dir="auto" className="text-start text-3xl leading-tight font-extrabold tracking-tight sm:text-4xl">{titleOf(l, locale)}</h1>
+            <p className="text-lg"><strong className="font-bold"><bdi>{money((l.dailyRate ?? l.hourlyRate)!)}</bdi></strong> <span className="text-muted">{t(l.dailyRate ? "card.perDay" : "card.perHour")}</span>
+              {l.dailyRate && l.hourlyRate && <span className="text-muted"> · <bdi>{money(l.hourlyRate)}</bdi> {t("card.perHour")}</span>}</p>
           </div>
-          <div className="border-t border-line pt-5">
-            <AvailabilityCheck key={selectionKey} slug={l.slug} initialWindow={initialWindow ?? undefined}
-              onWindowChange={(window) => setSelection({ key: selectionKey, window })} />
-          </div>
-          <div className="hidden md:block"><ReserveButton slug={l.slug} window={window} /></div>
+          <ul className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
+            <Fact icon={MapPin}><bdi>{l.area}</bdi>, {cityLabel(l.city, locale)}</Fact>
+            <Fact icon={Truck}>{l.delivery ? fmt(t("detail.delivers"), { fee: money(l.deliveryFee) }) : t("detail.pickupOnly")}</Fact>
+            <Fact icon={Clock3}>{!l.hourlyRate && l.minDurationMinutes < 1440 ? t("detail.byDay") : fmt(t("detail.from"), { time: duration(l.minDurationMinutes, t) })}</Fact>
+          </ul>
+        </header>
+
+        <section aria-label={t("detail.reserve")} className="rs-panel min-w-0 space-y-5 shadow-lift lg:sticky lg:top-24 lg:col-start-2 lg:row-span-3 lg:row-start-1">
+          <AvailabilityCheck value={win} live={live} byDay={!l.hourlyRate} onChange={(window) => setSelection({ key: selectionKey, window })} />
+          <div className="hidden space-y-2 md:block">{reserve}<p className="text-center text-xs text-muted">{t("detail.reserveHint")}</p></div>
         </section>
 
-        <div className="min-w-0 divide-y divide-line [&>section]:py-7 [&>section:first-child]:pt-0">
-          {l.description && <section><p className="max-w-[68ch] leading-relaxed whitespace-pre-line">{l.description}</p></section>}
+        <div className="min-w-0 divide-y divide-line border-t border-line [&>section]:py-7">
+          {l.description && <section><h2 className="rs-section-title">{t("detail.about")}</h2><p className="max-w-[68ch] leading-relaxed whitespace-pre-line">{l.description}</p></section>}
+          {l.accessories.length > 0 && (
+            <section>
+              <h2 className="rs-section-title">{t("detail.included")}</h2>
+              <ul className="grid gap-3 sm:grid-cols-2">{l.accessories.map((a) => <li key={a} className="flex items-start gap-2.5"><Check size={18} className="mt-0.5 shrink-0 text-primary" aria-hidden />{a}</li>)}</ul>
+            </section>
+          )}
           {specs.length > 0 && (
             <section>
               <h2 className="rs-section-title">{t("detail.specs")}</h2>
@@ -122,50 +132,30 @@ function Equipment() {
               </dl>
             </section>
           )}
-          {l.accessories.length > 0 && (
-            <section>
-              <h2 className="rs-section-title">{t("detail.included")}</h2>
-              <ul className="grid gap-3 sm:grid-cols-2">{l.accessories.map((a) => <li key={a} className="flex items-start gap-2.5"><Check size={18} className="mt-0.5 shrink-0 text-primary" aria-hidden />{a}</li>)}</ul>
-            </section>
-          )}
-          <section>
-            <h2 className="rs-section-title">{t("detail.policies")}</h2>
-            <dl className="rs-facts grid gap-x-10 sm:grid-cols-2">
-              <div><dt>{t("detail.minDuration")}</dt><dd>{duration(l.minDurationMinutes, t)}</dd></div>
-              <div><dt>{t("detail.deliveryFee")}</dt><dd>{l.delivery ? <bdi>{money(l.deliveryFee)}</bdi> : t("detail.pickupOnly")}</dd></div>
-              <div><dt>{t("detail.units")}</dt><dd><bdi>{l.unitCount}</bdi></dd></div>
-            </dl>
-          </section>
           <section className="flex items-center gap-4">
             <span className="grid size-13 shrink-0 place-items-center rounded-full bg-secondary font-heading text-lg font-bold text-secondary-fg" aria-hidden>{l.ownerName.slice(0, 1).toUpperCase()}</span>
             <div className="min-w-0">
               <h2 className="text-sm font-medium text-muted">{t("detail.owner")}</h2>
               <p className="font-semibold">{l.ownerName} · {l.ownerType === "BUSINESS" ? t("detail.business") : t("detail.individual")}</p>
+              <p className="text-sm text-muted">{t("detail.location")}</p>
             </div>
           </section>
         </div>
       </div>
 
-      {/* Sticky action bar on phones */}
-      <div className="fixed inset-x-0 bottom-[calc(4rem+1px+env(safe-area-inset-bottom))] z-10 flex items-start gap-2 border-t border-line bg-surface p-3 md:hidden">
-        <ReserveButton slug={l.slug} window={window} />
-        <Button variant="ghost" size="icon" className="size-12" onClick={toggleSave} disabled={save.isPending} aria-pressed={l.saved} aria-label={t(l.saved ? "saved.remove" : "detail.save")}><Heart size={18} aria-hidden className={l.saved ? "fill-primary text-primary" : ""} /></Button>
+      {/* Price and the one action stay in reach on phones. */}
+      <div className="fixed inset-x-0 bottom-[calc(4rem+1px+env(safe-area-inset-bottom))] z-10 flex items-center gap-4 border-t border-line bg-surface px-4 py-3 md:hidden">
+        <p className="min-w-0 flex-1 text-xs text-muted">
+          {price ? <><strong className="block text-lg leading-tight font-bold text-ink"><bdi>{money(price.rent + price.deposit)}</bdi></strong>{t("when.total")}</>
+            : soldOut ? t("when.none") : t("common.loading")}
+        </p>
+        <div className="w-36 shrink-0">{reserve}</div>
       </div>
     </div>
   );
 }
 
-/** Opens checkout for this listing; the time can still be changed there. */
-function ReserveButton({ slug, window }: { slug: string; window: Win | null }) {
-  const noteId = useId();
-  const { t } = useI18n();
-  return (
-    <div className="flex-1">
-      <Button asChild size="large" className="w-full"><Link href={checkoutHref({ listing: slug, ...(window ? winRange(window) : {}) })} aria-describedby={noteId}>{t("detail.reserve")}</Link></Button>
-      <p id={noteId} className="mt-1.5 text-center text-xs text-muted">{t("detail.reserveHint")}</p>
-    </div>
-  );
-}
+const Fact = ({ icon: Icon, children }: { icon: LucideIcon; children: React.ReactNode }) => <li className="flex items-center gap-2"><Icon size={17} className="shrink-0 text-primary" aria-hidden /><span>{children}</span></li>;
 
 function CompareLink() {
   const { t } = useI18n();
