@@ -73,7 +73,7 @@ export default function Storefront({ categoriesSeed, listingsSeed, kitsSeed }: S
           const searchWindow = window ? Object.fromEntries(new URLSearchParams(winQuery(window))) : {};
           router.push(href({ q: query, ...searchWindow }));
         }}>
-          <label className="flex min-h-14 min-w-0 items-center gap-3 rounded-2xl px-3">
+          <label className="flex min-h-14 min-w-0 items-center gap-3 rounded-2xl px-3 md:rounded-full">
             <Search size={19} className="shrink-0 text-primary" aria-hidden />
             <span className="min-w-0 flex-1">
               <span className="block text-xs font-bold">{t("home.what")}</span>

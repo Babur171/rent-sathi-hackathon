@@ -2,13 +2,14 @@
 
 import { Suspense, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { CalendarDays, MapPin, Search, SearchX, SlidersHorizontal, Sparkles } from "lucide-react";
+import { ArrowDownWideNarrow, CalendarDays, MapPin, Search, SearchX, SlidersHorizontal, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { CITIES, cityBySlug } from "@rentsathi/shared";
 import { useI18n } from "@/components/i18n-provider";
 import { LocationPicker, type Place } from "@/components/location-picker";
 import { CardSkeleton, ListingCard } from "@/components/listing-card";
 import { PageHead } from "@/components/page-head";
+import { SortMenu } from "@/components/sort-menu";
 import { Alert, Button, inputStyles } from "@/components/ui";
 import { Sheet } from "@/components/ui/sheet";
 import { CategoryRail } from "@/components/category-rail";
@@ -142,7 +143,7 @@ function SearchInner() {
         event.preventDefault();
         update({ q: textInput.current?.value.trim() || undefined });
       }}>
-        <label className="flex min-h-14 min-w-0 items-center gap-3 rounded-2xl px-3">
+        <label className="flex min-h-14 min-w-0 items-center gap-3 rounded-2xl px-3 md:rounded-full">
           <Search size={19} className="shrink-0 text-primary" aria-hidden />
           <span className="min-w-0 flex-1">
             <span className="block text-xs font-bold">{t("home.what")}</span>
@@ -178,15 +179,13 @@ function SearchInner() {
       {categories.data && <CategoryRail items={categories.data.items} active={params.get("category")} onPick={(category) => update({ category })} />}
 
       <PageHead title={heading}>
-        <label className="flex min-w-0 items-center gap-2 text-sm">
-          <span className="sr-only sm:not-sr-only sm:text-muted">{t("search.sort")}</span>
-          <select value={params.get("sort") ?? "relevance"} onChange={(event) => update({ sort: event.target.value === "relevance" ? undefined : event.target.value })}
-            className="rs-select">
-            <option value="relevance">{t("search.sortRelevance")}</option>
-            <option value="distance">{t("search.sortDistance")}</option>
-            <option value="price">{t("search.sortPrice")}</option>
-          </select>
-        </label>
+        <SortMenu label={t("search.sort")} value={params.get("sort") ?? "relevance"}
+          onChange={(sort) => update({ sort: sort === "relevance" ? undefined : sort })}
+          options={[
+            { value: "relevance", label: t("search.sortRelevance"), Icon: Sparkles },
+            { value: "distance", label: t("search.sortDistance"), Icon: MapPin },
+            { value: "price", label: t("search.sortPrice"), Icon: ArrowDownWideNarrow },
+          ]} />
         <Sheet title={t("search.filters")} closeLabel={t("common.close")} open={showFilters} onOpenChange={setShowFilters}
           trigger={<Button variant="ghost"><SlidersHorizontal size={16} aria-hidden />{t("search.filters")}{activeFilters > 0 && <bdi className="grid size-5 place-items-center rounded-full bg-primary text-xs text-primary-fg">{activeFilters}</bdi>}</Button>}>
           {filters()}

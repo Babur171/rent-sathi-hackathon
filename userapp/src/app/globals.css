@@ -99,3 +99,12 @@
   .rs-row { grid-auto-columns: calc((100% - 5rem) / 5); }
 }
 @media (prefers-reduced-motion: no-preference) { .rs-row { scroll-behavior: smooth; } }
+
+/* The search bar's text field: the whole segment shows focus as one rounded ring, like its neighbours,
+   instead of a square outline drawn around the bare input. Unlayered so it wins over the global input focus rule. */
+.rs-searchbar label:has(> span > input) { cursor: text; transition: background-color .15s, box-shadow .15s; }
+.rs-searchbar label:has(> span > input):hover { background: var(--rs-canvas); }
+.rs-searchbar label:has(> span > input):focus-within { background: var(--rs-canvas); box-shadow: inset 0 0 0 2px var(--rs-primary); }
+.rs-searchbar input:focus, .rs-searchbar input:focus-visible { outline: none; }
+.rs-searchbar input::placeholder { color: var(--rs-muted); opacity: 1; }
+.rs-searchbar input::-webkit-search-cancel-button { display: none; }

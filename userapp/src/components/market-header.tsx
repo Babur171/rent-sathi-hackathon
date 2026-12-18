@@ -62,13 +62,15 @@ function HeaderNavigation() {
   const path = usePathname();
   const router = useRouter();
   const active = marketSection(path);
+  // Rentals belong to a person: the link appears once they are signed in.
+  const signedIn = !!useMe().data;
   const city = place.city && cityBySlug(place.city);
   const location = city ? (locale === "ur" ? city.nameUr : city.nameEn) : t(place.lat === undefined ? "search.chooseCity" : "search.nearMe");
 
   return (
     <>
       <nav aria-label={t("nav.primary")} className="hidden min-w-0 flex-1 justify-center gap-0.5 lg:flex">
-        {marketNav.filter(({ href }) => href !== "/saved" && href !== "/account").map(({ href, label }) => (
+        {marketNav.filter(({ href }) => href !== "/saved" && href !== "/account" && (signedIn || href !== "/bookings")).map(({ href, label }) => (
           <Link key={href} href={href === "/" ? "/search" : href} aria-current={active === href ? "page" : undefined}
             className={`inline-flex min-h-11 items-center rounded-full px-3 text-sm font-semibold whitespace-nowrap xl:px-4 ${active === href ? "bg-accent text-primary" : "text-muted hover:text-ink"}`}>
             {t(label)}
@@ -135,7 +137,7 @@ function UserMenu() {
           {user && <div className="border-b border-line px-3 pt-2 pb-3"><p className="truncate font-bold">{user.name}</p><p className="truncate text-sm text-muted"><bdi>{user.email}</bdi></p></div>}
           {/* Tablets have neither the bar links nor the phone's bottom navigation. */}
           <ul className="hidden border-b border-line py-1.5 md:block lg:hidden">
-            {marketNav.filter(({ href }) => href === "/" || href === "/assistant" || (!user && href === "/bookings")).map(({ href, label, Icon }) => item(href === "/" ? "/search" : href, t(label), Icon))}
+            {marketNav.filter(({ href }) => href === "/" || href === "/assistant").map(({ href, label, Icon }) => item(href === "/" ? "/search" : href, t(label), Icon))}
           </ul>
           <ul className="py-1.5">
             {user ? <>
@@ -156,9 +158,10 @@ export function MarketFooter() {
   const { t } = useI18n();
   const workspace = useWorkspaceLink();
   const active = marketSection(usePathname());
+  const signedIn = !!useMe().data;
   const groups = [
     { label: "footer.marketplace", links: marketNav.filter(({ href }) => href === "/" || href === "/assistant") },
-    { label: "footer.renter", links: marketNav.filter(({ href }) => href === "/bookings" || href === "/saved") },
+    { label: "footer.renter", links: marketNav.filter(({ href }) => (signedIn && href === "/bookings") || href === "/saved") },
   ] as const;
 
   return (

@@ -172,7 +172,8 @@ test("assistant header and footer share a viewport-height layout in English and 
   await page.keyboard.press("Enter");
   const sheet = page.getByRole("dialog", { name: "مینو", exact: true });
   await expect(sheet.getByRole("link", { name: "معاون", exact: true })).toHaveAttribute("aria-current", "page");
-  await expect(sheet.getByRole("link", { name: "کرائے", exact: true })).toHaveAttribute("href", "/bookings");
+  // Rentals belong to a signed-in person: guests don't get the link.
+  await expect(sheet.getByRole("link", { name: "کرائے", exact: true })).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(menu).toBeFocused();
 

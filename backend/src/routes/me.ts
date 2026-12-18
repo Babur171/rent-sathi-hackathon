@@ -47,6 +47,17 @@ me.get("/me/sessions", async (req, res) => {
   res.json({ items: sessions.map((s) => ({ ...s, current: s.id === req.sessionId })) });
 });
 
+/** Sign out every device except the one making the request. */
+me.delete("/me/sessions", async (req, res) => {
+  // Without the current session's id, "not this one" would match every session, this one included.
+  if (!req.sessionId) throw new AppError("UNAUTHENTICATED", "Sign in again");
+  const { count } = await prisma.session.updateMany({
+    where: { userId: req.user!.id, revokedAt: null, id: { not: req.sessionId } },
+    data: { revokedAt: new Date() },
+  });
+  res.json({ revoked: count });
+});
+
 me.delete("/me/sessions/:id", async (req, res) => {
   const { count } = await prisma.session.updateMany({
     where: { id: String(req.params.id), userId: req.user!.id, revokedAt: null },
