@@ -1,4 +1,5 @@
 "use client";
+import { ListingPhoto } from "@/components/workspace/thumb";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { use, useState } from "react";
@@ -13,7 +14,7 @@ import { UserBlockButton } from "@/components/workspace/user-block";
 import { ago, Avatar, Badge, DataTable, DetailList, EmptyState, Panel, Segmented, StatCard, statusTone, type Column } from "@/components/workspace/kit";
 import { supplierState } from "@/components/workspace/supplier-state";
 import { api, API_URL } from "@/lib/api";
-import { fmt, mediaUrl, money, pkTime } from "@/lib/owner";
+import { fmt, money, pkTime } from "@/lib/owner";
 import type { MessageKey } from "@/i18n/messages";
 
 type Detail = {
@@ -47,8 +48,7 @@ export default function SupplierDetail({ params }: { params: Promise<{ id: strin
   const listingCols: Column<Listing>[] = [
     { key: "t", header: t("adm.col.listing"), sort: (l) => l.titleEn, cell: (l) => (
       <span className="flex items-center gap-3">
-        {/* eslint-disable-next-line @next/next/no-img-element -- media served by the API */}
-        {l.photo ? <img src={mediaUrl(l.photo)} alt="" className="size-10 shrink-0 rounded-lg object-cover" /> : <span className="size-10 shrink-0 rounded-lg bg-accent" />}
+        <ListingPhoto path={l.photo} slug={l.slug} className="size-10 rounded-lg" />
         <span className="min-w-0"><span className="block max-w-64 truncate font-semibold">{l.titleEn}</span><span className="block text-xs text-muted">{l.category?.nameEn ?? "—"}</span></span>
       </span>
     ) },

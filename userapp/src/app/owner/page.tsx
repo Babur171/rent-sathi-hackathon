@@ -5,10 +5,9 @@ import { ArrowDownLeft, ArrowRight, ArrowUpRight, Boxes, CalendarClock, CircleCh
 import { useQuery } from "@tanstack/react-query";
 import { useI18n } from "@/components/i18n-provider";
 import { dailyEarnings, EarningsArea } from "@/components/workspace/earnings";
-import { EmptyState, Panel, Segmented, StatCard, type Tone } from "@/components/workspace/kit";
+import { EmptyState, Panel, Segmented } from "@/components/workspace/kit";
 import { TaskCard } from "@/components/workspace/order-row";
 import { Thumb } from "@/components/workspace/thumb";
-import { WorkspaceHead } from "@/components/workspace/workspace-heading";
 import { Alert, Button, PageLoading } from "@/components/ui";
 import { api } from "@/lib/api";
 import { fmt, money, useOrg } from "@/lib/owner";
@@ -17,16 +16,16 @@ import { bucketOf, byUrgency, dayLabel, isLate, pkClock, pkDayOf, useOpenOrders,
 
 const TABS = ["now", "upcoming", "out", "waiting"] as const satisfies readonly Bucket[];
 
-const KPI: Record<(typeof TABS)[number], { Icon: typeof Flame; tone: Tone }> = {
-  now: { Icon: Flame, tone: "red" },
-  upcoming: { Icon: CalendarClock, tone: "blue" },
-  out: { Icon: PackageOpen, tone: "primary" },
-  waiting: { Icon: Hourglass, tone: "amber" },
+const KPI = {
+  now: { Icon: Flame, tone: "bg-danger/10 text-danger" },
+  upcoming: { Icon: CalendarClock, tone: "bg-info/10 text-info" },
+  out: { Icon: PackageOpen, tone: "bg-accent text-primary" },
+  waiting: { Icon: Hourglass, tone: "bg-pending-bg text-pending" },
 };
 
 /** The owner's home: what needs doing, the week ahead, then how the business is going. */
 export default function TodayPage() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const { org, isPending } = useOrg();
   const [branchId, setBranchId] = useState("");
   const [picked, setPicked] = useState<(typeof TABS)[number] | null>(null);
@@ -42,68 +41,93 @@ export default function TodayPage() {
   const list = groups[tab];
 
   return (
-    <div className="rs-page space-y-6">
-      <WorkspaceHead eyebrow={org.name} title={t("td.today")}
-        intro={open.isSuccess && (groups.now.length ? `${fmt(t(groups.now.length === 1 ? "td.todo1" : "td.todo"), { n: groups.now.length })}${late ? ` ${fmt(t("td.lateCount"), { n: late })}` : ""}` : t("td.clear"))}>
+    <div className="rs-page rs-owner-today space-y-5">
+      <header className="flex flex-wrap items-center justify-between">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <h1 className="font-heading text-3xl font-extrabold tracking-tight">{t("td.today")}</h1>
+            <time dateTime={pkToday()} className="rounded-lg bg-accent px-3 py-1.5 text-sm font-semibold text-primary">
+              {new Intl.DateTimeFormat(locale === "ur" ? "ur-PK" : "en-PK", {
+                weekday: "long", day: "numeric", month: "short", timeZone: "Asia/Karachi",
+              }).format(new Date())}
+            </time>
+          </div>
+          <p className="mt-2 text-sm text-muted wrap-anywhere">
+            <bdi className="font-semibold">{org.name}</bdi>
+            {open.isSuccess && <> · {groups.now.length ? fmt(t(groups.now.length === 1 ? "td.todo1" : "td.todo"), { n: groups.now.length }) : t("td.clear")}</>}
+            {!!late && <span className="ms-2 font-semibold text-danger">{fmt(t("td.lateCount"), { n: late })}</span>}
+          </p>
+        </div>
         {org.branches.length > 1 && (
           <select aria-label={t("ov.branch")} className="rs-select" value={branchId} onChange={(e) => setBranchId(e.target.value)}>
             <option value="">{t("ov.allBranches")}</option>
             {org.branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
           </select>
         )}
-      </WorkspaceHead>
+      </header>
 
-      <div role="group" aria-label={t("td.jobs")} className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+      <div role="group" aria-label={t("td.jobs")} className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         {TABS.map((k) => {
           const { Icon, tone } = KPI[k];
           return (
-            <StatCard key={k} icon={Icon} tone={tone} label={t(`td.tab.${k}`)} value={open.isSuccess ? groups[k].length : "—"} active={tab === k} onClick={() => setPicked(k)}
-              hint={k === "now" && late ? <span className="font-semibold text-danger">{fmt(t("td.kpi.late"), { n: late })}</span> : t(`td.kpi.${k}`)} />
+            <button key={k} type="button" aria-pressed={tab === k} onClick={() => setPicked(k)}
+              className="rs-today-filter grid min-w-0 grid-cols-[1fr_auto] items-center gap-1 rounded-2xl border border-line bg-surface p-4 text-start shadow-card transition-colors sm:p-5">
+              <span className="text-sm font-semibold">{t(`td.tab.${k}`)}</span>
+              <span className={`grid size-8 place-items-center rounded-xl sm:size-10 ${tab === k ? "bg-white/15 text-white" : tone}`}><Icon size={18} aria-hidden /></span>
+              <strong className="col-span-2 font-heading text-3xl font-extrabold tabular-nums">{open.isSuccess ? groups[k].length : "—"}</strong>
+              <span className={`col-span-2 text-xs ${tab === k ? "text-white/85" : "text-muted"}`}>
+                {k === "now" && late ? fmt(t("td.kpi.late"), { n: late }) : t(`td.kpi.${k}`)}
+              </span>
+            </button>
           );
         })}
       </div>
 
-      <div className="grid items-start gap-6 xl:grid-cols-3">
-        <div className="min-w-0 space-y-6 xl:col-span-2">
-          <Panel id="jobs" title={t(`td.tab.${tab}`)} description={t(`td.kpi.${tab}`)}
+      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.8fr)_minmax(22rem,1fr)]">
+        <div className="min-w-0 space-y-5">
+          <Panel id="jobs" bodyClassName={list.length ? "" : "p-5"}
+            title={<>{t(`td.tab.${tab}`)} {open.isSuccess && <span className="ms-1 rounded-full bg-accent px-2 py-0.5 text-xs text-primary">{list.length}</span>}</>}
             actions={<Link href={`/owner/orders?tab=${tab}`} className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline">{t("ov.seeOrders")}<ArrowRight size={15} className="rtl:-scale-x-100" aria-hidden /></Link>}>
             {open.isError && <Alert tone="error">{open.error.message} <Button variant="ghost" onClick={() => open.refetch()}>{t("common.retry")}</Button></Alert>}
             {open.isPending && <PageLoading label={t("common.loading")} />}
             {open.isSuccess && !list.length && <EmptyState icon={CircleCheckBig} title={t(tab === "now" ? "td.clear" : "td.noneHere")} hint={tab === "now" ? t("td.clearLong") : undefined} />}
-            <ul className="grid gap-3">{list.map((o) => <li key={o.id}><TaskCard order={o} /></li>)}</ul>
+            <ul className="divide-y divide-line">{list.map((o) => <li key={o.id}><TaskCard order={o} /></li>)}</ul>
           </Panel>
           <VanRuns organizationId={org.id} />
+          {open.isSuccess && <Week orders={orders} />}
         </div>
         <Business organizationId={org.id} branchId={branchId} owner={org.role === "OWNER"} />
       </div>
 
-      {open.isSuccess && <Week orders={orders} />}
     </div>
   );
 }
 
-/** Seven days side by side: what leaves and what comes back. */
+/** Seven-day agenda: what leaves and what comes back. */
 function Week({ orders }: { orders: Order[] }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const today = pkToday();
   const moves = orders.flatMap((o) => [
     ...(["CONFIRMED", "READY"].includes(o.status) ? [{ o, at: o.startAt, out: true }] : []),
     ...(["CONFIRMED", "READY", "ACTIVE"].includes(o.status) ? [{ o, at: o.endAt, out: false }] : []),
   ]).sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
   return (
-    <Panel id="week" title={t("td.week")}
+    <Panel id="week" bodyClassName="px-5 py-1" title={t("td.week")}
       actions={<Link href="/owner/calendar" className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline">{t("td.openCalendar")}<ArrowRight size={15} className="rtl:-scale-x-100" aria-hidden /></Link>}>
-      <ol className="rs-week">
+      <ol className="divide-y divide-line">
         {Array.from({ length: 7 }, (_, i) => addDays(today, i)).map((day, i) => {
           const list = moves.filter((m) => pkDayOf(m.at) === day);
           return (
-            <li key={day} className={i === 0 ? "rs-week-today" : ""}>
-              <h3 className="text-sm font-bold">{dayLabel(day, t)}</h3>
+            <li key={day} className="grid grid-cols-[minmax(5rem,0.4fr)_1fr] items-center gap-3 py-3">
+              <h3 className="flex flex-wrap items-center gap-2 text-sm font-semibold">
+                <span className={`grid size-8 place-items-center rounded-lg tabular-nums ${i === 0 ? "bg-primary text-primary-fg" : "bg-canvas text-muted"}`}>{Number(day.slice(-2))}</span>
+                {i < 2 ? dayLabel(day, t) : new Intl.DateTimeFormat(locale === "ur" ? "ur-PK" : "en-PK", { weekday: "short", month: "short", timeZone: "UTC" }).format(new Date(day))}
+              </h3>
               {!list.length && <p className="text-sm text-muted">{t("td.free")}</p>}
-              <ul className="grid gap-1.5">
+              <ul className="grid min-w-0 gap-1.5 empty:hidden sm:grid-cols-2">
                 {list.slice(0, 4).map((m) => (
                   <li key={`${m.o.id}-${m.out}`}>
-                    <Link href={`/owner/orders/${m.o.id}`} className="rs-move" title={m.o.title}>
+                    <Link href={`/owner/orders/${m.o.id}`} className="rs-move px-2" title={m.o.title}>
                       <Thumb photos={m.o.photos.slice(0, 1)} className="size-9 rounded-lg" />
                       <span className="min-w-0 flex-1 text-xs">
                         <span className="flex items-center gap-1 font-bold">{m.out ? <ArrowUpRight size={14} className="shrink-0 text-primary" aria-hidden /> : <ArrowDownLeft size={14} className="shrink-0 text-info" aria-hidden />}{t(m.out ? "td.out" : "td.back")}</span>
@@ -113,7 +137,7 @@ function Week({ orders }: { orders: Order[] }) {
                   </li>
                 ))}
               </ul>
-              {list.length > 4 && <p className="text-xs font-semibold text-muted">{fmt(t("td.more"), { n: list.length - 4 })}</p>}
+              {list.length > 4 && <p className="col-start-2 text-xs font-semibold text-muted">{fmt(t("td.more"), { n: list.length - 4 })}</p>}
             </li>
           );
         })}
@@ -154,15 +178,20 @@ function Business({ organizationId, branchId, owner }: { organizationId: string;
   const query = scopeQuery(organizationId, range.from, range.to, branchId || undefined);
   const m = useQuery({ queryKey: ["metrics", organizationId, branchId, period], queryFn: () => api<Metrics>(`/owner/metrics?${query}`) });
   const s = useQuery({ queryKey: ["statement", query], queryFn: () => api<Statement>(`/owner/statements?${query}`) });
+  const days = s.data ? dailyEarnings(s.data.lines, pkDayOf(range.from), pkToday()) : [];
   const units = m.data?.units;
   const busy = units ? Math.max(0, units.total - units.availableNow - units.inRepair) : 0;
   return (
-    <aside className="min-w-0 space-y-6">
-      <Panel id="earned" title={t("td.earned")} description={t("ov.earningsHint")}
+    <aside className="min-w-0 space-y-5">
+      <Panel id="earned" title={t("td.earned")}
         actions={<Segmented label={t("ov.period")} value={period} onChange={setPeriod} items={PERIODS.map((p) => ({ key: p, label: t(`ov.${p}` as "ov.p7") }))} />}>
         {(m.isError || s.isError) && <Alert tone="error">{(m.error ?? s.error)!.message}</Alert>}
         <p className="font-heading text-3xl font-extrabold tracking-tight tabular-nums"><bdi>{m.data ? money(m.data.netEarnings) : "—"}</bdi></p>
-        <div className="mt-4">{s.data ? <EarningsArea days={dailyEarnings(s.data.lines, pkDayOf(range.from), pkToday())} height={180} /> : <span className="block h-[180px] animate-pulse rounded-xl bg-canvas" />}</div>
+        <p className="mt-1 text-xs leading-5 text-muted">{t("ov.earningsHint")}</p>
+        {s.isPending && <span className="mt-4 block h-24 animate-pulse rounded-xl bg-canvas" />}
+        {s.data && (days.some((day) => day.amount !== 0)
+          ? <div className="mt-4"><EarningsArea days={days} height={150} /></div>
+          : <p className="mt-4 rounded-xl bg-canvas px-4 py-3 text-sm text-muted">{t("td.noEarnings")}</p>)}
         {owner && m.data?.pendingPayouts != null && (
           <p className="mt-4 flex justify-between gap-3 border-t border-line pt-4 text-sm"><span className="text-muted">{t("ov.pending")}</span><strong className="tabular-nums"><bdi>{money(m.data.pendingPayouts)}</bdi></strong></p>
         )}

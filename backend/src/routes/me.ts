@@ -1,3 +1,5 @@
+import sharp from "sharp";
+import { processPhoto } from "../lib/uploads";
 import { Router } from "express";
 import { changePasswordSchema, updateProfileSchema, type MeResponse } from "@rentsathi/shared";
 import { audit } from "../lib/audit";
@@ -16,7 +18,12 @@ me.get("/me", async (req, res) => {
     where: { userId: u.id },
     include: { organization: { select: { name: true, approvalStatus: true } } },
   });
+  const profile = await prisma.user.findUniqueOrThrow({
+    where: { id: u.id },
+    select: { avatar: true, profileAddress: true, location: true },
+  });
   const body: MeResponse = {
+    ...profile,
     id: u.id,
     email: u.email,
     name: u.name,
@@ -57,6 +64,11 @@ me.post("/me/password", async (req, res) => {
 
 me.patch("/me", async (req, res) => {
   const data = updateProfileSchema.parse(req.body);
+  if (data.avatar) {
+    const photo = await processPhoto(Buffer.from(data.avatar.split(",")[1]!, "base64"));
+    const thumbnail = await sharp(photo.data).resize(256, 256).webp().toBuffer();
+    data.avatar = "data:image/webp;base64," + thumbnail.toString("base64");
+  }
   const u = await prisma.user.update({ where: { id: req.user!.id }, data: { ...data, version: { increment: 1 } } });
   res.json({ name: u.name, locale: u.locale });
 });

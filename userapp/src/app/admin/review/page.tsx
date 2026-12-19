@@ -1,4 +1,6 @@
 "use client";
+import { ApprovalSwitch } from "@/components/workspace/approval-switch";
+import { ListingPhoto } from "@/components/workspace/thumb";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -12,7 +14,7 @@ import {
 } from "@/components/workspace/kit";
 import { api, API_URL } from "@/lib/api";
 import { useMe } from "@/lib/auth";
-import { fmt, mediaUrl, money } from "@/lib/owner";
+import { fmt, money } from "@/lib/owner";
 import type { MessageKey } from "@/i18n/messages";
 
 type OrgStatus = "SUBMITTED" | "APPROVED" | "REJECTED";
@@ -24,6 +26,7 @@ type Supplier = {
   memberships: { user: { name: string; email: string } }[];
 };
 type Review = {
+  slug: string;
   id: string; titleEn: string; description: string; dailyRate: number | null; hourlyRate: number | null; deposit: number; status: ListingStatus;
   updatedAt: string; rejectionReason: string | null;
   organization: { name: string; approvalStatus: string }; branch: { city: string; area: string }; category: { nameEn: string } | null; photos: string[];
@@ -48,7 +51,7 @@ export default function ReviewPage() {
 
   return (
     <div>
-      <PageHeader title={t("adm.queueTitle")} description={t("adm.queueLead")} />
+      <PageHeader title={t("adm.queueTitle")} description={t("adm.queueLead")} actions={<ApprovalSwitch />} />
       <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <StatCard icon={ShieldCheck} label={t("adm.stat.total")} value={nO == null || nL == null ? "—" : nO + nL} hint={t((nO ?? 0) + (nL ?? 0) ? "adm.stat.totalHint" : "adm.stat.clear")} />
         <StatCard icon={Store} tone="amber" label={t("adm.suppliers")} value={nO ?? "—"} hint={t("adm.stat.ownersHint")} onClick={() => setTab("suppliers")} active={tab === "suppliers"} />
@@ -183,7 +186,7 @@ function Listings() {
     {
       key: "title", header: t("adm.col.listing"), sort: (l) => l.titleEn.toLowerCase(), cell: (l) => (
         <span className="flex items-center gap-3">
-          <Photo path={l.photos[0]} className="size-11 rounded-lg" />
+          <ListingPhoto slug={l.slug} path={l.photos[0]} className="size-11 rounded-lg" />
           <span className="min-w-0"><span className="block max-w-64 truncate font-semibold">{l.titleEn}</span><span className="block text-xs text-muted">{l.category?.nameEn ?? "—"}</span></span>
         </span>
       ),
@@ -218,13 +221,13 @@ function ListingSheet({ l, onClose }: { l: Review; onClose: () => void }) {
       footer={l.status === "IN_REVIEW" ? <Decision path={`/admin/listings/${l.id}/decision`} onDone={() => { qc.invalidateQueries({ queryKey: ["adm-listings"] }); onClose(); }} /> : undefined}>
       {l.photos.length > 0 && (
         <div className="space-y-2">
-          <Photo path={l.photos[main]} className="aspect-[16/9] w-full rounded-xl" />
+          <ListingPhoto slug={l.slug} path={l.photos[main]} className="aspect-[16/9] w-full rounded-xl" />
           {l.photos.length > 1 && (
             <div className="flex gap-2 overflow-x-auto pb-1">
               {l.photos.map((p, i) => (
                 <button key={p} type="button" onClick={() => setMain(i)} aria-label={`Photo ${i + 1}`} aria-pressed={main === i}
                   className={`shrink-0 overflow-hidden rounded-lg ring-2 ${main === i ? "ring-primary" : "ring-transparent opacity-70 hover:opacity-100"}`}>
-                  <Photo path={p} className="size-16" />
+                  <ListingPhoto slug={l.slug} path={p} className="size-16" />
                 </button>
               ))}
             </div>
@@ -292,9 +295,4 @@ function Decision({ path, onDone }: { path: string; onDone: () => void }) {
       )}
     </div>
   );
-}
-
-function Photo({ path, className }: { path?: string; className: string }) {
-  // eslint-disable-next-line @next/next/no-img-element -- unpublished photos need the admin's cookie
-  return path ? <img src={mediaUrl(path)} alt="" className={`shrink-0 bg-accent object-cover ${className}`} /> : <span className={`block shrink-0 bg-accent ${className}`} />;
 }

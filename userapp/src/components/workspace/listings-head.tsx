@@ -17,7 +17,7 @@ export function ListingsHead({ text, onText, create }: { text: string; onText: (
   return (
     <>
       <WorkspaceHead title={t("nav.listings")}>
-        <label className="rs-search min-h-10! flex-[0_1_18rem]"><Search size={16} aria-hidden /><span className="sr-only">{t("inv.search")}</span>
+        <label className="rs-search"><Search size={16} aria-hidden /><span className="sr-only">{t("inv.search")}</span>
           <input type="search" value={text} onChange={(e) => onText(e.target.value)} placeholder={t("inv.search")} /></label>
         {create}
       </WorkspaceHead>

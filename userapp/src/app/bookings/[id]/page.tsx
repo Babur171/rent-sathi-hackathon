@@ -37,6 +37,7 @@ export default function BookingPage() {
 
   const q = useQuery({
     queryKey: ["booking", id],
+    refetchInterval: (query) => ["CONFIRMED", "READY"].includes(query.state.data?.status ?? "") ? 30000 : false,
     queryFn: () => api<BookingView>(`/bookings/${id}`),
     retry: (n, e) => !(e instanceof ApiRequestError && e.status === 404) && n < 2,
   });
@@ -146,7 +147,7 @@ export default function BookingPage() {
                   <h2 className={`font-heading text-xl leading-tight font-extrabold tracking-tight sm:text-2xl ${late ? "text-danger" : ""}`}>{headline}</h2>
                   {late && <p className="text-sm">{t("bk.next.late.d")}</p>}
                   {before && b.outbound === "DELIVERY" && <p className="text-sm text-muted">{t("bk.next.DELIVERY.d")}</p>}
-                  {b.status === "INSPECTION" && <p className="text-sm text-muted">{t("bk.next.INSPECTION.d")}</p>}
+                  {b.status === "INSPECTION" && b.money.deposit > 0 && <p className="text-sm text-muted">{t("bk.next.INSPECTION.d")}</p>}
                   {b.status === "HELD" && left && <p className="text-sm font-semibold tabular-nums text-pending">{left.ms > 0 ? fmt(t("pay.holdLeft"), { time: left.label }) : t("pay.holdGone")}</p>}
                 </div>
               </div>

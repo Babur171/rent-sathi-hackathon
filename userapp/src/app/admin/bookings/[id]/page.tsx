@@ -1,15 +1,16 @@
 "use client";
+import { ListingPhoto } from "@/components/workspace/thumb";
 import Link from "next/link";
 import { use } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
-  ArrowLeft, Banknote, CalendarClock, CircleDot, ExternalLink, Mail, MapPin, Package, Phone, Receipt, Scale, Store, Truck, UserRound,
+  ArrowLeft, Banknote, CalendarClock, CircleDot, ExternalLink, Mail, MapPin, Phone, Receipt, Scale, Store, Truck, UserRound,
 } from "lucide-react";
 import { useI18n } from "@/components/i18n-provider";
 import { Alert, Button, PageLoading } from "@/components/ui";
 import { ago, Avatar, Badge, DetailList, EmptyState, Panel, statusTone } from "@/components/workspace/kit";
 import { api } from "@/lib/api";
-import { mediaUrl, money, pkTime } from "@/lib/owner";
+import { money, pkTime } from "@/lib/owner";
 import type { MessageKey } from "@/i18n/messages";
 
 type Detail = {
@@ -70,8 +71,7 @@ export default function AdminBookingDetail({ params }: { params: Promise<{ id: s
           <Panel title={t("mg.items")} description={`${b.lines.length} · ${Math.round(days / 24) >= 1 ? `${Math.round(days / 24)} ${t("adm.day")}` : `${days} h`}`} bodyClassName="divide-y divide-line">
             {b.lines.map((l) => (
               <div key={l.id} className="flex items-center gap-4 px-5 py-4">
-                {/* eslint-disable-next-line @next/next/no-img-element -- media served by the API */}
-                {l.photo ? <img src={mediaUrl(l.photo)} alt="" className="size-14 shrink-0 rounded-xl object-cover" /> : <span className="grid size-14 shrink-0 place-items-center rounded-xl bg-accent text-primary"><Package size={20} aria-hidden /></span>}
+                <ListingPhoto path={l.photo} slug={l.slug} className="size-14 rounded-xl" />
                 <div className="min-w-0 flex-1">
                   <Link href={`/equipment/${l.slug}`} target="_blank" className="inline-flex items-center gap-1 font-semibold hover:underline">{l.title}<ExternalLink size={13} className="text-muted" aria-hidden /></Link>
                   <p className="text-xs text-muted">{l.quantity} × · {pretty(l.method)} · {t("card.deposit")} <bdi>{money(l.deposit)}</bdi></p>

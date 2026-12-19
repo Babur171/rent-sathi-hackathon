@@ -47,12 +47,23 @@ export const changePasswordSchema = z
   .refine((v) => v.newPassword !== v.currentPassword, { path: ["newPassword"], message: "Choose a password that's different from your current one" });
 export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
 
+export const PROFILE_AND_LISTING_PHOTO_MAX_BYTES = 2_000_000;
+
 export const updateProfileSchema = z
-  .object({ name: z.string().trim().min(2).max(80).optional(), locale: z.enum(["en", "ur"]).optional() })
+  .object({
+    name: z.string().trim().min(2).max(80).optional(),
+    locale: z.enum(["en", "ur"]).optional(),
+    profileAddress: z.string().trim().max(300).nullable().optional(),
+    location: z.string().trim().max(100).nullable().optional(),
+    avatar: z.string().max(4 * Math.ceil(PROFILE_AND_LISTING_PHOTO_MAX_BYTES / 3) + 23, "Profile photos must be 2 MB or smaller").regex(/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/).nullable().optional(),
+  })
   .strict();
 
 /** Shape returned by GET /me. */
 export interface MeResponse {
+  avatar?: string | null;
+  profileAddress?: string | null;
+  location?: string | null;
   id: string;
   email: string;
   name: string;

@@ -1,3 +1,5 @@
+import { z } from "zod";
+import { listingApprovalRequired } from "../lib/listing-settings";
 import { Router } from "express";
 import { adminDecisionSchema, publicationIssues } from "@rentsathi/shared";
 import { prisma } from "../lib/db";
@@ -10,6 +12,22 @@ import { getObject } from "../lib/storage";
 // TODO(phase 2b): require MFA for these routes once TOTP enrolment exists.
 export const admin = Router();
 admin.use("/admin", requireAuth, requirePlatformRole("ADMIN"));
+
+admin.get("/admin/settings/listings", async (_req, res) => {
+  res.json({ approvalRequired: await listingApprovalRequired() });
+});
+
+admin.patch("/admin/settings/listings", async (req, res) => {
+  const data = z.object({ approvalRequired: z.boolean() }).strict().parse(req.body);
+  await prisma.$transaction(async (tx) => {
+    await tx.listingSettings.update({ where: { id: 1 }, data });
+    await audit({
+      actorId: req.user!.id, action: "settings.listing_approval", targetType: "listing_settings",
+      change: data, correlationId: String(req.id),
+    }, tx);
+  });
+  res.json(data);
+});
 
 // ---------- Supplier verification ----------
 
@@ -98,7 +116,7 @@ admin.post("/admin/listings/:id/decision", async (req, res) => {
   }
   const updated = await prisma.$transaction(async (tx) => {
     const u = await tx.listing.update({
-      where: { id },
+      where: { id, version: l.version, status: "IN_REVIEW" },
       data: decision === "APPROVE"
         ? { status: "PUBLISHED", publishedAt: l.publishedAt ?? new Date(), rejectionReason: null, version: { increment: 1 } }
         : { status: "REJECTED", rejectionReason: reason, version: { increment: 1 } },

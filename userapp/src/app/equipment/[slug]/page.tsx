@@ -18,7 +18,7 @@ import { selectedWindow } from "@/components/search-dates";
 import { BackLink } from "@/components/page-head";
 import { EquipmentGallery } from "@/components/equipment-gallery";
 import { CardSkeleton } from "@/components/listing-card";
-import { defaultWin, winRange, type Win } from "@/components/window-picker";
+import { canStart, defaultWin, winRange, type Win } from "@/components/window-picker";
 import { fmt } from "@/lib/format";
 
 export default function EquipmentPage() {
@@ -78,7 +78,7 @@ function Equipment() {
 
   const price = live.data?.freeUnits ? live.data.quote : null;
   const soldOut = live.data?.freeUnits === 0 && !live.updating;
-  const reserve = soldOut
+  const reserve = soldOut || !canStart(win.date, win.hour)
     ? <Button size="large" className="w-full" disabled>{t("detail.reserve")}</Button>
     : <Button asChild size="large" className="w-full"><Link href={checkoutHref({ listing: l.slug, ...winRange(win) })}>{t("detail.reserve")}</Link></Button>;
 

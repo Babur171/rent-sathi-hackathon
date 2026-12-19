@@ -1,4 +1,5 @@
 "use client";
+import Image from "next/image";
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -58,7 +59,13 @@ const ADMIN_NAV: Group[] = [
       { href: "/admin/payouts", label: "nav.payouts", Icon: Wallet, roles: ["FINANCE", "ADMIN"] },
     ],
   },
-  { label: "nav.grp.system", items: [{ href: "/admin/jobs", label: "nav.jobs", Icon: ListRestart, roles: ["ADMIN"] }] },
+  {
+    label: "nav.grp.system",
+    items: [
+      { href: "/admin/jobs", label: "nav.jobs", Icon: ListRestart, roles: ["ADMIN"] },
+      { href: "/admin/settings", label: "nav.settings", Icon: Settings, roles: ["ADMIN"] },
+    ],
+  },
 ];
 const CREATE: Item[] = [
   { href: "/owner/inventory?new=1", label: "inv.new", Icon: Boxes },
@@ -166,7 +173,7 @@ export function Shell({ children }: { children: ReactNode }) {
               {!onAdmin && member && <CreateMenu />}
               <ProfileMenu user={user} org={member?.organizationName} role={member?.role} owner={!!member} admin={onAdmin} profileHref={profileHref} align="end">
                 <button type="button" aria-label={t("nav.account")} className="flex items-center gap-2 rounded-full p-1 pe-1 hover:bg-canvas sm:pe-3">
-                  <UserAvatar name={user.name} />
+                  <UserAvatar avatar={user.avatar} name={user.name} />
                   <span className="hidden min-w-0 text-start leading-tight sm:block">
                     <span className="block max-w-36 truncate text-sm font-semibold">{user.name}</span>
                     <span className="block max-w-36 truncate text-xs text-muted">{onAdmin ? roleLine(user) : member ? t(`role.${member.role}` as MessageKey) : user.email}</span>
@@ -187,10 +194,10 @@ export function Shell({ children }: { children: ReactNode }) {
 
 const roleLine = (u: MeResponse) => u.platformRoles.map((r) => r[0] + r.slice(1).toLowerCase()).join(" · ");
 
-function UserAvatar({ name, dark }: { name: string; dark?: boolean }) {
+function UserAvatar({ name, dark, avatar }: { avatar?: string | null; name: string; dark?: boolean }) {
   return (
     <span aria-hidden className={`grid size-9 shrink-0 place-items-center rounded-full font-heading text-sm font-bold ${dark ? "bg-[#6fdab4] text-[#06281f]" : "bg-gradient-to-br from-primary to-[#0b3d2e] text-primary-fg"}`}>
-      {Array.from(name.trim())[0]?.toUpperCase()}
+      {avatar ? <Image unoptimized src={avatar} alt="" width={36} height={36} className="size-9 rounded-full object-cover" /> : Array.from(name.trim())[0]?.toUpperCase()}
     </span>
   );
 }
@@ -276,7 +283,7 @@ function SidebarBody({ mini, profileHref, groups, isActive, counts, user, admin,
       <div className="border-t border-white/[.07] p-3">
         <ProfileMenu user={user} org={org} role={role} owner={owner} admin={admin} profileHref={profileHref} side="top" align="start">
           <button type="button" aria-label={t("nav.account")} className={`flex w-full items-center gap-3 rounded-xl text-start transition-colors hover:bg-white/[.06] ${mini ? "justify-center p-1.5" : "p-2"}`}>
-            <UserAvatar name={user.name} dark />
+            <UserAvatar avatar={user.avatar} name={user.name} dark />
             {!mini && (
               <>
                 <span className="min-w-0 flex-1 leading-tight">
@@ -314,7 +321,7 @@ function ProfileMenu({ user, org, role, owner, admin, profileHref, children, sid
       <Dropdown.Portal>
         <Dropdown.Content side={side} align={align} sideOffset={8} className="rs-menu z-50 w-72">
           <div className="flex items-center gap-3 px-3 pt-2 pb-3">
-            <UserAvatar name={user.name} />
+            <UserAvatar avatar={user.avatar} name={user.name} />
             <div className="min-w-0">
               <p className="truncate text-sm font-bold">{user.name}</p>
               <p className="truncate text-xs text-muted">{user.email}</p>
@@ -324,7 +331,8 @@ function ProfileMenu({ user, org, role, owner, admin, profileHref, children, sid
           <Dropdown.Separator className="h-px bg-line" />
           <div className="py-1.5">
             {item(profileHref, "nav.myProfile", UserRound)}
-            {owner && item("/owner/settings", "nav.settings", Settings)}
+            {admin && user.platformRoles.includes("ADMIN") && item("/admin/settings", "nav.settings", Settings)}
+            {!admin && owner && item("/owner/settings", "nav.settings", Settings)}
             {owner && item("/owner/start", "nav.profile", BadgeCheck)}
             {adminHome?.startsWith("/admin") && !admin && item(adminHome, "nav.consoleAdmin", ShieldCheck)}
             {owner && admin && item("/owner", "nav.consoleOwner", Sun)}

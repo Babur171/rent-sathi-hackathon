@@ -14,7 +14,7 @@ import { Alert, Button, Card, Field, inputStyles, RequiredMark, PageLoading } fr
 import { methodKey, Row } from "@/components/availability";
 import { Stepper } from "@/components/stepper";
 import { Thumb } from "@/components/workspace/thumb";
-import { defaultWin, HOURS, WindowPicker, winRange, type Win } from "@/components/window-picker";
+import { canStart, defaultWin, HOURS, WindowPicker, winRange, type Win } from "@/components/window-picker";
 
 const HOUR = 3_600_000;
 const SLOT_REACH = 18 * HOUR;
@@ -109,7 +109,7 @@ function Checkout() {
   const openAt = useCallback((at: Date) => !f?.openingHours || isOpenAt(f.openingHours, f.closed ?? [], at), [f]);
   const hoursOk = useCallback((w: Win) => {
     const r = winRange(w);
-    return (outbound !== "PICKUP" || openAt(r.start)) && (ret !== "SELF_RETURN" || openAt(r.end));
+    return canStart(w.date, w.hour) && (outbound !== "PICKUP" || openAt(r.start)) && (ret !== "SELF_RETURN" || openAt(r.end));
   }, [openAt, outbound, ret]);
   /** Moves a chosen time onto the first open start time that day, when the branch is closed at it. */
   const fitHours = useCallback((w: Win) => {
@@ -136,7 +136,8 @@ function Checkout() {
     ["line", addr.line], ["area", addr.area], ["city", addr.city], ["contactName", addr.contactName], ["contactPhone", addr.contactPhone],
     ...(outbound === "DELIVERY" ? [["outSlot", outSlot]] : []), ...(ret === "COLLECTION" ? [["retSlot", retSlot]] : []),
   ] as const).filter(([, v]) => !v.trim()).map(([k]) => k as string);
-  const choices = target && me.data && vanReady ? JSON.stringify([target, qty, extras, start, end, outbound, ret, needsVan && addr, outSlot, retSlot]) : null;
+  const timeReady = hoursOk(win);
+  const choices = target && me.data && vanReady && timeReady ? JSON.stringify([target, qty, extras, start, end, outbound, ret, needsVan && addr, outSlot, retSlot]) : null;
   const price = useRef<() => Promise<void>>(undefined);
   // A time from the link (or a switch to pickup) that the branch is closed for moves to the first open time.
   useEffect(() => {
@@ -271,7 +272,7 @@ function Checkout() {
         <div className="space-y-4 [&_legend]:mb-4">
           <WindowPicker step byDay={!!listing.data && !listing.data.hourlyRate} value={win}
             onChange={(w) => { setWin(fitHours(w)); setOutSlot(""); setRetSlot(""); changed(); }}
-            allowHour={f?.openingHours && Object.keys(f.openingHours).length ? (hour) => hoursOk({ ...win, hour }) : undefined}
+            allowHour={(hour) => hoursOk({ ...win, hour })}
             hoursNote={outbound === "PICKUP" && f?.openingHours && Object.keys(f.openingHours).length ? (
               <p className="flex items-center gap-2 text-sm text-muted">
                 <Clock3 size={15} className="shrink-0 text-primary" aria-hidden />
@@ -369,7 +370,7 @@ function Checkout() {
             </div>
           </div>
           <h2 className="font-heading text-lg font-bold">{t("co.summary")}</h2>
-          {!quote && (!err || !vanReady) && <p role="status" className={`text-sm text-muted ${vanReady ? "motion-safe:animate-pulse" : ""}`}>{t(vanReady ? "co.pricing" : "co.priceNeeds")}</p>}
+          {timeReady && !quote && (!err || !vanReady) && <p role="status" className={`text-sm text-muted ${vanReady ? "motion-safe:animate-pulse" : ""}`}>{t(vanReady ? "co.pricing" : "co.priceNeeds")}</p>}
           {err && vanReady && !fe("address") && (
             <Alert tone={err.requote || err.unavailable ? "pending" : "error"}>
               <p>{err.requote ? t("co.requote") : err.message}</p>
@@ -433,13 +434,13 @@ function Checkout() {
               {dueLabel}<bdi>{money(quote.totalDue)}</bdi>
             </p>}
             {quote && !expired
-              ? <Button size="large" className="w-full" disabled={busy} onClick={() => {
+              ? <Button size="large" className="w-full" disabled={busy || !timeReady} onClick={() => {
                 // Not ticked yet: take them to the box instead of showing a dead button.
                 if (accepted) return void reserve();
                 policy.current?.scrollIntoView({ block: "center" });
                 policy.current?.focus();
               }}>{busy ? t("common.loading") : t(onPickup ? "co.confirm" : "co.reserve")}</Button>
-              : <Button size="large" className="w-full" disabled={busy} onClick={askPrice}>{busy ? t("common.loading") : t("co.getQuote")}</Button>}
+              : <Button size="large" className="w-full" disabled={busy || !timeReady} onClick={askPrice}>{busy ? t("common.loading") : t("co.getQuote")}</Button>}
           </div>
           <p className="flex items-start gap-2 text-xs text-muted"><LockKeyhole size={14} className="mt-0.5 shrink-0" aria-hidden />{t("co.invoiceNote")}</p>
         </Card>
