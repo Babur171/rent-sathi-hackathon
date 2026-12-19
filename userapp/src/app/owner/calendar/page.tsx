@@ -264,7 +264,7 @@ function Calendar() {
             </dl>
             {picked.booking && <Button asChild size="large" className="w-full"><Link href={`/owner/orders/${picked.booking.id}`}>{t("td.a.OPEN")}<ArrowUpRight size={17} className="rtl:-scale-x-100" aria-hidden /></Link></Button>}
             {!picked.booking && (picked.state === "MAINTENANCE" || picked.state === "BLOCKED") && (
-              <><p className="text-sm text-muted">{t("cal.removeConfirm")}</p><Button variant="danger" size="large" className="w-full" disabled={unblock.isPending} onClick={() => unblock.mutate(picked.id)}>{t("cal.remove")}</Button></>
+              <><p className="text-sm text-muted">{t("cal.removeConfirm")}</p><Button variant="danger" size="large" className="w-full" loading={unblock.isPending} onClick={() => unblock.mutate(picked.id)}>{t("cal.remove")}</Button></>
             )}
             {unblock.isError && <Alert tone="error">{unblock.error.message}</Alert>}
           </div>
@@ -362,8 +362,8 @@ function BlockForm({ units, defaultDate, unitId, onDone }: { units: Unit[]; defa
         </Alert>
       ))}
       <div className="flex gap-2">
-        <Button variant="ghost" onClick={() => go(true)} disabled={submit.isPending}>{t("cal.check")}</Button>
-        <Button onClick={() => go(false)} disabled={submit.isPending || !result?.ok}>{t("cal.save")}</Button>
+        <Button variant="ghost" onClick={() => go(true)} disabled={submit.isPending} loading={submit.isPending && submit.variables === true}>{t("cal.check")}</Button>
+        <Button onClick={() => go(false)} disabled={submit.isPending || !result?.ok} loading={submit.isPending && submit.variables === false}>{t("cal.save")}</Button>
       </div>
     </div>
   );

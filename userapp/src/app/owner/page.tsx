@@ -1,10 +1,11 @@
 "use client";
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowDownLeft, ArrowUpRight, CircleCheckBig, Truck } from "lucide-react";
+import { ArrowDownLeft, ArrowRight, ArrowUpRight, Boxes, CalendarClock, CircleCheckBig, Flame, Hourglass, PackageOpen, Truck } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useI18n } from "@/components/i18n-provider";
-import { dailyEarnings, EarningsChart } from "@/components/workspace/earnings";
+import { dailyEarnings, EarningsArea } from "@/components/workspace/earnings";
+import { EmptyState, Panel, Segmented, StatCard, type Tone } from "@/components/workspace/kit";
 import { TaskCard } from "@/components/workspace/order-row";
 import { Thumb } from "@/components/workspace/thumb";
 import { WorkspaceHead } from "@/components/workspace/workspace-heading";
@@ -15,6 +16,13 @@ import { addDays, periodRange, pkToday, scopeQuery, type Metrics, type Period, t
 import { bucketOf, byUrgency, dayLabel, isLate, pkClock, pkDayOf, useOpenOrders, type Bucket, type Order } from "@/lib/tasks";
 
 const TABS = ["now", "upcoming", "out", "waiting"] as const satisfies readonly Bucket[];
+
+const KPI: Record<(typeof TABS)[number], { Icon: typeof Flame; tone: Tone }> = {
+  now: { Icon: Flame, tone: "red" },
+  upcoming: { Icon: CalendarClock, tone: "blue" },
+  out: { Icon: PackageOpen, tone: "primary" },
+  waiting: { Icon: Hourglass, tone: "amber" },
+};
 
 /** The owner's home: what needs doing, the week ahead, then how the business is going. */
 export default function TodayPage() {
@@ -34,8 +42,8 @@ export default function TodayPage() {
   const list = groups[tab];
 
   return (
-    <div className="rs-page">
-      <WorkspaceHead title={t("td.today")}
+    <div className="rs-page space-y-6">
+      <WorkspaceHead eyebrow={org.name} title={t("td.today")}
         intro={open.isSuccess && (groups.now.length ? `${fmt(t(groups.now.length === 1 ? "td.todo1" : "td.todo"), { n: groups.now.length })}${late ? ` ${fmt(t("td.lateCount"), { n: late })}` : ""}` : t("td.clear"))}>
         {org.branches.length > 1 && (
           <select aria-label={t("ov.branch")} className="rs-select" value={branchId} onChange={(e) => setBranchId(e.target.value)}>
@@ -45,28 +53,31 @@ export default function TodayPage() {
         )}
       </WorkspaceHead>
 
-      <div className="rs-today">
-        <div className="min-w-0 space-y-12">
-          <section aria-label={t("td.jobs")}>
-            <div role="group" aria-label={t("td.jobs")} className="rs-strip mb-4">
-              {TABS.map((k) => (
-                <button key={k} type="button" className="rs-chip" aria-pressed={tab === k} onClick={() => setPicked(k)}>
-                  {t(`td.tab.${k}`)} <span className="tabular-nums opacity-80">{groups[k].length}</span>
-                </button>
-              ))}
-            </div>
+      <div role="group" aria-label={t("td.jobs")} className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+        {TABS.map((k) => {
+          const { Icon, tone } = KPI[k];
+          return (
+            <StatCard key={k} icon={Icon} tone={tone} label={t(`td.tab.${k}`)} value={open.isSuccess ? groups[k].length : "—"} active={tab === k} onClick={() => setPicked(k)}
+              hint={k === "now" && late ? <span className="font-semibold text-danger">{fmt(t("td.kpi.late"), { n: late })}</span> : t(`td.kpi.${k}`)} />
+          );
+        })}
+      </div>
+
+      <div className="grid items-start gap-6 xl:grid-cols-3">
+        <div className="min-w-0 space-y-6 xl:col-span-2">
+          <Panel id="jobs" title={t(`td.tab.${tab}`)} description={t(`td.kpi.${tab}`)}
+            actions={<Link href={`/owner/orders?tab=${tab}`} className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline">{t("ov.seeOrders")}<ArrowRight size={15} className="rtl:-scale-x-100" aria-hidden /></Link>}>
             {open.isError && <Alert tone="error">{open.error.message} <Button variant="ghost" onClick={() => open.refetch()}>{t("common.retry")}</Button></Alert>}
             {open.isPending && <PageLoading label={t("common.loading")} />}
-            {open.isSuccess && !list.length && (
-              <div className="rs-quiet"><CircleCheckBig size={26} strokeWidth={1.7} aria-hidden /><p>{t(tab === "now" ? "td.clearLong" : "td.noneHere")}</p></div>
-            )}
+            {open.isSuccess && !list.length && <EmptyState icon={CircleCheckBig} title={t(tab === "now" ? "td.clear" : "td.noneHere")} hint={tab === "now" ? t("td.clearLong") : undefined} />}
             <ul className="grid gap-3">{list.map((o) => <li key={o.id}><TaskCard order={o} /></li>)}</ul>
-          </section>
-          {open.isSuccess && <Week orders={orders} />}
+          </Panel>
           <VanRuns organizationId={org.id} />
         </div>
         <Business organizationId={org.id} branchId={branchId} owner={org.role === "OWNER"} />
       </div>
+
+      {open.isSuccess && <Week orders={orders} />}
     </div>
   );
 }
@@ -80,11 +91,8 @@ function Week({ orders }: { orders: Order[] }) {
     ...(["CONFIRMED", "READY", "ACTIVE"].includes(o.status) ? [{ o, at: o.endAt, out: false }] : []),
   ]).sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
   return (
-    <section aria-labelledby="week">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <h2 id="week" className="rs-section-title mb-0!">{t("td.week")}</h2>
-        <Link href="/owner/calendar" className="inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4">{t("td.openCalendar")}</Link>
-      </div>
+    <Panel id="week" title={t("td.week")}
+      actions={<Link href="/owner/calendar" className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline">{t("td.openCalendar")}<ArrowRight size={15} className="rtl:-scale-x-100" aria-hidden /></Link>}>
       <ol className="rs-week">
         {Array.from({ length: 7 }, (_, i) => addDays(today, i)).map((day, i) => {
           const list = moves.filter((m) => pkDayOf(m.at) === day);
@@ -110,7 +118,7 @@ function Week({ orders }: { orders: Order[] }) {
           );
         })}
       </ol>
-    </section>
+    </Panel>
   );
 }
 
@@ -121,9 +129,8 @@ function VanRuns({ organizationId }: { organizationId: string }) {
   if (van.isError) return <Alert tone="error">{van.error.message} <Button variant="ghost" onClick={() => van.refetch()}>{t("common.retry")}</Button></Alert>;
   if (!van.data?.items.length) return null;
   return (
-    <section aria-labelledby="van">
-      <h2 id="van" className="rs-section-title">{t("ov.van")}</h2>
-      <ul className="divide-y divide-line border-y border-line">
+    <Panel id="van" title={t("ov.van")} bodyClassName="px-5">
+      <ul className="divide-y divide-line">
         {van.data.items.map((x) => (
           <li key={x.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-3 text-sm">
             <Truck size={18} className="text-muted" aria-hidden />
@@ -133,7 +140,7 @@ function VanRuns({ organizationId }: { organizationId: string }) {
           </li>
         ))}
       </ul>
-    </section>
+    </Panel>
   );
 }
 
@@ -150,37 +157,31 @@ function Business({ organizationId, branchId, owner }: { organizationId: string;
   const units = m.data?.units;
   const busy = units ? Math.max(0, units.total - units.availableNow - units.inRepair) : 0;
   return (
-    <aside className="min-w-0 space-y-5">
-      <section className="rs-side" aria-labelledby="earned">
-        <div className="flex items-center justify-between gap-2">
-          <h2 id="earned" className="font-bold">{t("td.earned")}</h2>
-          <select aria-label={t("ov.period")} className="rs-select rs-select-quiet" value={period} onChange={(e) => setPeriod(e.target.value as Period)}>
-            {PERIODS.map((p) => <option key={p} value={p}>{t(`ov.${p}` as "ov.p7")}</option>)}
-          </select>
-        </div>
+    <aside className="min-w-0 space-y-6">
+      <Panel id="earned" title={t("td.earned")} description={t("ov.earningsHint")}
+        actions={<Segmented label={t("ov.period")} value={period} onChange={setPeriod} items={PERIODS.map((p) => ({ key: p, label: t(`ov.${p}` as "ov.p7") }))} />}>
         {(m.isError || s.isError) && <Alert tone="error">{(m.error ?? s.error)!.message}</Alert>}
-        <p className="mt-1 mb-6 font-heading text-4xl font-extrabold tracking-tight tabular-nums"><bdi>{m.data ? money(m.data.netEarnings) : "—"}</bdi></p>
-        {s.data && <EarningsChart days={dailyEarnings(s.data.lines, pkDayOf(range.from), pkToday())} />}
+        <p className="font-heading text-3xl font-extrabold tracking-tight tabular-nums"><bdi>{m.data ? money(m.data.netEarnings) : "—"}</bdi></p>
+        <div className="mt-4">{s.data ? <EarningsArea days={dailyEarnings(s.data.lines, pkDayOf(range.from), pkToday())} height={180} /> : <span className="block h-[180px] animate-pulse rounded-xl bg-canvas" />}</div>
         {owner && m.data?.pendingPayouts != null && (
-          <p className="mt-5 flex justify-between gap-3 border-t border-line pt-4 text-sm"><span className="text-muted">{t("ov.pending")}</span><strong><bdi>{money(m.data.pendingPayouts)}</bdi></strong></p>
+          <p className="mt-4 flex justify-between gap-3 border-t border-line pt-4 text-sm"><span className="text-muted">{t("ov.pending")}</span><strong className="tabular-nums"><bdi>{money(m.data.pendingPayouts)}</bdi></strong></p>
         )}
-        <Link href="/owner/finance" className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4">{t("td.seeMoney")}</Link>
-      </section>
+        <Link href="/owner/finance" className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline">{t("td.seeMoney")}<ArrowRight size={15} className="rtl:-scale-x-100" aria-hidden /></Link>
+      </Panel>
 
       {units && (
-        <section className="rs-side" aria-labelledby="stock">
-          <h2 id="stock" className="font-bold">{t("td.stock")}</h2>
-          <p className="mt-1 font-heading text-2xl font-extrabold tracking-tight">{fmt(t("td.stockFree"), { n: units.availableNow, of: units.total })}</p>
-          <div aria-hidden className="my-4 flex h-3 gap-0.5">
-            {([["bg-primary", units.availableNow], ["bg-info", busy], ["bg-highlight", units.inRepair]] as const).map(([c, n]) => n > 0 && <span key={c} className={`rounded-sm first:rounded-s-full last:rounded-e-full ${c}`} style={{ flexGrow: n }} />)}
+        <Panel id="stock" title={t("td.stock")} actions={<Boxes size={18} className="text-muted" aria-hidden />}>
+          <p className="font-heading text-2xl font-extrabold tracking-tight">{fmt(t("td.stockFree"), { n: units.availableNow, of: units.total })}</p>
+          <div aria-hidden className="my-4 flex h-2.5 gap-0.5 overflow-hidden rounded-full bg-canvas">
+            {([["bg-primary", units.availableNow], ["bg-info", busy], ["bg-highlight", units.inRepair]] as const).map(([c, n]) => n > 0 && <span key={c} className={c} style={{ flexGrow: n }} />)}
           </div>
-          <dl className="grid gap-2 text-sm">
+          <dl className="grid gap-2.5 text-sm">
             {([["bg-primary", "td.st.free", units.availableNow], ["bg-info", "td.st.busy", busy], ["bg-highlight", "td.st.repair", units.inRepair]] as const).map(([c, k, n]) => (
               <div key={k} className="flex items-center gap-2"><span aria-hidden className={`size-2.5 rounded-full ${c}`} /><dt className="text-muted">{t(k)}</dt><dd className="ms-auto font-bold tabular-nums">{n}</dd></div>
             ))}
           </dl>
           {m.data?.utilization != null && <p className="mt-4 border-t border-line pt-4 text-sm text-muted">{fmt(t("td.util"), { n: Math.round(m.data.utilization * 100) })}</p>}
-        </section>
+        </Panel>
       )}
     </aside>
   );

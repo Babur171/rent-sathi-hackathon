@@ -1,4 +1,5 @@
 "use client";
+import { Package } from "lucide-react";
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
@@ -60,15 +61,15 @@ export function Checklists({ b }: { b: BookingView }) {
   };
 
   return (
-    <Card className="space-y-4">
+    <Card className="space-y-4 rounded-3xl">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="font-bold">{t("cu.units")}</h2>
+        <h2 className="font-heading text-lg font-bold">{t("cu.units")}</h2>
         {c.outstanding > 0 && b.status === "ACTIVE" && <span className="text-sm text-pending">{fmt(t("cu.outstanding"), { n: c.outstanding })}</span>}
       </div>
-      <ul className="divide-y divide-line text-sm">
+      <ul className="grid gap-2 text-sm sm:grid-cols-2">
         {c.units.map((u) => (
-          <li key={u.unitId} className="flex items-center justify-between gap-2 py-2.5">
-            <bdi className="font-semibold">{u.assetTag}</bdi>
+          <li key={u.unitId} className="flex items-center justify-between gap-2 rounded-2xl border border-line bg-canvas px-3.5 py-3">
+            <span className="flex min-w-0 items-center gap-2.5"><span className="grid size-8 shrink-0 place-items-center rounded-lg bg-surface text-primary shadow-card"><Package size={15} aria-hidden /></span><bdi className="truncate font-mono text-xs font-semibold">{u.assetTag}</bdi></span>
             <Pill className="bg-accent text-primary">{t(`cu.unit.${u.state}` as MessageKey)}</Pill>
           </li>
         ))}

@@ -108,3 +108,62 @@ admin.post("/admin/listings/:id/decision", async (req, res) => {
   });
   res.json(updated);
 });
+
+// ---------- Overview (admin home: KPIs, trend and recent activity) ----------
+
+const LIVE = ["CONFIRMED", "READY", "ACTIVE", "INSPECTION", "DISPUTED", "SETTLING", "COMPLETED"] as const;
+const DAY = 86_400_000;
+/** Day key in Pakistan time (UTC+5, no DST). */
+const pkDay = (d: Date) => new Date(d.getTime() + 5 * 3_600_000).toISOString().slice(0, 10);
+
+admin.get("/admin/overview", async (req, res) => {
+  const days = Math.min(90, Math.max(7, Number(req.query.days) || 30));
+  const now = new Date();
+  const since = new Date(now.getTime() - days * DAY);
+  const prevSince = new Date(since.getTime() - days * DAY);
+
+  const [users, owners, renters, orgs, pendingOrgs, listings, inReview, bookingsAll, byStatus, recent, period, prev, newUsers, prevUsers, topOrgs] = await Promise.all([
+    prisma.user.count(),
+    prisma.user.count({ where: { accountType: "OWNER" } }),
+    prisma.user.count({ where: { accountType: "USER" } }),
+    prisma.organization.count({ where: { approvalStatus: "APPROVED" } }),
+    prisma.organization.count({ where: { approvalStatus: "SUBMITTED" } }),
+    prisma.listing.count({ where: { status: "PUBLISHED" } }),
+    prisma.listing.count({ where: { status: "IN_REVIEW" } }),
+    prisma.booking.count(),
+    prisma.booking.groupBy({ by: ["status"], _count: { _all: true } }),
+    prisma.booking.findMany({
+      orderBy: { createdAt: "desc" }, take: 8,
+      select: { id: true, reference: true, status: true, total: true, paymentMethod: true, createdAt: true, startAt: true,
+        renter: { select: { name: true, email: true } }, organization: { select: { name: true } } },
+    }),
+    prisma.booking.findMany({ where: { createdAt: { gte: since } }, select: { createdAt: true, total: true, status: true } }),
+    prisma.booking.findMany({ where: { createdAt: { gte: prevSince, lt: since } }, select: { total: true, status: true } }),
+    prisma.user.count({ where: { createdAt: { gte: since } } }),
+    prisma.user.count({ where: { createdAt: { gte: prevSince, lt: since } } }),
+    prisma.booking.groupBy({ by: ["organizationId"], where: { createdAt: { gte: since }, status: { in: [...LIVE] } }, _sum: { total: true }, _count: { _all: true }, orderBy: { _sum: { total: "desc" } }, take: 5 }),
+  ]);
+
+  const live = (s: string) => (LIVE as readonly string[]).includes(s);
+  const series = new Map<string, { day: string; bookings: number; revenue: number }>();
+  for (let i = days - 1; i >= 0; i--) { const d = pkDay(new Date(now.getTime() - i * DAY)); series.set(d, { day: d, bookings: 0, revenue: 0 }); }
+  for (const b of period) {
+    const row = series.get(pkDay(b.createdAt));
+    if (!row) continue;
+    row.bookings += 1;
+    if (live(b.status)) row.revenue += b.total;
+  }
+  const gmv = period.filter((b) => live(b.status)).reduce((s, b) => s + b.total, 0);
+  const prevGmv = prev.filter((b) => live(b.status)).reduce((s, b) => s + b.total, 0);
+  const orgNames = await prisma.organization.findMany({ where: { id: { in: topOrgs.map((o) => o.organizationId) } }, select: { id: true, name: true } });
+
+  res.json({
+    days,
+    totals: { users, owners, renters, organizations: orgs, pendingOrganizations: pendingOrgs, listings, listingsInReview: inReview, bookings: bookingsAll },
+    period: { gmv, prevGmv, bookings: period.length, prevBookings: prev.length, newUsers, prevUsers },
+    series: [...series.values()],
+    byStatus: byStatus.map((s) => ({ status: s.status, count: s._count._all })),
+    topSuppliers: topOrgs.map((o) => ({ id: o.organizationId, name: orgNames.find((n) => n.id === o.organizationId)?.name ?? "—", revenue: o._sum.total ?? 0, bookings: o._count._all })),
+    recent,
+  });
+});

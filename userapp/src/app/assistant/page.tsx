@@ -307,7 +307,7 @@ const speakText = (value: string) => {
     mutationFn: (helpful: boolean) => api(`/recommendations/${r!.eventId}/feedback`, { method: "POST", body: JSON.stringify({ helpful }) }),
   });
   const clicked = (id: string) => {
-    if (r?.eventId) api(`/recommendations/${r.eventId}/feedback`, { method: "POST", body: JSON.stringify({ clickedId: id }), keepalive: true }).catch(() => {});
+    if (r?.eventId) api(`/recommendations/${r.eventId}/feedback`, { method: "POST", body: JSON.stringify({ clickedId: id }), keepalive: true, toast: false }).catch(() => {});
   };
 
   return (
@@ -399,8 +399,8 @@ const speakText = (value: string) => {
           {feedback.isSuccess ? <p className="text-muted">{t("asst.thanks")}</p> : (
             <>
               <span>{t("asst.helpful")}</span>
-              <Button variant="ghost" disabled={feedback.isPending} onClick={() => feedback.mutate(true)}>{t("asst.yes")}</Button>
-              <Button variant="ghost" disabled={feedback.isPending} onClick={() => feedback.mutate(false)}>{t("asst.no")}</Button>
+              <Button variant="ghost" disabled={feedback.isPending} loading={feedback.isPending && feedback.variables === true} onClick={() => feedback.mutate(true)}>{t("asst.yes")}</Button>
+              <Button variant="ghost" disabled={feedback.isPending} loading={feedback.isPending && feedback.variables === false} onClick={() => feedback.mutate(false)}>{t("asst.no")}</Button>
             </>
           )}
         </div>
@@ -467,7 +467,7 @@ const speakText = (value: string) => {
             aria-label={isListening ? "Stop recording" : "Start recording"}
           />
         </Button>
-        <Button type="submit" disabled={!text.trim() || ask.isPending}><Send size={16} className="rtl:-scale-x-100" aria-hidden />{t("asst.send")}</Button>
+        <Button type="submit" disabled={!text.trim()} loading={ask.isPending}><Send size={16} className="rtl:-scale-x-100" aria-hidden />{t("asst.send")}</Button>
       </form>
       <div ref={endRef} />
       <Link href="/search" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-primary hover:underline">

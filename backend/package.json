@@ -17,6 +17,7 @@
     "db:seed": "tsx --env-file=../.env prisma/seed.ts",
     "db:studio": "dotenv -e ../.env -- prisma studio",
     "db:start": "tsx scripts/db-server.ts",
+    "dev:db": "tsx scripts/db-server.ts",
     "start": "node --enable-source-maps --env-file-if-exists=../.env dist/server.js",
     "start:worker": "node --enable-source-maps --env-file-if-exists=../.env dist/worker.js",
     "db:backup": "dotenv -e ../.env -- scripts/backup.sh",
