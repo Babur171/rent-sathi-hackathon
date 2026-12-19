@@ -117,3 +117,8 @@
 [data-sonner-toast].foundation-toast[data-type="error"] [data-icon] { color: var(--rs-danger); }
 [data-sonner-toast].foundation-toast[data-type="loading"] [data-icon] { color: var(--rs-primary); }
 [data-sonner-toast].foundation-toast [data-close-button] { background: var(--rs-surface); border-color: var(--rs-line); color: var(--rs-muted); }
+
+.rs-assistant-chat { height: max(24rem, calc(100dvh - 10rem - env(safe-area-inset-bottom))); }
+@media (min-width: 768px) {
+  .rs-assistant-chat { height: max(26rem, calc(100dvh - 8.5rem)); }
+}

@@ -10,10 +10,9 @@ import { useState } from "react";
 import { useI18n } from "./i18n-provider";
 import { ThemeSwitch } from "./theme-switch";
 import { LanguageSwitch } from "./language-switch";
-import { LocationPicker } from "./location-picker";
+import { LocationDropdown } from "./location-picker";
 import { placeParams, usePlace } from "./place-provider";
 import { marketNav, marketSection } from "./market-nav";
-import { Sheet } from "./ui/sheet";
 import { api } from "@/lib/api";
 import { useMe, workspaceHome } from "@/lib/auth";
 import { useFavorites } from "@/lib/favorites";
@@ -72,7 +71,6 @@ function HeaderNavigation() {
   const action = useBarAction();
   const signedInFavorites = useFavorites(!!useMe().data);
   const savedCount = signedInFavorites.data?.items.length ?? 0;
-  const [cityOpen, setCityOpen] = useState(false);
   const path = usePathname();
   const router = useRouter();
   const active = marketSection(path);
@@ -92,26 +90,22 @@ function HeaderNavigation() {
         ))}
       </div></nav>
       <div className="flex shrink-0 items-center gap-1">
-        <Sheet open={cityOpen} onOpenChange={setCityOpen} title={t("search.city")} closeLabel={t("common.close")}
-          trigger={
+        <LocationDropdown value={place} onChange={next => {
+          choosePlace(next);
+          if (path === "/search") {
+            const filters = new URLSearchParams(window.location.search);
+            for (const key of ["city", "lat", "lng", "radiusKm"]) filters.delete(key);
+            placeParams(next).forEach((value, key) => filters.set(key, value));
+            router.replace(filters.size ? `/search?${filters}` : "/search", { scroll: false });
+          }
+        }}>
             <button type="button" aria-label={`${t("search.city")}: ${location}`} title={location}
               className="flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-full border border-line/80 bg-canvas/70 px-2 text-sm font-semibold hover:bg-accent xl:px-3.5">
               <MapPin size={17} className="shrink-0 text-primary" aria-hidden />
               <span className="hidden max-w-28 truncate sm:inline lg:hidden xl:inline">{location}</span>
               <ChevronDown size={13} className="hidden shrink-0 xl:block" aria-hidden />
             </button>
-          }>
-          <LocationPicker value={place} onChange={(next) => {
-            choosePlace(next);
-            setCityOpen(false);
-            if (path === "/search") {
-              const filters = new URLSearchParams(window.location.search);
-              for (const key of ["city", "lat", "lng", "radiusKm"]) filters.delete(key);
-              placeParams(next).forEach((value, key) => filters.set(key, value));
-              router.replace(filters.size ? `/search?${filters}` : "/search", { scroll: false });
-            }
-          }} />
-        </Sheet>
+        </LocationDropdown>
         {action && <Link href={action.href} className="hidden min-h-11 items-center gap-1.5 rounded-full bg-secondary px-4 text-sm font-semibold whitespace-nowrap text-secondary-fg transition hover:opacity-90 lg:inline-flex"><action.Icon size={16} aria-hidden />{action.label}</Link>}
         <Link href="/saved" aria-label={savedCount ? `${t("nav.saved")} (${savedCount})` : t("nav.saved")} aria-current={active === "/saved" ? "page" : undefined}
           className={`relative hidden size-11 shrink-0 place-items-center rounded-full border transition lg:grid ${active === "/saved" ? "border-primary/30 bg-accent text-primary" : "border-line/80 bg-canvas/70 text-ink hover:border-primary/30 hover:bg-accent hover:text-primary"}`}>

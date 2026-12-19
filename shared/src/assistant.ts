@@ -5,7 +5,9 @@ import { CITIES } from "./cities";
 
 export interface ParsedRequest {
   terms: string[];
+  singleChoice?: boolean;
   city?: string;
+  cityRequests?: { slug: string; count?: number }[];
   /** Days from today in Pakistan time: 0 today, 1 tomorrow, 2 day after. */
   dayOffset?: number;
   /** Start time, 24-hour clock, Pakistan time. */
@@ -108,6 +110,48 @@ export function parseRequest(input: string): ParsedRequest {
   consume(/ (tomorrow|kal|kl|کل)(?= )/g, () => { out.dayOffset = 1; });
   consume(/ (today|aaj|aj|tonight|آج)(?= )/g, () => { out.dayOffset = 0; });
 
+  // Associate quantities with each city before bare numbers can be read as times.
+  const requests: NonNullable<ParsedRequest["cityRequests"]> = [];
+  let quantityIndex: number | undefined;
+  const words = s.split(" ");
+  for (let i = 0; i < words.length; i++) {
+    const word = words[i]!;
+    const city = CITIES.find(c => c.slug === word || c.nameUr === word ||
+      (c.slug === "islamabad" && word === "اسلام" && words[i + 1] === "آباد") ||
+      (c.slug === "bahawalpur" && ["bahwalpur", "bahwlpur"].includes(word)));
+    if (city) {
+      const count = quantityIndex === undefined ? undefined : num(words[quantityIndex]!);
+      if (quantityIndex !== undefined && count !== 1) words[quantityIndex] = "";
+      if (!requests.some(r => r.slug === city.slug)) requests.push({ slug: city.slug, count });
+      words[i] = "";
+      if (word === "اسلام") words[++i] = "";
+      quantityIndex = undefined;
+      continue;
+    }
+    const n = num(word);
+    if (n && Number.isInteger(n) && n <= 50 && !/^(am|pm|baje|bajay|bje|bjy|بجے)$/.test(words[i + 1] ?? "")) {
+      quantityIndex = i;
+    }
+  }
+  if (requests.length) {
+    out.city = requests[0]!.slug;
+    out.cityRequests = requests;
+    s = words.join(" ");
+    if (requests.length > 1) {
+      s = s.replace(/ (?:now|give|that|each|should|one|ek|aik|ایک|1(?! (?:am|pm|baje|بجے)))(?= )/g, " ");
+      out.singleChoice = false;
+    }
+  }
+
+  // Resolve recommendation count after durations, before a bare "1" can become 1 pm.
+  if (/(?:^| )(?:one|single|ek|aik|ایک)(?= |$)| (?:just|only|top|sirf|صرف) 1(?= )| 1 (?=projector|camera|speaker|drill|option|result)| (?:the best|best match|سب سے بہترین) /.test(s)) {
+    out.singleChoice = true;
+    s = s.replace(/ (?:one|single|1(?! (?:am|pm|baje|بجے))|best|only|just|said|out|these|those|them|among|which|can|you|give|suggest|options?|results?|pick|choose|recommend|show|which|top|match|ek|aik|sirf|bas|behtareen|ایک|صرف|بہترین|ان|بس)(?= )/g, " ");
+  } else if (/ (?:more options|show all|show more|all options|مزید) /.test(s)) {
+    out.singleChoice = false;
+    s = s.replace(/ (?:more|options|show|all|مزید)(?= )/g, " ");
+  }
+
   // --- Time of day ---
   let period: "am" | "pm" | undefined;
   consume(/ (subah|subha|morning|صبح)(?= )/g, () => { period = "am"; });
@@ -128,13 +172,6 @@ export function parseRequest(input: string): ParsedRequest {
   if (/ (delivery|deliver|ghar par|ghar pe|home delivery|ڈیلیوری|گھر)(?= )/.test(s)) out.delivery = true;
   else if (/ (pickup|pick up|khud le|self pickup|خود)(?= )/.test(s)) out.delivery = false;
   s = s.replace(/ (delivery|deliver|ghar|home|pickup|pick|ڈیلیوری|گھر|خود)(?= )/g, " ");
-
-  // --- City ---
-  for (const c of CITIES) {
-    const names = [c.nameEn.toLowerCase(), c.nameUr, c.slug];
-    const hit = names.find((n) => s.includes(` ${n} `));
-    if (hit) { out.city = c.slug; s = s.replace(` ${hit} `, " "); break; }
-  }
 
   // --- Remaining words are what the renter needs ---
   out.terms = [...new Set(s.split(" ").filter((w) => w.length >= 2 && !STOPWORDS.has(w) && !/^\d+$/.test(w)))].slice(0, 8);
