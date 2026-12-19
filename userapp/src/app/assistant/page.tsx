@@ -15,7 +15,11 @@ import { Alert, Button, Card } from "@/components/ui";
 import type { MessageKey } from "@/i18n/messages";
 
 type Answers = { depositIncluded?: boolean; skip: AskKey[] };
-type Bubble = { from: "me" | "bot"; text: string };
+type Bubble = {
+  from: "me" | "bot";
+  text: string;
+  response?: RecommendResponse;
+};
 
 type SpeechRecognitionResult = { results: ArrayLike<ArrayLike<{ transcript: string }>> };
 type BrowserSpeechRecognition = {
@@ -199,11 +203,13 @@ export default function AssistantPage() {
           });
 
           if (response.transcript?.trim()) {
-            setText(
-              [originalText, response.transcript.trim()]
-                .filter(Boolean)
-                .join(" "),
-            );
+            const combinedText = [
+              originalText,
+              response.transcript.trim(),
+            ].filter(Boolean).join(" ");
+          
+            setText("");
+            send(combinedText);
           }
         } catch (error) {
           console.error("Audio transcription error:", error);
@@ -266,12 +272,17 @@ const speakText = (value: string) => {
       api<RecommendResponse>("/recommendations", { method: "POST", body: JSON.stringify({ ...body, ...place }) }),
     onSuccess: (r) => {
       const clarificationText = r.clarification;
-
+    
       if (typeof clarificationText === "string" && clarificationText.trim().length > 0) {
         setBubbles((b) => [...b, { from: "bot", text: clarificationText }]);
-      } else if (r.ask) {
-        setBubbles((b) => [...b, { from: "bot", text: t(`asst.ask.${r.ask}` as MessageKey) }]);
       }
+    
+      if (r.ask) {
+        setBubbles((b) => [...b, { from: "bot", text: t(`asst.ask.${r.ask}` as MessageKey) }]);
+      } else {
+        setBubbles((b) => [...b, { from: "bot", text: "", response: r }]);
+      }
+    
       feedback.reset();
     },
   });
@@ -319,15 +330,53 @@ const speakText = (value: string) => {
 
       <ol className="space-y-2" aria-live="polite">
         {bubbles.map((b, i) => (
-          <li key={i} className={`flex ${b.from === "me" ? "justify-end" : "justify-start"}`}>
-            <div className={`flex max-w-[85%] items-center gap-2 rounded-3xl px-4 py-2.5 ${b.from === "me" ? "rounded-ee-md bg-primary text-primary-fg" : "rounded-es-md border border-line bg-surface"}`}>
-              <p>{b.text}</p>
-              {b.from === "bot" && (
-                <button type="button" onClick={() => speakText(b.text)} aria-label="Listen to response" className={`shrink-0 ${isSpeaking ? "text-primary" : "text-muted"}`}>                  
-                  <Volume2 size={18} />
-                </button>
-              )}
-            </div>
+          <li
+            key={i}
+            className={
+              b.response
+                ? "w-full"
+                : `flex ${b.from === "me" ? "justify-end" : "justify-start"}`
+            }
+          >
+            {b.response ? (
+              <div className="w-full">
+                <Results
+                  r={b.response}
+                  onClick={(id) => {
+                    if (b.response?.eventId) {
+                      api(`/recommendations/${b.response.eventId}/feedback`, {
+                        method: "POST",
+                        body: JSON.stringify({ clickedId: id }),
+                        keepalive: true,
+                      }).catch(() => {});
+                    }
+                  }}
+                />
+                <p className="mt-2 text-xs text-muted">
+                  {t("asst.matcher")}
+                </p>
+              </div>
+            ) : (
+              <div
+                className={`flex max-w-[85%] items-center gap-2 rounded-3xl px-4 py-2.5 ${
+                  b.from === "me"
+                    ? "rounded-ee-md bg-primary text-primary-fg"
+                    : "rounded-es-md border border-line bg-surface"
+                }`}
+              >
+                <p>{b.text}</p>
+                {b.from === "bot" && (
+                  <button
+                    type="button"
+                    onClick={() => speakText(b.text)}
+                    aria-label="Listen to response"
+                    className={`shrink-0 ${isSpeaking ? "text-primary" : "text-muted"}`}
+                  >
+                    <Volume2 size={18} />
+                  </button>
+                )}
+              </div>
+            )}
           </li>
         ))}
       </ol>
@@ -345,8 +394,6 @@ const speakText = (value: string) => {
         </Button>
       )}
 
-      {r && !r.ask && !ask.isPending && <Results r={r} onClick={clicked} />}
-
       {r && !r.ask && !ask.isPending && r.eventId && (
         <div className="flex flex-wrap items-center gap-2 text-sm">
           {feedback.isSuccess ? <p className="text-muted">{t("asst.thanks")}</p> : (
@@ -359,7 +406,6 @@ const speakText = (value: string) => {
         </div>
       )}
       {feedback.isError && <Alert tone="error">{t("asst.error")}</Alert>}
-      {r && !r.ask && <p className="text-xs text-muted">{t("asst.matcher")}</p>}
 
       <form
         className="sticky bottom-[calc(4.6rem+env(safe-area-inset-bottom))] flex gap-2 rounded-full border border-line bg-surface p-2 shadow-lift has-[input:focus-visible]:border-primary md:bottom-4"
@@ -394,7 +440,6 @@ const speakText = (value: string) => {
               ))}
             </div>
           )}
-
           {isTranscribing && (
             <div className="flex h-8 items-center justify-center gap-2 text-sm text-primary">
               <LoaderCircle size={17} className="animate-spin" />
@@ -454,6 +499,17 @@ function Results({ r, onClick }: { r: RecommendResponse; onClick: (id: string) =
         </dl>
         {f.assumedDuration && <p className="text-xs text-muted">{t("asst.assumedDay")}</p>}
       </Card>
+
+      {r.locationFallback && (
+        <Alert tone="pending">
+          <p className="font-medium">
+            No matching listings found in your selected city.
+          </p>
+          <p className="mt-1 text-sm">
+            Here are some available alternatives from other cities.
+          </p>
+        </Alert>
+      )}
 
       {r.results.length === 0 && r.packages.length === 0 && (
         <Alert tone="pending">

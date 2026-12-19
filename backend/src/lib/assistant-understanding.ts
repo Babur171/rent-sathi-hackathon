@@ -18,6 +18,7 @@ export type AssistantUnderstanding = {
   delivery: boolean | null;
   clarification: string | null;
   readyToSearch: boolean;
+  newRequest: boolean;
 };
 
 function parseUnderstanding(raw: string): AssistantUnderstanding | null {
@@ -52,6 +53,7 @@ function parseUnderstanding(raw: string): AssistantUnderstanding | null {
       delivery: typeof data.delivery === "boolean" ? data.delivery : null,
       clarification: typeof data.clarification === "string" ? data.clarification.slice(0, 300) : null,
       readyToSearch: data.readyToSearch === true,
+      newRequest: data.newRequest === true,
     };
   } catch {
     return null;
@@ -76,9 +78,24 @@ export async function understandAssistantMessage(
     const response = await ai.models.generateContent({
       model: "gemini-3.5-flash-lite",
       contents: `
+LANGUAGE RULES:
+- Understand the user's message in any language, including Urdu, Hindi and Roman Urdu.
+- Internally translate the complete request into English before extracting rental details.
+- All extracted item names, category names, requirements and search terms must be in English.
+- Preserve quantities, city names, dates, budget and other details accurately.
+- Never ask the user to translate their message.
+- Return the required JSON only, following the existing schema.
 You are the language understanding engine for RentSathi, a Pakistani equipment rental marketplace.
-
 Understand the renter's complete conversation, not just the latest message.
+
+CONVERSATION CONTEXT RULES:
+- Distinguish a new rental request from a follow-up to the current request.
+- If the user explicitly changes the requested equipment or starts asking for a different rental, treat it as a NEW request.
+- For a new request, ignore all previous request details, including item, quantity, city, budget, dates and duration.
+- If the user changes only the city, replace the previous city with the new city. Do not combine both cities.
+- If the user changes only the quantity, use the latest quantity.
+- Keep previous details only when the user clearly refers to the same ongoing rental request.
+- The latest explicit user instruction always overrides conflicting older information.
 
 Languages:
 - English
@@ -105,7 +122,8 @@ Return ONLY valid JSON with these exact fields:
   "city": string or null,
   "delivery": boolean or null,
   "clarification": string or null,
-  "readyToSearch": boolean
+  "readyToSearch": boolean,
+  "newRequest": false
 }
 
 Available database categories:
@@ -131,9 +149,19 @@ Rules:
 - delivery is true when delivery is requested, false when pickup is requested, otherwise null.
 - clarification is a short, natural follow-up question in the renter's language ONLY if essential information is still unclear. Otherwise null.
 - readyToSearch is true when you understand which equipment is needed well enough to search the real catalog. Missing optional details do not prevent searching.
+SEARCH-FIRST BEHAVIOR:
+- Always try to search as soon as the user provides an equipment item.
+- Do not ask for quantity, date, time, duration, budget or deposit unless absolutely necessary.
+- If the user provides an item and city, set readyToSearch to true immediately.
+- If the user provides only an item, search available listings without asking unnecessary questions.
+- Use sensible defaults for optional rental details.
+- Ask at most one clarification question, and only when the equipment item itself is unclear.
+- Never keep asking questions when useful listings can already be shown.
 - Never invent dates, prices, listings, availability or user preferences.
 - Use null for unknown values and [] for no requirements.
 - Short replies must be interpreted using the full conversation.
+- Set newRequest to true when the latest user message starts a different rental request or replaces the previous equipment request.
+- Set newRequest to false when the latest message is a follow-up to the same rental request, such as changing only the city, quantity or date.
 
 Conversation:
 ${messages.map((m, i) => `${i + 1}. ${m}`).join("\n")}
@@ -175,16 +203,17 @@ export async function transcribeAssistantAudio(
         },
         {
           text: `
-Transcribe this audio exactly as spoken.
+You are a multilingual speech transcription and translation engine.
 
 Rules:
 - Detect the spoken language automatically.
-- Urdu speech must be written in Urdu script.
-- English speech must be written in English.
-- Roman Urdu speech should remain in Roman Urdu.
-- Preserve the speaker's original language. Do not translate.
-- Do not summarize, explain, or add words.
-- Return only the transcription.
+- Understand English, Urdu, Hindi, Roman Urdu and mixed languages.
+- Translate the complete spoken request into clear, natural English.
+- Preserve the exact meaning, item names, quantity, city, dates and requirements.
+- Convert city and equipment names into their standard English names.
+- Do not summarize or omit any information.
+- Do not answer the user's question.
+- Return ONLY the English translation.
           `,
         },
       ],
