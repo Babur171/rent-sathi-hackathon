@@ -14,7 +14,7 @@ import { hit } from "../lib/rate-limit";
 import { idempotent } from "../lib/idempotency";
 import { decryptJson } from "../lib/secure";
 import {
-  activePolicy, cancelBooking, cancelPreview, confirmPayOnPickup, createBooking, createQuote, listSlots, quoteView, retryRefund, startPayment,
+  activePolicy, branchHours, cancelBooking, cancelPreview, confirmPayOnPickup, createBooking, createQuote, listSlots, quoteView, retryRefund, startPayment,
 } from "../lib/booking";
 import { handoverCodeOf, markReady, returnCashDeposit } from "../lib/custody";
 import { invoicePdf, issueInvoice } from "../lib/invoice";
@@ -155,6 +155,7 @@ bookings.get("/fulfillment", async (req, res) => {
   if (!listings.length) throw new AppError("NOT_FOUND", "Not found");
   const branch = listings[0]!.branch;
   const delivery = listings.every((l) => l.delivery);
+  const hours = await branchHours(branch.id);
   res.json({
     selfPickup: listings.every((l) => l.selfPickup),
     delivery,
@@ -162,6 +163,9 @@ bookings.get("/fulfillment", async (req, res) => {
     serviceRadiusKm: Math.round(branch.serviceRadiusM / 1000),
     city: branch.city,
     area: branch.area,
+    // So checkout only offers times the branch is open (it is still checked again when pricing).
+    openingHours: hours.openingHours,
+    closed: hours.closed,
     outboundSlots: delivery ? await listSlots(branch.id, "OUTBOUND", q.date) : [],
     returnSlots: delivery ? await listSlots(branch.id, "RETURN", q.date) : [],
   });

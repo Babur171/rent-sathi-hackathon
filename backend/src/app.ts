@@ -15,6 +15,7 @@ import { dev } from "./routes/dev";
 import { catalog } from "./routes/catalog";
 import { owner } from "./routes/owner";
 import { admin } from "./routes/admin";
+import { adminManage } from "./routes/admin-manage";
 import { favorites } from "./routes/favorites";
 import { calendar } from "./routes/calendar";
 import { packages } from "./routes/packages";
@@ -62,7 +63,7 @@ export function createApp() {
 
   const v1 = express.Router();
   // planning before catalog: /listings/:slug/availability must not be shadowed.
-  v1.use(health, auth, me, favorites, planning, catalog, owner, calendar, packages, bookings, custody, operations, admin);
+  v1.use(health, auth, me, favorites, planning, catalog, owner, calendar, packages, bookings, custody, operations, admin, adminManage);
   if (!env.isProd) v1.use(dev);
   app.use("/api/v1", v1);
 

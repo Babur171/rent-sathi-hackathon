@@ -186,9 +186,12 @@ owner.post("/owner/listings", async (req, res) => {
   res.status(201).json(await listingView(listing));
 });
 
-owner.patch("/owner/listings/:id", async (req, res) => {
-  const current = await loadManagedListing(req.user!.id, String(req.params.id), rid(req));
-  const { version, ...data } = updateListingSchema.parse(req.body);
+/**
+ * Saves owner edits to a listing (optimistic: `version` must match). Shared by PATCH and by "submit",
+ * so a submit carrying unsaved edits is judged on what the owner sees, not on the last saved copy.
+ */
+async function applyListingEdits(req: express.Request<{ id: string }>, current: Listing, body: unknown): Promise<Listing> {
+  const { version, ...data } = updateListingSchema.parse(body);
   if (current.status === "ARCHIVED") throw new AppError("CONFLICT", "Archived listings can't be edited");
   if (data.branchId && data.branchId !== current.branchId) {
     const b = await prisma.branch.findUnique({ where: { id: data.branchId } });
@@ -207,7 +210,12 @@ owner.patch("/owner/listings/:id", async (req, res) => {
     () => prisma.listing.findUniqueOrThrow({ where: { id: current.id } }),
   );
   if (reReview) await audit({ actorId: req.user!.id, action: "listing.material_change", targetType: "listing", targetId: current.id, correlationId: rid(req) });
-  res.json(await listingView(updated));
+  return updated;
+}
+
+owner.patch("/owner/listings/:id", async (req, res) => {
+  const current = await loadManagedListing(req.user!.id, String(req.params.id), rid(req));
+  res.json(await listingView(await applyListingEdits(req, current, req.body)));
 });
 
 owner.post("/owner/listings/:id/duplicate", async (req, res) => {
@@ -223,7 +231,10 @@ owner.post("/owner/listings/:id/duplicate", async (req, res) => {
 /** Status changes requested by the owner. Publication goes through admin review. */
 const STATUS_ACTIONS = ["submit", "pause", "resume", "archive"] as const;
 for (const action of STATUS_ACTIONS) owner.post(`/owner/listings/:id/${action}`, async (req, res) => {
-  const l = await loadManagedListing(req.user!.id, String(req.params.id), rid(req));
+  let l = await loadManagedListing(req.user!.id, String(req.params.id), rid(req));
+  // "Submit" may carry the editor's unsaved changes: save them first, then judge the result.
+  const hasEdits = action === "submit" && req.body && typeof req.body === "object" && "version" in req.body;
+  if (hasEdits) l = await applyListingEdits(req, l, req.body);
   const org = await prisma.organization.findUniqueOrThrow({ where: { id: l.organizationId } });
   let next: Listing["status"];
 
