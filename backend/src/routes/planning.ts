@@ -170,13 +170,18 @@ function textMatches(l: CardListing, terms: string[]) {
 planning.post("/recommendations", async (req, res) => {
   await hit(`recommend:ip:${req.ip}`, 60, 60);
   const input = recommendRequestSchema.parse(req.body);
-  const parsed = mergeParsed(input.messages.map(parseRequest));
   let selectedCategoryId: string | null = null;
   const categories = await prisma.category.findMany({
     where: { active: true },
     select: { id: true, slug: true, nameEn: true, nameUr: true, synonyms: true },
   });
   const understood = await understandAssistantMessage(input.messages, categories).catch(() => null);
+  const parsed = mergeParsed(
+    (understood?.newRequest
+      ? input.messages.slice(-1)
+      : input.messages
+    ).map(parseRequest)
+  );
 
   if (understood?.categorySlug) {
     const category = categories.find(
@@ -231,7 +236,7 @@ planning.post("/recommendations", async (req, res) => {
   if (input.answers.depositIncluded !== undefined) parsed.depositIncluded = input.answers.depositIncluded;
   if (input.city && !parsed.city && cityBySlug(input.city)) parsed.city = input.city;
 
-  const ask = nextQuestion(parsed, input.answers.skip);
+  const ask: AskKey | null = parsed.terms.length === 0 ? "item" : null;
   const clarification = understood?.clarification ?? null;
   const now = new Date();
   const start = parsed.dayOffset !== undefined && parsed.hour !== undefined ? pkStart(now, parsed.dayOffset, parsed.hour, parsed.minute) : null;
@@ -292,12 +297,27 @@ const reply = (body: Omit<RecommendResponse, "filters" | "matcher">) =>
   if (!candidates.length) unmet.add("match");
 
   // 2. Location: chosen city, else within 50 km of the renter's GPS point.
-  const located = candidates.filter((l) => {
-    if (city) return l.branch.city === city.nameEn;
-    if (input.lat !== undefined && origin) return distanceM(origin, { lat: l.branch.latitude, lng: l.branch.longitude }) <= 50_000;
-    return true;
-  });
-  if (candidates.length && !located.length) unmet.add("location");
+  const cityMatches = city
+    ? candidates.filter((l) => l.branch.city === city.nameEn)
+    : [];
+
+  const located = city
+    ? candidates
+    : candidates.filter((l) => {
+        if (input.lat !== undefined && origin) {
+          return distanceM(
+            origin,
+            { lat: l.branch.latitude, lng: l.branch.longitude },
+          ) <= 50_000;
+        }
+        return true;
+      });
+
+  if (city && candidates.length && !cityMatches.length) {
+    unmet.add("location");
+  } else if (candidates.length && !located.length) {
+    unmet.add("location");
+  }
 
   // 3. Delivery when asked for.
   const delivering = parsed.delivery ? located.filter((l) => l.delivery) : located;
@@ -350,14 +370,18 @@ const reply = (body: Omit<RecommendResponse, "filters" | "matcher">) =>
         },
       };
     })
-    .sort((a, b) => b.score - a.score || a.id.localeCompare(b.id))
+    .sort((a, b) =>
+      Number(b.facts.city === city?.nameEn) -
+        Number(a.facts.city === city?.nameEn) ||
+      b.score - a.score ||
+      a.id.localeCompare(b.id)
+    )
     .slice(0, 3);
 
   // Packages: offered only when every required component fits the window, location and budget.
   const pkgs = await prisma.package.findMany({
     where: {
       ...PUBLIC_PACKAGE_WHERE,
-      ...(city ? { branch: { city: city.nameEn } } : {}),
       OR: [
         { items: { some: { listing: { categoryId: { in: [...catHits.keys()] } } } } },
         ...parsed.terms.map((t) => ({ titleEn: { contains: t, mode: "insensitive" as const } })),
@@ -410,7 +434,22 @@ const reply = (body: Omit<RecommendResponse, "filters" | "matcher">) =>
     },
   });
 
-  reply({ ask: null, results, packages: packageResults, unmet: results.length ? [] : [...unmet], eventId: event.id });
+  const allRecommendations = [...results, ...packageResults];
+  
+  const locationFallback = Boolean(
+    city &&
+    allRecommendations.length > 0 &&
+    !allRecommendations.some((item) => item.facts.city === city.nameEn)
+  );
+  
+  reply({
+    ask: null,
+    results,
+    packages: packageResults,
+    unmet: results.length ? [] : [...unmet],
+    eventId: event.id,
+    locationFallback,
+  });
 });
 
 planning.post("/recommendations/:id/feedback", async (req, res) => {

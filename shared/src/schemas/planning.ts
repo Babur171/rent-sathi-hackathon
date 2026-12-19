@@ -201,6 +201,7 @@ export interface RecommendResponse {
   };
   ask: AskKey | null;
   clarification?: string | null;
+  locationFallback?: boolean;
   results: Recommendation[];
   packages: Recommendation[];
   unmet: Unmet[];
